@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__obsidian__list-notes",
+      "Bash(pyenv versions *)",
+      "Bash(pyenv --version)",
+      "Bash(pyenv virtualenv *)",
+      "Bash(pyenv local *)",
+      "Bash(pyenv version *)",
+      "Bash(python -m pip install -q --upgrade pip circup)",
+      "Bash(circup --version)"
+    ]
+  }
+}

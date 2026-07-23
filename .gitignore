@@ -1,0 +1,16 @@
+# Secrets / local config
+settings.toml
+
+# Machine-specific pyenv virtualenv pointer
+.python-version
+
+# CircuitPython libraries (managed via circup, not vendored in the repo)
+lib/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# OS cruft
+.DS_Store
