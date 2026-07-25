@@ -1,0 +1,104 @@
+import pytest
+
+from matrix_apps.core.app_registry import build_app
+from matrix_apps.apps.base import apply_schedule
+from matrix_apps.apps.world_clock import WorldClockApp
+from matrix_apps.apps.bus import BusApp
+from matrix_apps.apps.weather import WeatherApp
+from matrix_apps.apps.trains import TrainsApp
+from matrix_apps.apps.tube import TubeApp
+from matrix_apps.apps.football import FootballApp
+
+API_KEYS = {
+    "tfl": "tfl-key",
+    "openweather": "ow-key",
+    "national_rail": "nr-key",
+    "rapidapi": "rapid-key",
+}
+
+
+def test_build_world_clock():
+    app = build_app({"type": "world_clock", "tz": "America/New_York", "label": "NY"}, API_KEYS)
+    assert isinstance(app, WorldClockApp)
+    assert app.tz_name == "America/New_York"
+    assert app.label == "NY"
+
+
+def test_build_bus_uses_shared_tfl_key():
+    app = build_app({"type": "bus", "stop_id": "490010xxx"}, API_KEYS)
+    assert isinstance(app, BusApp)
+    assert app.api_key == "tfl-key"
+    assert app.stop_id == "490010xxx"
+
+
+def test_build_weather():
+    app = build_app({"type": "weather", "location": "London,UK"}, API_KEYS)
+    assert isinstance(app, WeatherApp)
+    assert app.api_key == "ow-key"
+    assert app.location == "London,UK"
+
+
+def test_build_trains():
+    app = build_app({"type": "trains", "from_station": "VIC", "to_station": "BMS"}, API_KEYS)
+    assert isinstance(app, TrainsApp)
+    assert app.api_key == "nr-key"
+    assert app.from_station == "VIC"
+    assert app.to_station == "BMS"
+
+
+def test_build_tube():
+    app = build_app({"type": "tube", "line_id": "district"}, API_KEYS)
+    assert isinstance(app, TubeApp)
+    assert app.api_key == "tfl-key"
+    assert app.line_id == "district"
+
+
+def test_build_football():
+    app = build_app(
+        {"type": "football", "team_id": "xxx", "team_label": "AFCW", "team_name": "AFC Wimbledon"},
+        API_KEYS,
+    )
+    assert isinstance(app, FootballApp)
+    assert app.api_key == "rapid-key"
+    assert app.team_id == "xxx"
+    assert app.team_label == "AFCW"
+    assert app.team_name == "AFC Wimbledon"
+
+
+def test_duplicate_instances_of_same_type_are_independent():
+    first = build_app({"type": "bus", "stop_id": "111"}, API_KEYS)
+    second = build_app({"type": "bus", "stop_id": "222"}, API_KEYS)
+    assert first.stop_id == "111"
+    assert second.stop_id == "222"
+    assert first.name != second.name
+
+
+def test_unknown_type_raises_clearly():
+    with pytest.raises(ValueError):
+        build_app({"type": "not_a_real_app"}, API_KEYS)
+
+
+def test_apply_schedule_sets_optional_fields():
+    app = build_app({"type": "weather", "location": "London,UK"}, API_KEYS)
+    entry = {
+        "type": "weather",
+        "location": "London,UK",
+        "cycle_seconds": 15,
+        "active_days": "MON,TUE",
+        "active_start_hour": 7,
+        "active_end_hour": 19,
+    }
+    apply_schedule(app, entry)
+    assert app.cycle_seconds == 15
+    assert app.active_days == "MON,TUE"
+    assert app.active_start_hour == 7
+    assert app.active_end_hour == 19
+
+
+def test_apply_schedule_defaults_to_none_when_unset():
+    app = build_app({"type": "weather", "location": "London,UK"}, API_KEYS)
+    apply_schedule(app, {"type": "weather", "location": "London,UK"})
+    assert app.cycle_seconds is None
+    assert app.active_days is None
+    assert app.active_start_hour is None
+    assert app.active_end_hour is None

@@ -1,0 +1,32 @@
+{
+  "hostname": "matrix-display",
+
+  "local_clock": {"tz": "Europe/London", "label": "LDN"},
+
+  "display": {
+    "brightness": 200,
+    "color_mode": "RGB",
+    "animation_fps": 60,
+    "app_cycle_interval": 10,
+    "off_start_hour": null,
+    "off_end_hour": null
+  },
+
+  "control_api": {"token": "your_shared_secret_here"},
+
+  "api_keys": {
+    "tfl": "your_tfl_key_here",
+    "openweather": "your_openweather_key_here",
+    "national_rail": "optional_if_using_partner",
+    "rapidapi": "your_rapidapi_key_here"
+  },
+
+  "cycle": [
+    {"type": "trains", "from_station": "VIC", "to_station": "BMS"},
+    {"type": "world_clock", "tz": "America/New_York", "label": "NY"},
+    {"type": "bus", "stop_id": "490010xxx"},
+    {"type": "weather", "location": "London,UK"},
+    {"type": "tube", "line_id": "district"},
+    {"type": "football", "team_id": "xxx", "team_label": "AFCW", "team_name": "AFC Wimbledon"}
+  ]
+}

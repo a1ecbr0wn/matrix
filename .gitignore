@@ -1,5 +1,7 @@
 # Secrets / local config
 settings.toml
+config.json
+config_overrides.json
 
 # Machine-specific pyenv virtualenv pointer
 .python-version
@@ -11,6 +13,7 @@ lib/
 __pycache__/
 *.pyc
 .pytest_cache/
+.ruff_cache/
 
 # OS cruft
 .DS_Store
