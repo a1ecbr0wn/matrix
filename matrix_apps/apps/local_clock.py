@@ -5,7 +5,8 @@ from .base import App
 
 
 class LocalClockApp(App):
-    """Fixed left-panel clock — always visible, never part of the cycle."""
+    """Fixed top-left clock box (see core.layout) — always visible, never part
+    of the cycle."""
 
     name = "local_clock"
     dot_color = None  # not part of the cycle, has no indicator dot
@@ -22,8 +23,10 @@ class LocalClockApp(App):
         self._weekday_text = weekday_abbreviation(local_now)
 
     def render(self, now):
+        # Compressed into the 16px-tall clock box: small row at y=0 (5px),
+        # large time row at y=7 (7px) ends at y=13, 2px clear of the strip.
         return [
-            Text(x=2, y=1, text=self.label, color="#a0a0a0", size="small"),
-            Text(x=2, y=10, text=self._time_text, color="#3cff5a", size="large"),
-            Text(x=2, y=25, text=self._weekday_text, color="#1c8a30", size="small"),
+            Text(x=2, y=0, text=self.label, color="#a0a0a0", size="small"),
+            Text(x=18, y=0, text=self._weekday_text, color="#1c8a30", size="small"),
+            Text(x=2, y=7, text=self._time_text, color="#3cff5a", size="large"),
         ]

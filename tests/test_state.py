@@ -76,3 +76,35 @@ def test_current_app_none_when_no_active_apps():
     apps = [FakeApp("a", active_start_hour=1, active_end_hour=2)]
     cycler = AppCycler(apps)
     assert cycler.current_app(NOW) is None
+
+
+class ContentlessApp(FakeApp):
+    """An app that opts out of its slot (App.has_content) — e.g. football with
+    no fixture left to show."""
+
+    def has_content(self, now):
+        return False
+
+
+def test_app_without_content_is_dropped_from_rotation():
+    apps = [FakeApp("a"), ContentlessApp("b"), FakeApp("c")]
+    cycler = AppCycler(apps)
+    assert [app.name for app in cycler.active_apps(NOW)] == ["a", "c"]
+
+
+def test_app_without_content_is_never_the_current_app():
+    apps = [ContentlessApp("a"), FakeApp("b")]
+    cycler = AppCycler(apps)
+    assert cycler.current_app(NOW).name == "b"
+
+
+def test_current_app_none_when_no_app_has_content():
+    cycler = AppCycler([ContentlessApp("a"), ContentlessApp("b")])
+    assert cycler.current_app(NOW) is None
+
+
+def test_apps_without_a_has_content_method_keep_their_slot():
+    # FakeApp deliberately doesn't define has_content — duck-typed apps
+    # predating the protocol must still cycle normally.
+    cycler = AppCycler([FakeApp("a")])
+    assert [app.name for app in cycler.active_apps(NOW)] == ["a"]

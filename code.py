@@ -29,9 +29,10 @@ def load_base_config():
 
 def build_app_list(config):
     api_keys = config.get("api_keys", {})
+    local_tz = load_local_clock(config).tz
     apps = []
     for entry in config.get("cycle", []):
-        app = build_app(entry, api_keys)
+        app = build_app(entry, api_keys, local_tz)
         apply_schedule(app, entry)
         apps.append(app)
     return apps

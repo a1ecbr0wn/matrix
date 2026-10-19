@@ -12,11 +12,13 @@ from datetime import datetime, timezone as dt_timezone
 import pygame
 
 from ..core.clock_config import load_local_clock
+from ..core.draw_commands import EMPTY_FRAME
 from ..core.app_registry import build_app
 from ..core.state import AppCycler
 from ..apps.base import apply_schedule
 from ..apps.local_clock import LocalClockApp
 from .compositor import SimulatorCompositor
+from .test_data import FakeTestSession
 
 DEFAULT_CONFIG_PATH = "config.json"
 
@@ -28,9 +30,10 @@ def load_config(path):
 
 def build_app_list(config):
     api_keys = config.get("api_keys", {})
+    local_tz = load_local_clock(config).tz
     apps = []
     for entry in config.get("cycle", []):
-        app = build_app(entry, api_keys)
+        app = build_app(entry, api_keys, local_tz)
         apply_schedule(app, entry)
         apps.append(app)
     return apps
@@ -46,6 +49,7 @@ def main(config_path=DEFAULT_CONFIG_PATH):
     display_config = config.get("display", {})
     cycler = AppCycler(app_list, default_interval=int(display_config.get("app_cycle_interval", 10)))
 
+    session = FakeTestSession() if config.get("test_mode") else None
     compositor = SimulatorCompositor(scale=10)
     pygame_clock = pygame.time.Clock()
     last_tick = time.monotonic()
@@ -71,9 +75,9 @@ def main(config_path=DEFAULT_CONFIG_PATH):
                 if index is not None and active and 0 <= index < len(active):
                     cycler.jump_to(index)
 
-        local_clock_app.update(now, session=None)
+        local_clock_app.update(now, session=session)
         for app in app_list:
-            app.update(now, session=None)
+            app.update(now, session=session)
 
         elapsed = time.monotonic() - last_tick
         last_tick = time.monotonic()
@@ -85,7 +89,7 @@ def main(config_path=DEFAULT_CONFIG_PATH):
 
         compositor.draw_frame(
             local_clock_app.render(now),
-            current.render(now) if current is not None else [],
+            current.render(now) if current is not None else EMPTY_FRAME,
             dot_count=len(active),
             active_dot_index=active_index,
         )

@@ -1,8 +1,29 @@
+from datetime import timedelta
+
+from ..core.draw_commands import AppFrame, Text, centered_x
+from ..core.layout import MATRIX_WIDTH, ROW1_Y, ROW2_Y
+from ..core.marquee import NoDataMarquee
+from ..core.pixel_icons import centered_icon
 from .base import App
+
+REFRESH_INTERVAL = timedelta(minutes=10)
+NO_DATA_TEXT = "NO WEATHER DATA"
+
+CONDITION_ICONS = {
+    "Clear": "sun",
+    "Clouds": "cloud",
+    "Rain": "cloud_rain",
+    "Drizzle": "cloud_rain",
+    "Thunderstorm": "thunderstorm",
+    "Snow": "cloud_snow",
+    "Mist": "fog",
+    "Fog": "fog",
+    "Haze": "fog",
+}
 
 
 class WeatherApp(App):
-    """OpenWeatherMap current conditions — TODO: wire up /weather?q={location}."""
+    """OpenWeatherMap current conditions for a configured location."""
 
     dot_color = "#3cff5a"
 
@@ -12,11 +33,43 @@ class WeatherApp(App):
         self.location = location
         self.temp_c = None
         self.condition = None
+        self._last_fetch = None
+        self._no_data = NoDataMarquee(NO_DATA_TEXT)
 
     def update(self, now, session):
-        # TODO: GET https://api.openweathermap.org/data/2.5/weather, parse temp + condition.
-        pass
+        if session is None:
+            return
+        if self._last_fetch is not None and now - self._last_fetch < REFRESH_INTERVAL:
+            return
+        self._last_fetch = now
+        try:
+            response = session.get(
+                "https://api.openweathermap.org/data/2.5/weather",
+                params={"q": self.location, "appid": self.api_key, "units": "metric"},
+            )
+            try:
+                data = response.json()
+            finally:
+                response.close()
+            self.temp_c = round(data["main"]["temp"])
+            self.condition = data["weather"][0]["main"]
+        except (OSError, ValueError, KeyError, IndexError):
+            # Network/API hiccup on a home LAN device — keep showing the last
+            # known reading (or the "N/A" placeholder) rather than crash the
+            # render loop; retried next refresh interval.
+            pass
 
     def render(self, now):
-        # TODO: return Text/Icon commands for temp + condition once update() is wired up.
-        return []
+        if self.temp_c is None:
+            return self._no_data.render()
+        icon_name = CONDITION_ICONS.get(self.condition, "cloud")
+        # House row pattern: small muted context on top, big green answer below.
+        condition_text = (self.condition or "").upper()
+        temp_text = "%d C" % self.temp_c
+        return AppFrame(
+            icon=centered_icon(icon_name, "#3cff5a"),
+            rows=[
+                Text(x=centered_x(condition_text, "small", MATRIX_WIDTH), y=ROW1_Y, text=condition_text, color="#a0a0a0", size="small"),
+                Text(x=centered_x(temp_text, "large", MATRIX_WIDTH), y=ROW2_Y, text=temp_text, color="#3cff5a", size="large"),
+            ],
+        )

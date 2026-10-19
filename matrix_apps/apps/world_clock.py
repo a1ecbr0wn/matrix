@@ -1,4 +1,5 @@
-from ..core.draw_commands import Text
+from ..core.draw_commands import AppFrame, Text, centered_x
+from ..core.layout import ICON_AREA_WIDTH, ICON_AREA_HEIGHT, MATRIX_WIDTH, ROW1_Y
 from ..core.time_format import format_hh_mm, colon_visible
 from ..core.timezone import to_local
 from .base import App
@@ -20,7 +21,13 @@ class WorldClockApp(App):
         self._time_text = format_hh_mm(local_now, colon_visible(local_now.second))
 
     def render(self, now):
-        return [
-            Text(x=2, y=4, text=self.label, color="#a0a0a0", size="small"),
-            Text(x=2, y=14, text=self._time_text, color="#3cff5a", size="large"),
-        ]
+        # The icon slot holds the city label as a short Text (the "icon or
+        # short label, app's choice" case) rather than pixel art — centered
+        # in the slot like the pixel-art logos are.
+        label_y = (ICON_AREA_HEIGHT - 5) // 2  # small font is 5px tall
+        return AppFrame(
+            icon=Text(x=centered_x(self.label, "small", ICON_AREA_WIDTH), y=label_y, text=self.label, color="#a0a0a0", size="small"),
+            rows=[
+                Text(x=centered_x(self._time_text, "large", MATRIX_WIDTH), y=ROW1_Y, text=self._time_text, color="#3cff5a", size="large")
+            ],
+        )

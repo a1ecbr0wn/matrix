@@ -17,11 +17,22 @@ class App:
         session (or None on host, where network calls aren't exercised)."""
         raise NotImplementedError
 
+    def has_content(self, now):
+        """False to drop this app out of the cycle entirely for now, rather
+        than show an empty or stale frame (see core.state.AppCycler). Default
+        True — most apps always have something worth a slot."""
+        return True
+
     def render(self, now):
-        """Return a list of draw commands (core.draw_commands.Text/Icon) describing the
-        app's current frame, in its own local 0-31 x/y coordinate space. A compositor
-        (hardware or simulator) turns these into actual pixels — apps never touch
-        displayio or any other rendering backend directly."""
+        """Cycling apps return an AppFrame (core.draw_commands): `icon` is one
+        Icon or short Text for the top-right icon area (in that area's own
+        local coordinate space), `rows` is up to two Text commands in the
+        full-width bottom strip's absolute coordinates (core.layout's
+        ROW1_Y/ROW2_Y). The fixed LocalClockApp is the one exception — it
+        returns a flat list of Text commands confined to core.layout's
+        clock box, since it isn't part of the icon+rows cycling pattern.
+        A compositor (hardware or simulator) turns these into actual pixels —
+        apps never touch displayio or any other rendering backend directly."""
         raise NotImplementedError
 
 

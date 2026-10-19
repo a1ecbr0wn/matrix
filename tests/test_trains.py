@@ -1,0 +1,135 @@
+from datetime import datetime, timedelta, timezone as dt_timezone
+
+from matrix_apps.apps.trains import TrainsApp
+from matrix_apps.core.draw_commands import AppFrame, Icon, Text
+
+NOW = datetime(2024, 1, 1, 9, 0, 0, tzinfo=dt_timezone.utc)
+TRAIN_ICON = Icon(x=8, y=5, name="train", color="#a0a0a0")
+# "NO TRAIN DATA" is 52px in the small font — fits the 64px strip, renders
+# statically centered; the train icon stays visible while data is missing.
+NO_DATA_FRAME = AppFrame(
+    icon=TRAIN_ICON, rows=[Text(x=6, y=16, text="NO TRAIN DATA", color="#a0a0a0", size="small")]
+)
+
+
+class FakeResponse:
+    def __init__(self, data):
+        self._data = data
+
+    def json(self):
+        return self._data
+
+    def close(self):
+        pass
+
+
+class FakeSession:
+    def __init__(self, responses):
+        self._responses = list(responses)
+        self.calls = []
+
+    def get(self, url, params=None):
+        self.calls.append((url, params))
+        response = self._responses.pop(0)
+        if isinstance(response, Exception):
+            raise response
+        return FakeResponse(response)
+
+
+def _board(*etds):
+    return {"trainServices": [{"std": "14:32", "etd": etd} for etd in etds]}
+
+
+def test_render_before_first_update_shows_no_data_placeholder():
+    app = TrainsApp("key", "VIC", "BMS")
+    assert app.render(NOW) == NO_DATA_FRAME
+
+
+def test_update_with_no_session_leaves_placeholder():
+    app = TrainsApp("key", "VIC", "BMS")
+    app.update(NOW, session=None)
+    assert app.render(NOW) == NO_DATA_FRAME
+
+
+def test_all_on_time_is_good():
+    session = FakeSession([_board("On time", "On time")])
+    app = TrainsApp("key", "VIC", "BMS")
+    app.update(NOW, session)
+    assert app.status == "GOOD"
+    assert session.calls == [
+        ("https://huxley2.azurewebsites.net/departures/VIC/to/BMS", {"accessToken": "key"}),
+    ]
+
+
+def test_delayed_service_is_minor():
+    session = FakeSession([_board("On time", "14:40")])
+    app = TrainsApp("key", "VIC", "BMS")
+    app.update(NOW, session)
+    assert app.status == "MINOR"
+
+
+def test_cancelled_service_is_severe():
+    session = FakeSession([_board("On time", "Cancelled")])
+    app = TrainsApp("key", "VIC", "BMS")
+    app.update(NOW, session)
+    assert app.status == "SEVERE"
+
+
+def test_no_scheduled_services_shows_placeholder():
+    session = FakeSession([{"trainServices": []}])
+    app = TrainsApp("key", "VIC", "BMS")
+    app.update(NOW, session)
+    assert app.status is None
+    assert app.render(NOW) == NO_DATA_FRAME
+
+
+def test_missing_train_services_key_shows_placeholder():
+    session = FakeSession([{}])
+    app = TrainsApp("key", "VIC", "BMS")
+    app.update(NOW, session)
+    assert app.status is None
+    assert app.render(NOW) == NO_DATA_FRAME
+
+
+def test_render_returns_route_and_status():
+    session = FakeSession([_board("On time")])
+    app = TrainsApp("key", "VIC", "BMS")
+    app.update(NOW, session)
+    assert app.render(NOW) == AppFrame(
+        icon=TRAIN_ICON,
+        rows=[
+            Text(x=18, y=16, text="VIC-BMS", color="#a0a0a0", size="small"),
+            Text(x=20, y=24, text="GOOD", color="#3cff5a", size="large"),
+        ],
+    )
+
+
+def test_second_update_within_refresh_interval_does_not_refetch():
+    session = FakeSession([_board("On time")])
+    app = TrainsApp("key", "VIC", "BMS")
+    app.update(NOW, session)
+    app.update(NOW + timedelta(seconds=5), session)
+    assert len(session.calls) == 1
+
+
+def test_update_after_refresh_interval_refetches():
+    session = FakeSession([_board("On time"), _board("On time")])
+    app = TrainsApp("key", "VIC", "BMS")
+    app.update(NOW, session)
+    app.update(NOW + timedelta(seconds=31), session)
+    assert len(session.calls) == 2
+
+
+def test_request_failure_keeps_previous_status():
+    session = FakeSession([_board("On time"), ConnectionError("network down")])
+    app = TrainsApp("key", "VIC", "BMS")
+    app.update(NOW, session)
+    app.update(NOW + timedelta(seconds=31), session)
+    assert app.status == "GOOD"
+
+
+def test_first_request_failure_keeps_placeholder():
+    session = FakeSession([ConnectionError("network down")])
+    app = TrainsApp("key", "VIC", "BMS")
+    app.update(NOW, session)
+    assert app.render(NOW) == NO_DATA_FRAME

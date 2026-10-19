@@ -1,11 +1,19 @@
 from .schedule import is_app_active
 
 
+def _has_content(app, now):
+    """Apps may opt out of their slot when they have nothing worth showing
+    (App.has_content); anything without the method always keeps its slot."""
+    checker = getattr(app, "has_content", None)
+    return True if checker is None else checker(now)
+
+
 class AppCycler:
     """Cycles through a schedule-filtered subset of app_list, one app at a time.
 
     Each app may define its own cycle_seconds (falls back to default_interval)
-    and its own active_days/active_start_hour/active_end_hour window.
+    and its own active_days/active_start_hour/active_end_hour window, and may
+    drop itself from the rotation via has_content().
     """
 
     def __init__(self, app_list, default_interval=10):
@@ -25,6 +33,7 @@ class AppCycler:
                 getattr(app, "active_start_hour", None),
                 getattr(app, "active_end_hour", None),
             )
+            and _has_content(app, now)
         ]
 
     def current_app(self, now):
