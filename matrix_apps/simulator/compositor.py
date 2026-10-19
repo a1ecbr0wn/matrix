@@ -1,11 +1,15 @@
 import pygame
 
 from ..core.draw_commands import Text, Icon
+from ..core.layout import MATRIX_WIDTH, MATRIX_HEIGHT, ICON_AREA_X
+from ..core.pixel_font import glyph_pixels, glyph_dimensions
+from ..core.pixel_icons import icon_pixels, icon_layer_colors
 
-MATRIX_WIDTH = 64
-MATRIX_HEIGHT = 32
 DOT_ROW_HEIGHT = 6
 DOT_SPACING = 4
+
+PANEL_BG = (8, 8, 8)
+LED_OFF = (28, 28, 28)
 
 
 def _color(hex_color):
@@ -14,24 +18,30 @@ def _color(hex_color):
 
 
 class SimulatorCompositor:
-    """Draws the same Text/Icon command lists the hardware compositor consumes,
-    into a pygame window — visually representative, not pixel-identical to the
+    """Draws the same Text/Icon command lists the hardware compositor consumes
+    as individual round LED dots over a dim unlit-pixel grid — visually
+    representative of a real dot-matrix panel, not pixel-identical to the
     hardware's BDF font (see Matrix Specification.md §12)."""
 
     def __init__(self, scale=10):
         self.scale = scale
-        pygame.font.init()
-        self.font_small = pygame.font.SysFont("monospace", max(6, int(scale * 0.7)), bold=True)
-        self.font_large = pygame.font.SysFont("monospace", max(8, int(scale * 1.0)), bold=True)
         width = MATRIX_WIDTH * scale
         height = (MATRIX_HEIGHT + DOT_ROW_HEIGHT) * scale
         self.screen = pygame.display.set_mode((width, height))
         pygame.display.set_caption("Matrix Display Simulator")
+        self._dot_radius = max(1, round(scale * 0.42))
 
-    def draw_frame(self, local_commands, current_commands, dot_count, active_dot_index):
-        self.screen.fill((0, 0, 0))
+    def draw_frame(self, local_commands, current_frame, dot_count, active_dot_index):
+        """local_commands: the local clock's flat Text list (clock box, no offset).
+        current_frame: the active cycling app's AppFrame — its icon is offset
+        into the top-right icon area, its rows land in the full-width bottom
+        strip unshifted (see core.layout)."""
+        self.screen.fill(PANEL_BG)
+        self._draw_led_grid()
         self._draw_commands(local_commands, offset_x=0)
-        self._draw_commands(current_commands, offset_x=MATRIX_WIDTH // 2)
+        if current_frame.icon is not None:
+            self._draw_commands([current_frame.icon], offset_x=ICON_AREA_X)
+        self._draw_commands(current_frame.rows, offset_x=0)
         self._draw_dots(dot_count, active_dot_index)
         pygame.display.flip()
 
@@ -43,19 +53,53 @@ class SimulatorCompositor:
             return None
         return (x // self.scale) // DOT_SPACING
 
+    def _draw_led_grid(self):
+        for row in range(MATRIX_HEIGHT):
+            for col in range(MATRIX_WIDTH):
+                center = (col * self.scale + self.scale // 2, row * self.scale + self.scale // 2)
+                pygame.draw.circle(self.screen, LED_OFF, center, self._dot_radius)
+
     def _draw_commands(self, commands, offset_x):
         for command in commands:
             if isinstance(command, Text):
-                font = self.font_large if command.size == "large" else self.font_small
-                surface = font.render(command.text, True, _color(command.color))
-                self.screen.blit(surface, ((offset_x + command.x) * self.scale, command.y * self.scale))
+                self._draw_text(command, offset_x)
             elif isinstance(command, Icon):
-                color = _color(command.color)
+                self._draw_icon(command, offset_x)
+
+    def _draw_text(self, command, offset_x):
+        color = _color(command.color)
+        # cell == self.scale always: every lit pixel — large or small font —
+        # sits on the same integer LED grid as the background dots. A real
+        # panel has no sub-pixel LED positions, so "small" text uses its own
+        # native-size 3x5 glyphs (see core.pixel_font) rather than a
+        # fractionally-scaled render of the 5x7 font.
+        cell = self.scale
+        radius = max(1, round(cell * 0.48))
+        glyph_width, _ = glyph_dimensions(command.size)
+        char_advance = glyph_width + 1
+        origin_x = (offset_x + command.x) * self.scale
+        origin_y = command.y * self.scale
+        for index, char in enumerate(command.text):
+            char_x = origin_x + index * char_advance * cell
+            for col, row in glyph_pixels(char, command.size):
                 center = (
-                    (offset_x + command.x) * self.scale + self.scale * 3,
-                    command.y * self.scale + self.scale * 3,
+                    round(char_x + col * cell + cell / 2),
+                    round(origin_y + row * cell + cell / 2),
                 )
-                pygame.draw.circle(self.screen, color, center, self.scale * 3)
+                pygame.draw.circle(self.screen, color, center, radius)
+
+    def _draw_icon(self, command, offset_x):
+        origin_x = (offset_x + command.x) * self.scale
+        origin_y = command.y * self.scale
+        radius = max(1, round(self.scale * 0.48))
+        for layer, hex_color in icon_layer_colors(command.name, command.color).items():
+            color = _color(hex_color)
+            for col, row in icon_pixels(command.name, layer):
+                center = (
+                    round(origin_x + col * self.scale + self.scale / 2),
+                    round(origin_y + row * self.scale + self.scale / 2),
+                )
+                pygame.draw.circle(self.screen, color, center, radius)
 
     def _draw_dots(self, count, active_index):
         y = MATRIX_HEIGHT * self.scale + self.scale

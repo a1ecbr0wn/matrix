@@ -13,7 +13,10 @@
       "Bash(python -c \"import ast; ast.parse\\(open\\('/home/a1ecbr0wn/dev/matrix/code.py'\\).read\\(\\)\\)\")",
       "Bash(python -c ' *)",
       "mcp__obsidian__list-tags",
-      "Bash(git -C /home/a1ecbr0wn/dev/matrix status --short)"
+      "Bash(git -C /home/a1ecbr0wn/dev/matrix status --short)",
+      "Read(//home/a1ecbr0wn/.pyenv/**)",
+      "Bash(pyenv install *)",
+      "Bash(git clone *)"
     ]
   }
 }

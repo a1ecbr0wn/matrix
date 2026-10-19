@@ -2,9 +2,8 @@ import displayio
 from adafruit_display_text.label import Label
 
 from ..core.schedule import is_display_off
-from ..core.draw_commands import Text, Icon
-
-MATRIX_HALF_WIDTH = 32
+from ..core.draw_commands import Text, Icon, EMPTY_FRAME
+from ..core.layout import ICON_AREA_X
 
 
 def _parse_color(hex_color):
@@ -14,9 +13,10 @@ def _parse_color(hex_color):
 class Renderer:
     """Draws the local clock, current cycling app, and indicator dots onto the display.
 
-    Consumes the draw-command lists each app's render() returns (Text/Icon, see
-    core.draw_commands) and composites them into real displayio.Label objects — the
-    only place displayio/adafruit_bitmap_font are touched for app content.
+    Consumes the local clock's flat Text list and the current app's AppFrame
+    (see core.draw_commands / core.layout) and composites them into real
+    displayio.Label objects — the only place displayio/adafruit_bitmap_font
+    are touched for app content.
 
     Fully blanks the panel while the display shutdown window is active.
     """
@@ -43,8 +43,10 @@ class Renderer:
         self.root_group.append(self._build_group(self.local_clock_app.render(now), offset_x=0))
 
         current = self.app_cycler.current_app(now)
-        if current is not None:
-            self.root_group.append(self._build_group(current.render(now), offset_x=MATRIX_HALF_WIDTH))
+        frame = current.render(now) if current is not None else EMPTY_FRAME
+        if frame.icon is not None:
+            self.root_group.append(self._build_group([frame.icon], offset_x=ICON_AREA_X))
+        self.root_group.append(self._build_group(frame.rows, offset_x=0))
 
         self.root_group.append(self._indicator_dots(now))
 

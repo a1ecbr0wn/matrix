@@ -1,0 +1,63 @@
+from datetime import datetime, timedelta, timezone as dt_timezone
+
+import pytest
+
+from matrix_apps.apps.weather import WeatherApp
+from matrix_apps.simulator.test_data import FakeTestSession, WEATHER_CONDITIONS
+
+
+def test_get_returns_fixture_matching_url_substring():
+    session = FakeTestSession()
+    response = session.get("https://api.openweathermap.org/data/2.5/weather", params={"q": "London,UK"})
+    data = response.json()
+    assert data["main"]["temp"] == 18.4
+    assert data["weather"][0]["main"] == "Clouds"
+
+
+def test_get_raises_for_unregistered_url():
+    session = FakeTestSession()
+    with pytest.raises(LookupError):
+        session.get("https://example.com/not-a-fixture")
+
+
+def test_response_close_is_a_noop():
+    session = FakeTestSession()
+    response = session.get("https://api.openweathermap.org/data/2.5/weather")
+    response.close()  # must not raise
+
+
+def test_weather_app_renders_real_data_via_fake_session():
+    app = WeatherApp("key", "London,UK")
+    now = datetime(2026, 7, 27, 12, 0, 0, tzinfo=dt_timezone.utc)
+    app.update(now, FakeTestSession())
+    assert app.temp_c == 18
+    assert app.condition == "Clouds"
+    assert app.render(now)  # no longer the "no data" marquee
+
+
+def test_get_cycles_through_all_weather_conditions():
+    session = FakeTestSession()
+    conditions = [
+        session.get("https://api.openweathermap.org/data/2.5/weather").json()["weather"][0]["main"]
+        for _ in WEATHER_CONDITIONS
+    ]
+    assert conditions == [c["weather"][0]["main"] for c in WEATHER_CONDITIONS]
+
+
+def test_get_wraps_around_after_full_cycle():
+    session = FakeTestSession()
+    for _ in WEATHER_CONDITIONS:
+        session.get("https://api.openweathermap.org/data/2.5/weather")
+    wrapped = session.get("https://api.openweathermap.org/data/2.5/weather").json()
+    assert wrapped == WEATHER_CONDITIONS[0]
+
+
+def test_weather_app_shows_different_condition_each_refresh():
+    app = WeatherApp("key", "London,UK")
+    session = FakeTestSession()
+    now = datetime(2026, 7, 27, 12, 0, 0, tzinfo=dt_timezone.utc)
+    seen = []
+    for i in range(len(WEATHER_CONDITIONS)):
+        app.update(now + timedelta(minutes=11) * i, session)
+        seen.append(app.condition)
+    assert seen == [c["weather"][0]["main"] for c in WEATHER_CONDITIONS]

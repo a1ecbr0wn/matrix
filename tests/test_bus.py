@@ -1,0 +1,127 @@
+from datetime import datetime, timedelta, timezone as dt_timezone
+
+from matrix_apps.apps.bus import BusApp
+from matrix_apps.core.draw_commands import AppFrame, Icon, Text
+
+NOW = datetime(2024, 1, 1, 9, 0, 0, tzinfo=dt_timezone.utc)
+BUS_ICON = Icon(x=9, y=4, name="bus", color="#e1251b")
+# "NO BUS DATA" is 44px in the small font — fits the 64px strip, renders
+# statically centered; the bus icon stays visible while data is missing.
+NO_DATA_FRAME = AppFrame(
+    icon=BUS_ICON, rows=[Text(x=10, y=16, text="NO BUS DATA", color="#a0a0a0", size="small")]
+)
+
+
+class FakeResponse:
+    def __init__(self, data):
+        self._data = data
+
+    def json(self):
+        return self._data
+
+    def close(self):
+        pass
+
+
+class FakeSession:
+    def __init__(self, responses):
+        self._responses = list(responses)
+        self.calls = []
+
+    def get(self, url, params=None):
+        self.calls.append((url, params))
+        response = self._responses.pop(0)
+        if isinstance(response, Exception):
+            raise response
+        return FakeResponse(response)
+
+
+TFL_RESPONSE = [
+    {"lineName": "94", "timeToStation": 180, "destinationName": "Acton"},
+    {"lineName": "148", "timeToStation": 420, "destinationName": "White City"},
+    {"lineName": "94", "timeToStation": 900, "destinationName": "Acton"},
+]
+
+
+def test_render_before_first_update_shows_no_data_placeholder():
+    app = BusApp("key", "490010xxx")
+    assert app.render(NOW) == NO_DATA_FRAME
+
+
+def test_update_with_no_session_leaves_placeholder():
+    app = BusApp("key", "490010xxx")
+    app.update(NOW, session=None)
+    assert app.render(NOW) == NO_DATA_FRAME
+
+
+def test_update_keeps_two_soonest_arrivals_sorted():
+    session = FakeSession([TFL_RESPONSE])
+    app = BusApp("key", "490010xxx")
+    app.update(NOW, session)
+    assert app.arrivals == [("94", 3), ("148", 7)]
+    assert session.calls == [
+        ("https://api.tfl.gov.uk/StopPoint/490010xxx/Arrivals", {"app_key": "key"}),
+    ]
+
+
+def test_render_returns_one_row_per_arrival():
+    session = FakeSession([TFL_RESPONSE])
+    app = BusApp("key", "490010xxx")
+    app.update(NOW, session)
+    assert app.render(NOW) == AppFrame(
+        icon=BUS_ICON,
+        rows=[
+            Text(x=10, y=16, text="THEN 148 7M", color="#a0a0a0", size="small"),
+            Text(x=17, y=24, text="94 3M", color="#3cff5a", size="large"),
+        ],
+    )
+
+
+def test_fewer_than_two_predictions_renders_only_what_is_available():
+    session = FakeSession([[{"lineName": "94", "timeToStation": 60, "destinationName": "Acton"}]])
+    app = BusApp("key", "490010xxx")
+    app.update(NOW, session)
+    assert app.arrivals == [("94", 1)]
+    assert app.render(NOW) == AppFrame(
+        icon=BUS_ICON,
+        rows=[Text(x=17, y=24, text="94 1M", color="#3cff5a", size="large")],
+    )
+
+
+def test_empty_predictions_shows_placeholder():
+    session = FakeSession([[]])
+    app = BusApp("key", "490010xxx")
+    app.update(NOW, session)
+    assert app.arrivals == []
+    assert app.render(NOW) == NO_DATA_FRAME
+
+
+def test_second_update_within_refresh_interval_does_not_refetch():
+    session = FakeSession([TFL_RESPONSE])
+    app = BusApp("key", "490010xxx")
+    app.update(NOW, session)
+    app.update(NOW + timedelta(seconds=5), session)
+    assert len(session.calls) == 1
+
+
+def test_update_after_refresh_interval_refetches():
+    session = FakeSession([TFL_RESPONSE, TFL_RESPONSE])
+    app = BusApp("key", "490010xxx")
+    app.update(NOW, session)
+    app.update(NOW + timedelta(seconds=31), session)
+    assert len(session.calls) == 2
+
+
+def test_request_failure_keeps_previous_arrivals():
+    session = FakeSession([TFL_RESPONSE, ConnectionError("network down")])
+    app = BusApp("key", "490010xxx")
+    app.update(NOW, session)
+    app.update(NOW + timedelta(seconds=31), session)
+    assert app.arrivals == [("94", 3), ("148", 7)]
+
+
+def test_first_request_failure_keeps_placeholder():
+    session = FakeSession([ConnectionError("network down")])
+    app = BusApp("key", "490010xxx")
+    app.update(NOW, session)
+    assert app.render(NOW) == NO_DATA_FRAME

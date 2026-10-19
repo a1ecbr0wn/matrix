@@ -102,3 +102,21 @@ def test_apply_schedule_defaults_to_none_when_unset():
     assert app.active_days is None
     assert app.active_start_hour is None
     assert app.active_end_hour is None
+
+
+def test_football_gets_the_displays_timezone_for_kickoff_times():
+    app = build_app(
+        {"type": "football", "team_id": "1", "team_label": "AFCW", "team_name": "AFC Wimbledon"},
+        API_KEYS,
+        "Europe/London",
+    )
+    assert app.local_tz == "Europe/London"
+
+
+def test_football_entry_can_override_the_timezone():
+    app = build_app(
+        {"type": "football", "team_id": "1", "team_label": "AFCW", "team_name": "AFC Wimbledon", "tz": "America/New_York"},
+        API_KEYS,
+        "Europe/London",
+    )
+    assert app.local_tz == "America/New_York"

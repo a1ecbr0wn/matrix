@@ -29,3 +29,17 @@ def test_advance_is_noop_when_no_scroll_needed():
     state = ScrollState(text_width=10, viewport_width=32)
     state.advance()
     assert state.offset == 32
+
+
+def test_exit_margin_delays_wrap_past_text_width():
+    state = ScrollState(text_width=40, viewport_width=32, speed_px_per_frame=5, exit_margin=20)
+    state.offset = -54  # one more step (-59) is still within -(40+20)=-60, no wrap yet
+    state.advance()
+    assert state.offset == -59
+
+
+def test_exit_margin_wraps_once_extra_distance_cleared():
+    state = ScrollState(text_width=40, viewport_width=32, speed_px_per_frame=5, exit_margin=20)
+    state.offset = -56  # one more step goes past -(40+20)=-60
+    state.advance()
+    assert state.offset == state.viewport_width

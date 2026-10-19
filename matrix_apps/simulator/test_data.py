@@ -1,0 +1,110 @@
+"""Canned network responses for the simulator's `test_mode` config key.
+
+Lets apps whose update() takes a session (see apps.base.App) render realistic
+looking data without ever touching the network — the simulator stays fully
+offline either way (see __main__.py's module docstring); test_mode just swaps
+the `None` session apps get by default for one that returns fixture data, so
+the exact same update()/render() code path used on real hardware runs here too.
+"""
+
+
+from datetime import datetime as _datetime, timedelta as _timedelta, timezone as _dt_timezone
+
+
+class _FakeResponse:
+    def __init__(self, data):
+        self._data = data
+
+    def json(self):
+        return self._data
+
+    def close(self):
+        pass
+
+
+WEATHER_CONDITIONS = [
+    {"main": {"temp": 18.4}, "weather": [{"main": "Clouds", "description": "scattered clouds"}]},
+    {"main": {"temp": 22.5}, "weather": [{"main": "Clear", "description": "clear sky"}]},
+    {"main": {"temp": 14.1}, "weather": [{"main": "Rain", "description": "light rain"}]},
+    {"main": {"temp": -1.0}, "weather": [{"main": "Snow", "description": "light snow"}]},
+    {"main": {"temp": 19.8}, "weather": [{"main": "Thunderstorm", "description": "thunderstorm"}]},
+    {"main": {"temp": 9.2}, "weather": [{"main": "Mist", "description": "mist"}]},
+]
+
+BUS_ARRIVALS = [
+    {"lineName": "94", "timeToStation": 180, "destinationName": "Acton"},
+    {"lineName": "148", "timeToStation": 420, "destinationName": "White City"},
+    {"lineName": "94", "timeToStation": 900, "destinationName": "Acton"},
+]
+
+TUBE_STATUSES = [
+    [{"name": "District", "lineStatuses": [{"statusSeverity": 10, "statusSeverityDescription": "Good Service"}]}],
+    [{"name": "District", "lineStatuses": [{"statusSeverity": 9, "statusSeverityDescription": "Minor Delays"}]}],
+    [{"name": "District", "lineStatuses": [{"statusSeverity": 6, "statusSeverityDescription": "Severe Delays"}]}],
+]
+
+TRAIN_BOARDS = [
+    {"trainServices": [{"std": "14:32", "etd": "On time"}]},
+    {"trainServices": [{"std": "14:32", "etd": "14:40"}]},
+    {"trainServices": [{"std": "14:32", "etd": "Cancelled"}]},
+]
+
+def _football_fixture(status, home_goals, away_goals, kickoff):
+    return {
+        "response": [
+            {
+                "fixture": {"id": 100, "status": {"short": status}, "date": kickoff},
+                "teams": {
+                    "home": {"id": 1, "name": "AFC Wimbledon"},
+                    "away": {"id": 2, "name": "Bristol Rovers"},
+                },
+                "goals": {"home": home_goals, "away": away_goals},
+            }
+        ]
+    }
+
+
+# Kickoffs are anchored to today so the simulator keeps showing a plausible
+# upcoming fixture and a still-fresh result — FootballApp blanks results older
+# than its RESULT_LINGER window, which a hardcoded past date would soon trip.
+_TODAY = _datetime.now(_dt_timezone.utc).replace(microsecond=0)
+_UPCOMING_KICKOFF = (_TODAY + _timedelta(days=3)).replace(hour=15, minute=0, second=0).isoformat()
+_RECENT_KICKOFF = (_TODAY - _timedelta(hours=3)).replace(minute=0, second=0).isoformat()
+
+FOOTBALL_FIXTURES = [
+    _football_fixture("NS", None, None, _UPCOMING_KICKOFF),
+    _football_fixture("1H", 1, 0, _RECENT_KICKOFF),
+    _football_fixture("FT", 2, 1, _RECENT_KICKOFF),
+]
+
+# Keyed by a substring of the request URL. Each fixture is a list, cycled
+# through one step per matching get() call (one step per app fetch — see each
+# app's REFRESH_INTERVAL) so the simulator demonstrates variety over time
+# instead of freezing on one reading. BUS_ARRIVALS has just one entry since
+# BusApp already varies its own display (two soonest arrivals from the same
+# list). Bus and tube both hit api.tfl.gov.uk, so they're keyed on their
+# distinct path segments rather than the shared host.
+FIXTURES = {
+    "openweathermap.org": WEATHER_CONDITIONS,
+    "tfl.gov.uk/StopPoint": [BUS_ARRIVALS],
+    "tfl.gov.uk/Line": TUBE_STATUSES,
+    "huxley2.azurewebsites.net": TRAIN_BOARDS,
+    "api-football-v1.p.rapidapi.com": FOOTBALL_FIXTURES,
+}
+
+
+class FakeTestSession:
+    """A session-like object whose get() returns realistic canned data instead
+    of making a real network request — cycling through each URL's fixture
+    list one step per call."""
+
+    def __init__(self):
+        self._call_counts = {}
+
+    def get(self, url, params=None, headers=None):
+        for key, cycle in FIXTURES.items():
+            if key in url:
+                index = self._call_counts.get(key, 0)
+                self._call_counts[key] = index + 1
+                return _FakeResponse(cycle[index % len(cycle)])
+        raise LookupError("No test_mode fixture registered for URL: %s" % url)

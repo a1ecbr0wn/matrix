@@ -6,32 +6,35 @@ from ..apps.tube import TubeApp
 from ..apps.football import FootballApp
 
 
-def _build_world_clock(instance_config, api_keys):
+def _build_world_clock(instance_config, api_keys, local_tz):
     return WorldClockApp(instance_config["tz"], instance_config["label"])
 
 
-def _build_bus(instance_config, api_keys):
+def _build_bus(instance_config, api_keys, local_tz):
     return BusApp(api_keys.get("tfl"), instance_config["stop_id"])
 
 
-def _build_weather(instance_config, api_keys):
+def _build_weather(instance_config, api_keys, local_tz):
     return WeatherApp(api_keys.get("openweather"), instance_config["location"])
 
 
-def _build_trains(instance_config, api_keys):
+def _build_trains(instance_config, api_keys, local_tz):
     return TrainsApp(api_keys.get("national_rail"), instance_config["from_station"], instance_config["to_station"])
 
 
-def _build_tube(instance_config, api_keys):
+def _build_tube(instance_config, api_keys, local_tz):
     return TubeApp(api_keys.get("tfl"), instance_config["line_id"])
 
 
-def _build_football(instance_config, api_keys):
+def _build_football(instance_config, api_keys, local_tz):
     return FootballApp(
         api_keys.get("rapidapi"),
         instance_config["team_id"],
         instance_config["team_label"],
         instance_config["team_name"],
+        # Kickoff times are shown on the local clock's timezone, so they match
+        # the wall clock beside them rather than the API's UTC.
+        local_tz=instance_config.get("tz", local_tz),
     )
 
 
@@ -45,10 +48,12 @@ FACTORIES = {
 }
 
 
-def build_app(instance_config, api_keys):
+def build_app(instance_config, api_keys, local_tz=None):
+    """Build one cycle entry. local_tz is the display's own timezone (the local
+    clock's), for apps that render times and should match the clock beside them."""
     app_type = instance_config["type"]
     try:
         factory = FACTORIES[app_type]
     except KeyError:
         raise ValueError("Unknown app type in cycle entry: %r" % (app_type,))
-    return factory(instance_config, api_keys)
+    return factory(instance_config, api_keys, local_tz)

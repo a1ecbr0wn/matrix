@@ -1,6 +1,8 @@
 {
   "hostname": "matrix-display",
 
+  "test_mode": true,
+
   "local_clock": {"tz": "Europe/London", "label": "LDN"},
 
   "display": {

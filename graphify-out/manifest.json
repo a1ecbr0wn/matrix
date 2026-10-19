@@ -1,0 +1,344 @@
+{
+  ".claude/settings.local.json": {
+    "mtime": 1784986253.3852482,
+    "seen": 1787690102.0168276,
+    "ast_hash": "bf75aff7fa8489047990cb769a94ccd4",
+    "semantic_hash": "bf75aff7fa8489047990cb769a94ccd4"
+  },
+  "code.py": {
+    "mtime": 1786139898.2568748,
+    "seen": 1787690102.0168338,
+    "ast_hash": "c1cb8fe7c6ce80d800254f45478b8ac7",
+    "semantic_hash": "c1cb8fe7c6ce80d800254f45478b8ac7"
+  },
+  "matrix_apps/__init__.py": {
+    "mtime": 1784984709.5845647,
+    "seen": 1787690102.0168366,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "matrix_apps/apps/__init__.py": {
+    "mtime": 1784984709.5857344,
+    "seen": 1787690102.0168383,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "matrix_apps/apps/base.py": {
+    "mtime": 1786139870.81092,
+    "seen": 1787690102.01684,
+    "ast_hash": "0146b6e196968feccdc20420b43bdedd",
+    "semantic_hash": "0146b6e196968feccdc20420b43bdedd"
+  },
+  "matrix_apps/apps/bus.py": {
+    "mtime": 1786125566.831426,
+    "seen": 1787690102.0168414,
+    "ast_hash": "a5230e20a5abe245f5c67f62789272c2",
+    "semantic_hash": "a5230e20a5abe245f5c67f62789272c2"
+  },
+  "matrix_apps/apps/football.py": {
+    "mtime": 1786142346.902868,
+    "seen": 1787690102.016843,
+    "ast_hash": "51292f4928ed0833bf3a53d96cfa6fd1",
+    "semantic_hash": "51292f4928ed0833bf3a53d96cfa6fd1"
+  },
+  "matrix_apps/apps/local_clock.py": {
+    "mtime": 1786055857.378317,
+    "seen": 1787690102.0168445,
+    "ast_hash": "ff5b1177e501f494d2366f3f76e6278e",
+    "semantic_hash": "ff5b1177e501f494d2366f3f76e6278e"
+  },
+  "matrix_apps/apps/trains.py": {
+    "mtime": 1786091509.031316,
+    "seen": 1787690102.016846,
+    "ast_hash": "fc26dbedfdd68016e82985bd870ffb51",
+    "semantic_hash": "fc26dbedfdd68016e82985bd870ffb51"
+  },
+  "matrix_apps/apps/tube.py": {
+    "mtime": 1786125671.8562534,
+    "seen": 1787690102.0168471,
+    "ast_hash": "602863940b0aba7162f683b337c3ea81",
+    "semantic_hash": "602863940b0aba7162f683b337c3ea81"
+  },
+  "matrix_apps/apps/weather.py": {
+    "mtime": 1786125562.3554332,
+    "seen": 1787690102.0168486,
+    "ast_hash": "b96302feb247a1ea644368ff4988e5f4",
+    "semantic_hash": "b96302feb247a1ea644368ff4988e5f4"
+  },
+  "matrix_apps/apps/world_clock.py": {
+    "mtime": 1786091515.672305,
+    "seen": 1787690102.0168502,
+    "ast_hash": "c472eee25e5239acee6b428e916f6bc4",
+    "semantic_hash": "c472eee25e5239acee6b428e916f6bc4"
+  },
+  "matrix_apps/core/__init__.py": {
+    "mtime": 1784984709.5857778,
+    "seen": 1787690102.0168517,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "matrix_apps/core/app_registry.py": {
+    "mtime": 1786139890.4278877,
+    "seen": 1787690102.016853,
+    "ast_hash": "9d9d67070034237980dee0c38e4b6038",
+    "semantic_hash": "9d9d67070034237980dee0c38e4b6038"
+  },
+  "matrix_apps/core/clock_config.py": {
+    "mtime": 1784984709.5862205,
+    "seen": 1787690102.0168543,
+    "ast_hash": "1d7edc1499f42571a9e3ae924b02058a",
+    "semantic_hash": "1d7edc1499f42571a9e3ae924b02058a"
+  },
+  "matrix_apps/core/config.py": {
+    "mtime": 1784984709.5862205,
+    "seen": 1787690102.0168555,
+    "ast_hash": "780c4b82f6f4c584e39bc97a730c0cc0",
+    "semantic_hash": "780c4b82f6f4c584e39bc97a730c0cc0"
+  },
+  "matrix_apps/core/draw_commands.py": {
+    "mtime": 1786125645.7732964,
+    "seen": 1787690102.0168571,
+    "ast_hash": "70aeecaaf90be7f79de28dd1a6d29777",
+    "semantic_hash": "70aeecaaf90be7f79de28dd1a6d29777"
+  },
+  "matrix_apps/core/layout.py": {
+    "mtime": 1786055650.3106637,
+    "seen": 1787690102.0168586,
+    "ast_hash": "c85d5543867732b8ebae9ee283a4ea6b",
+    "semantic_hash": "c85d5543867732b8ebae9ee283a4ea6b"
+  },
+  "matrix_apps/core/marquee.py": {
+    "mtime": 1786139186.5700386,
+    "seen": 1787690102.01686,
+    "ast_hash": "1401cfb9904fc18c5d0878fb4e087b7f",
+    "semantic_hash": "1401cfb9904fc18c5d0878fb4e087b7f"
+  },
+  "matrix_apps/core/pixel_font.py": {
+    "mtime": 1785130125.236186,
+    "seen": 1787690102.0168612,
+    "ast_hash": "149e6640802f76e600d41caa858ff417",
+    "semantic_hash": "149e6640802f76e600d41caa858ff417"
+  },
+  "matrix_apps/core/pixel_icons.py": {
+    "mtime": 1786125658.5942752,
+    "seen": 1787690102.0168626,
+    "ast_hash": "404437f41a70020e383ebf08ed88d33c",
+    "semantic_hash": "404437f41a70020e383ebf08ed88d33c"
+  },
+  "matrix_apps/core/schedule.py": {
+    "mtime": 1784984709.5862205,
+    "seen": 1787690102.016864,
+    "ast_hash": "1a5a560ce61cfc98ed276e03e4c4ce9c",
+    "semantic_hash": "1a5a560ce61cfc98ed276e03e4c4ce9c"
+  },
+  "matrix_apps/core/scroll.py": {
+    "mtime": 1786055708.1505668,
+    "seen": 1787690102.0168655,
+    "ast_hash": "aa4775df9bf3fc49b8e4fa2df63a6cb8",
+    "semantic_hash": "aa4775df9bf3fc49b8e4fa2df63a6cb8"
+  },
+  "matrix_apps/core/state.py": {
+    "mtime": 1786139876.1419113,
+    "seen": 1787690102.0168672,
+    "ast_hash": "452ec18aa82c24644eb2f4ac882819cd",
+    "semantic_hash": "452ec18aa82c24644eb2f4ac882819cd"
+  },
+  "matrix_apps/core/status.py": {
+    "mtime": 1784984709.5862205,
+    "seen": 1787690102.0168684,
+    "ast_hash": "01a1a5a486521e3fb645e1d660946f2a",
+    "semantic_hash": "01a1a5a486521e3fb645e1d660946f2a"
+  },
+  "matrix_apps/core/time_format.py": {
+    "mtime": 1784984709.5862205,
+    "seen": 1787690102.0168698,
+    "ast_hash": "9103c22dfb31b3d68e0bffc6e0f2a050",
+    "semantic_hash": "9103c22dfb31b3d68e0bffc6e0f2a050"
+  },
+  "matrix_apps/core/timezone.py": {
+    "mtime": 1784984709.5862205,
+    "seen": 1787690102.0168712,
+    "ast_hash": "74686fda04f341ab94c0f5af3ebf6619",
+    "semantic_hash": "74686fda04f341ab94c0f5af3ebf6619"
+  },
+  "matrix_apps/hardware/__init__.py": {
+    "mtime": 1784984709.5862205,
+    "seen": 1787690102.0168726,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "matrix_apps/hardware/control_api.py": {
+    "mtime": 1784984709.586665,
+    "seen": 1787690102.016874,
+    "ast_hash": "22d98058e44313001a195d9eb3fbfdea",
+    "semantic_hash": "22d98058e44313001a195d9eb3fbfdea"
+  },
+  "matrix_apps/hardware/display_setup.py": {
+    "mtime": 1784984709.586665,
+    "seen": 1787690102.0168753,
+    "ast_hash": "f68a6baa26640caf558f644b3b884d9f",
+    "semantic_hash": "f68a6baa26640caf558f644b3b884d9f"
+  },
+  "matrix_apps/hardware/network.py": {
+    "mtime": 1784984709.586665,
+    "seen": 1787690102.0168767,
+    "ast_hash": "0f076a81b8b179559fd892292ff0d29f",
+    "semantic_hash": "0f076a81b8b179559fd892292ff0d29f"
+  },
+  "matrix_apps/hardware/renderer.py": {
+    "mtime": 1786055689.0115988,
+    "seen": 1787690102.0168781,
+    "ast_hash": "c5edc7e37b7b16bfd88aa2733c6cb486",
+    "semantic_hash": "c5edc7e37b7b16bfd88aa2733c6cb486"
+  },
+  "matrix_apps/simulator/__init__.py": {
+    "mtime": 1784984709.586665,
+    "seen": 1787690102.0168793,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "matrix_apps/simulator/__main__.py": {
+    "mtime": 1786139896.7268775,
+    "seen": 1787690102.016881,
+    "ast_hash": "929d81c3e85e6e4ff1ca08ab7b3d4a2a",
+    "semantic_hash": "929d81c3e85e6e4ff1ca08ab7b3d4a2a"
+  },
+  "matrix_apps/simulator/compositor.py": {
+    "mtime": 1786125663.2972674,
+    "seen": 1787690102.0168822,
+    "ast_hash": "fda07fd71818dab2c7963172c4c40ac4",
+    "semantic_hash": "fda07fd71818dab2c7963172c4c40ac4"
+  },
+  "matrix_apps/simulator/test_data.py": {
+    "mtime": 1786139306.783842,
+    "seen": 1787690102.0168834,
+    "ast_hash": "605bba4379bb923181e740949ba3d09c",
+    "semantic_hash": "605bba4379bb923181e740949ba3d09c"
+  },
+  "pyproject.toml": {
+    "mtime": 1784984709.586901,
+    "seen": 1787690102.016885,
+    "ast_hash": "9596c977fa0628a1ce43a6a5221aca4f",
+    "semantic_hash": "9596c977fa0628a1ce43a6a5221aca4f"
+  },
+  "tests/conftest.py": {
+    "mtime": 1784984709.586901,
+    "seen": 1787690102.0168862,
+    "ast_hash": "9df8d23ccaf9de9024081992bedbc8f2",
+    "semantic_hash": "9df8d23ccaf9de9024081992bedbc8f2"
+  },
+  "tests/test_app_registry.py": {
+    "mtime": 1786140003.2107027,
+    "seen": 1787690102.0168877,
+    "ast_hash": "a09c653fdc09b88574d7d37e6fb6ca3f",
+    "semantic_hash": "a09c653fdc09b88574d7d37e6fb6ca3f"
+  },
+  "tests/test_bus.py": {
+    "mtime": 1786125588.5497177,
+    "seen": 1787690102.016889,
+    "ast_hash": "c185ee4ff6e238807c8b22f5e0996424",
+    "semantic_hash": "c185ee4ff6e238807c8b22f5e0996424"
+  },
+  "tests/test_clock_config.py": {
+    "mtime": 1784984709.5871477,
+    "seen": 1787690102.0168905,
+    "ast_hash": "c78032364f5f095e9ecd76778fb4f8e4",
+    "semantic_hash": "c78032364f5f095e9ecd76778fb4f8e4"
+  },
+  "tests/test_config.py": {
+    "mtime": 1784984709.5871477,
+    "seen": 1787690102.016892,
+    "ast_hash": "333d832e167c717e91c0b5db2e2a5985",
+    "semantic_hash": "333d832e167c717e91c0b5db2e2a5985"
+  },
+  "tests/test_football.py": {
+    "mtime": 1786142381.2198117,
+    "seen": 1787690102.0168931,
+    "ast_hash": "10f38ac9182ac24a9caba8ad27959ffd",
+    "semantic_hash": "10f38ac9182ac24a9caba8ad27959ffd"
+  },
+  "tests/test_marquee.py": {
+    "mtime": 1786089362.2291677,
+    "seen": 1787690102.0168953,
+    "ast_hash": "1e29361d6300a3156c50a42ecf2da356",
+    "semantic_hash": "1e29361d6300a3156c50a42ecf2da356"
+  },
+  "tests/test_render_commands.py": {
+    "mtime": 1786091538.95292,
+    "seen": 1787690102.0168967,
+    "ast_hash": "f4f3029e2040bb8dbb9a4b6c99261a2c",
+    "semantic_hash": "f4f3029e2040bb8dbb9a4b6c99261a2c"
+  },
+  "tests/test_schedule.py": {
+    "mtime": 1784984709.5871477,
+    "seen": 1787690102.0168982,
+    "ast_hash": "82d82edda61b4800fa896ca9836f37be",
+    "semantic_hash": "82d82edda61b4800fa896ca9836f37be"
+  },
+  "tests/test_scroll.py": {
+    "mtime": 1785108620.7924976,
+    "seen": 1787690102.0168996,
+    "ast_hash": "4fec5c231923da21899dea0dcff7f80a",
+    "semantic_hash": "4fec5c231923da21899dea0dcff7f80a"
+  },
+  "tests/test_simulator_test_data.py": {
+    "mtime": 1785143179.6071079,
+    "seen": 1787690102.0169008,
+    "ast_hash": "66b607cee351dfd26a0c4711a6a40dce",
+    "semantic_hash": "66b607cee351dfd26a0c4711a6a40dce"
+  },
+  "tests/test_state.py": {
+    "mtime": 1786139995.2827156,
+    "seen": 1787690102.0169022,
+    "ast_hash": "bcd5f44a682a2f8073f4548e99372ca2",
+    "semantic_hash": "bcd5f44a682a2f8073f4548e99372ca2"
+  },
+  "tests/test_status.py": {
+    "mtime": 1784984709.5871477,
+    "seen": 1787690102.0169036,
+    "ast_hash": "aafd220958797342f8bc1890ea374e51",
+    "semantic_hash": "aafd220958797342f8bc1890ea374e51"
+  },
+  "tests/test_time_format.py": {
+    "mtime": 1784984709.5871477,
+    "seen": 1787690102.016905,
+    "ast_hash": "30e7e9c8065c1ccfd2f1757e623d4190",
+    "semantic_hash": "30e7e9c8065c1ccfd2f1757e623d4190"
+  },
+  "tests/test_timezone.py": {
+    "mtime": 1784984709.5871477,
+    "seen": 1787690102.0169063,
+    "ast_hash": "df8351ed7d9c9b640706c72f733b7f53",
+    "semantic_hash": "df8351ed7d9c9b640706c72f733b7f53"
+  },
+  "tests/test_trains.py": {
+    "mtime": 1786091538.952336,
+    "seen": 1787690102.0169077,
+    "ast_hash": "35d4193acd904d6b2a15bd01f1653d7d",
+    "semantic_hash": "35d4193acd904d6b2a15bd01f1653d7d"
+  },
+  "tests/test_tube.py": {
+    "mtime": 1786125674.2642496,
+    "seen": 1787690102.0169091,
+    "ast_hash": "cbb1a7044f1fb819660f9dab579de2da",
+    "semantic_hash": "cbb1a7044f1fb819660f9dab579de2da"
+  },
+  "tests/test_weather.py": {
+    "mtime": 1786125588.549554,
+    "seen": 1787690102.0169103,
+    "ast_hash": "1790a3a1dc5ba25d9bd14ae8fd245691",
+    "semantic_hash": "1790a3a1dc5ba25d9bd14ae8fd245691"
+  },
+  "AGENTS.md": {
+    "mtime": 1784984709.5845647,
+    "seen": 1787690102.016912,
+    "ast_hash": "5cd5a20228a2d3d16438c7a42f32e43d",
+    "semantic_hash": "5cd5a20228a2d3d16438c7a42f32e43d"
+  },
+  "requirements-dev.txt": {
+    "mtime": 1784984709.586901,
+    "seen": 1787690102.0169134,
+    "ast_hash": "1fa41499a56a40ad901763521c4ee167",
+    "semantic_hash": "1fa41499a56a40ad901763521c4ee167"
+  }
+}
