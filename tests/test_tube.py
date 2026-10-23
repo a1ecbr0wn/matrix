@@ -30,8 +30,9 @@ class FakeSession:
         self._responses = list(responses)
         self.calls = []
 
-    def get(self, url, params=None):
-        self.calls.append((url, params))
+    # Same signature as adafruit_requests.Session.get: no params argument.
+    def get(self, url):
+        self.calls.append(url)
         response = self._responses.pop(0)
         if isinstance(response, Exception):
             raise response
@@ -65,9 +66,14 @@ def test_good_service_maps_to_good():
     app = TubeApp("key", "district")
     app.update(NOW, session)
     assert app.status == "GOOD"
-    assert session.calls == [
-        ("https://api.tfl.gov.uk/Line/district/Status", {"app_key": "key"}),
-    ]
+    assert session.calls == ["https://api.tfl.gov.uk/Line/district/Status?app_key=key"]
+
+
+def test_update_without_api_key_omits_the_key_parameter():
+    session = FakeSession([_line("Good Service")])
+    app = TubeApp(None, "district")
+    app.update(NOW, session)
+    assert session.calls == ["https://api.tfl.gov.uk/Line/district/Status"]
 
 
 def test_minor_delays_maps_to_minor():

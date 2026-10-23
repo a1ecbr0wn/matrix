@@ -11,7 +11,7 @@ def _build_world_clock(instance_config, api_keys, local_tz):
 
 
 def _build_bus(instance_config, api_keys, local_tz):
-    return BusApp(api_keys.get("tfl"), instance_config["stop_id"])
+    return BusApp(api_keys.get("tfl"), instance_config["stop_id"], instance_config["line"])
 
 
 def _build_weather(instance_config, api_keys, local_tz):
@@ -28,7 +28,7 @@ def _build_tube(instance_config, api_keys, local_tz):
 
 def _build_football(instance_config, api_keys, local_tz):
     return FootballApp(
-        api_keys.get("rapidapi"),
+        api_keys.get("api_football"),
         instance_config["team_id"],
         instance_config["team_label"],
         instance_config["team_name"],

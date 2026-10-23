@@ -28,8 +28,9 @@ class FakeSession:
         self._responses = list(responses)
         self.calls = []
 
-    def get(self, url, params=None):
-        self.calls.append((url, params))
+    # Same signature as adafruit_requests.Session.get: no params argument.
+    def get(self, url):
+        self.calls.append(url)
         response = self._responses.pop(0)
         if isinstance(response, Exception):
             raise response
@@ -44,29 +45,34 @@ TFL_RESPONSE = [
 
 
 def test_render_before_first_update_shows_no_data_placeholder():
-    app = BusApp("key", "490010xxx")
+    app = BusApp("key", "490010xxx", "94")
     assert app.render(NOW) == NO_DATA_FRAME
 
 
 def test_update_with_no_session_leaves_placeholder():
-    app = BusApp("key", "490010xxx")
+    app = BusApp("key", "490010xxx", "94")
     app.update(NOW, session=None)
     assert app.render(NOW) == NO_DATA_FRAME
 
 
 def test_update_keeps_two_soonest_arrivals_sorted():
     session = FakeSession([TFL_RESPONSE])
-    app = BusApp("key", "490010xxx")
+    app = BusApp("key", "490010xxx", "94")
     app.update(NOW, session)
     assert app.arrivals == [("94", 3), ("148", 7)]
-    assert session.calls == [
-        ("https://api.tfl.gov.uk/StopPoint/490010xxx/Arrivals", {"app_key": "key"}),
-    ]
+    assert session.calls == ["https://api.tfl.gov.uk/Line/94/Arrivals/490010xxx?app_key=key"]
+
+
+def test_update_without_api_key_omits_the_key_parameter():
+    session = FakeSession([TFL_RESPONSE])
+    app = BusApp(None, "490010xxx", "94")
+    app.update(NOW, session)
+    assert session.calls == ["https://api.tfl.gov.uk/Line/94/Arrivals/490010xxx"]
 
 
 def test_render_returns_one_row_per_arrival():
     session = FakeSession([TFL_RESPONSE])
-    app = BusApp("key", "490010xxx")
+    app = BusApp("key", "490010xxx", "94")
     app.update(NOW, session)
     assert app.render(NOW) == AppFrame(
         icon=BUS_ICON,
@@ -79,7 +85,7 @@ def test_render_returns_one_row_per_arrival():
 
 def test_fewer_than_two_predictions_renders_only_what_is_available():
     session = FakeSession([[{"lineName": "94", "timeToStation": 60, "destinationName": "Acton"}]])
-    app = BusApp("key", "490010xxx")
+    app = BusApp("key", "490010xxx", "94")
     app.update(NOW, session)
     assert app.arrivals == [("94", 1)]
     assert app.render(NOW) == AppFrame(
@@ -90,7 +96,7 @@ def test_fewer_than_two_predictions_renders_only_what_is_available():
 
 def test_empty_predictions_shows_placeholder():
     session = FakeSession([[]])
-    app = BusApp("key", "490010xxx")
+    app = BusApp("key", "490010xxx", "94")
     app.update(NOW, session)
     assert app.arrivals == []
     assert app.render(NOW) == NO_DATA_FRAME
@@ -98,7 +104,7 @@ def test_empty_predictions_shows_placeholder():
 
 def test_second_update_within_refresh_interval_does_not_refetch():
     session = FakeSession([TFL_RESPONSE])
-    app = BusApp("key", "490010xxx")
+    app = BusApp("key", "490010xxx", "94")
     app.update(NOW, session)
     app.update(NOW + timedelta(seconds=5), session)
     assert len(session.calls) == 1
@@ -106,7 +112,7 @@ def test_second_update_within_refresh_interval_does_not_refetch():
 
 def test_update_after_refresh_interval_refetches():
     session = FakeSession([TFL_RESPONSE, TFL_RESPONSE])
-    app = BusApp("key", "490010xxx")
+    app = BusApp("key", "490010xxx", "94")
     app.update(NOW, session)
     app.update(NOW + timedelta(seconds=31), session)
     assert len(session.calls) == 2
@@ -114,7 +120,7 @@ def test_update_after_refresh_interval_refetches():
 
 def test_request_failure_keeps_previous_arrivals():
     session = FakeSession([TFL_RESPONSE, ConnectionError("network down")])
-    app = BusApp("key", "490010xxx")
+    app = BusApp("key", "490010xxx", "94")
     app.update(NOW, session)
     app.update(NOW + timedelta(seconds=31), session)
     assert app.arrivals == [("94", 3), ("148", 7)]
@@ -122,6 +128,24 @@ def test_request_failure_keeps_previous_arrivals():
 
 def test_first_request_failure_keeps_placeholder():
     session = FakeSession([ConnectionError("network down")])
-    app = BusApp("key", "490010xxx")
+    app = BusApp("key", "490010xxx", "94")
+    app.update(NOW, session)
+    assert app.render(NOW) == NO_DATA_FRAME
+
+
+def test_line_given_as_a_number_in_config_is_used_in_the_request():
+    session = FakeSession([TFL_RESPONSE])
+    app = BusApp("key", "490016256S", 493)
+    app.update(NOW, session)
+    assert session.calls == ["https://api.tfl.gov.uk/Line/493/Arrivals/490016256S?app_key=key"]
+
+
+def test_entries_for_the_same_stop_and_different_lines_have_different_names():
+    assert BusApp("key", "490010xxx", "94").name != BusApp("key", "490010xxx", "148").name
+
+
+def test_line_with_no_arrivals_shows_the_no_data_placeholder():
+    session = FakeSession([[]])
+    app = BusApp("key", "490010xxx", "94")
     app.update(NOW, session)
     assert app.render(NOW) == NO_DATA_FRAME

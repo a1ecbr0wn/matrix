@@ -86,10 +86,10 @@ FOOTBALL_FIXTURES = [
 # distinct path segments rather than the shared host.
 FIXTURES = {
     "openweathermap.org": WEATHER_CONDITIONS,
-    "tfl.gov.uk/StopPoint": [BUS_ARRIVALS],
-    "tfl.gov.uk/Line": TUBE_STATUSES,
+    "/Arrivals/": [BUS_ARRIVALS],
+    "/Status": TUBE_STATUSES,
     "huxley2.azurewebsites.net": TRAIN_BOARDS,
-    "api-football-v1.p.rapidapi.com": FOOTBALL_FIXTURES,
+    "v3.football.api-sports.io": FOOTBALL_FIXTURES,
 }
 
 
@@ -101,7 +101,8 @@ class FakeTestSession:
     def __init__(self):
         self._call_counts = {}
 
-    def get(self, url, params=None, headers=None):
+    # Same signature as adafruit_requests.Session.get: no params argument.
+    def get(self, url, headers=None):
         for key, cycle in FIXTURES.items():
             if key in url:
                 index = self._call_counts.get(key, 0)

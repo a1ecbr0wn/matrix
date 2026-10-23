@@ -28,8 +28,9 @@ class FakeSession:
         self._responses = list(responses)
         self.calls = []
 
-    def get(self, url, params=None):
-        self.calls.append((url, params))
+    # Same signature as adafruit_requests.Session.get: no params argument.
+    def get(self, url):
+        self.calls.append(url)
         response = self._responses.pop(0)
         if isinstance(response, Exception):
             raise response
@@ -56,9 +57,14 @@ def test_all_on_time_is_good():
     app = TrainsApp("key", "VIC", "BMS")
     app.update(NOW, session)
     assert app.status == "GOOD"
-    assert session.calls == [
-        ("https://huxley2.azurewebsites.net/departures/VIC/to/BMS", {"accessToken": "key"}),
-    ]
+    assert session.calls == ["https://huxley2.azurewebsites.net/departures/VIC/to/BMS?accessToken=key"]
+
+
+def test_update_without_api_key_omits_the_token_parameter():
+    session = FakeSession([_board("On time")])
+    app = TrainsApp(None, "VIC", "BMS")
+    app.update(NOW, session)
+    assert session.calls == ["https://huxley2.azurewebsites.net/departures/VIC/to/BMS"]
 
 
 def test_delayed_service_is_minor():

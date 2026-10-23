@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone as dt_timezone
 
 from ..core.draw_commands import AppFrame, EMPTY_FRAME
+from ..core.http import build_url
 from ..core.layout import ROW1_Y, ROW2_Y
 from ..core.marquee import ScrollingRow
 from ..core.pixel_icons import centered_icon
@@ -8,8 +9,16 @@ from ..core.time_format import format_hh_mm, weekday_abbreviation
 from ..core.timezone import to_local
 from .base import App
 
-FIXTURE_REFRESH_INTERVAL = timedelta(minutes=5)
-LIVE_REFRESH_INTERVAL = timedelta(seconds=20)
+# The API's free plan allows ~100 requests a day, shared by every football entry,
+# so idle polling is hourly and only a match in play is polled closely.
+FIXTURE_REFRESH_INTERVAL = timedelta(hours=1)
+LIVE_REFRESH_INTERVAL = timedelta(minutes=2)
+# After kickoff, how long a fixture the API still reports as unstarted is polled at
+# the live rate, expecting its status to flip; beyond this it drops back to the idle rate.
+KICKOFF_GRACE = timedelta(minutes=30)
+# A fixture the API reports as live is polled at the live rate until this long after
+# kickoff, so a status that never updates cannot be polled closely all day.
+MAX_MATCH_DURATION = timedelta(hours=3)
 
 # How long a finished result stays on screen before the row goes blank.
 RESULT_LINGER = timedelta(hours=48)
@@ -18,8 +27,9 @@ WEEKDAY_HORIZON = timedelta(days=6)
 
 LIVE_STATUSES = {"1H", "HT", "2H", "ET", "BT", "P", "SUSP", "INT"}
 FINISHED_STATUSES = {"FT", "AET", "PEN"}
+NOT_STARTED_STATUSES = {"TBD", "NS"}
 
-API_BASE = "https://api-football-v1.p.rapidapi.com/v3/fixtures"
+API_BASE = "https://v3.football.api-sports.io/fixtures"
 
 
 def _parse_kickoff(value):
@@ -52,9 +62,15 @@ class FootballApp(App):
     own team_id/team_label/team_name, may be configured (config.json's `cycle` list,
     see Matrix Specification.md §7).
 
-    Polls the next-fixture endpoint on a slow interval normally; once that fixture's
-    status goes live, switches to polling it by fixture id on a much shorter interval
-    for fresher scores, then falls back to the slow interval again once it's finished.
+    Polls API-Sports' fixtures endpoint with an API-Sports key sent as `x-apisports-key`.
+    That key's daily quota is shared by every football entry (the free plan allows about
+    100 requests a day). While idle, it polls hourly for the team's next fixture. While a
+    fixture is in play, it polls every 2 minutes by fixture id: from kickoff while the API
+    still reports it as not started (for up to KICKOFF_GRACE), and while it reports it as
+    live (for up to MAX_MATCH_DURATION after kickoff). The first request is made as soon as
+    kickoff has passed, rather than waiting out the hourly interval. Once the match is
+    finished, or the window has passed, it returns to hourly polling. An error response
+    (such as an exhausted quota) is treated as a failed request and keeps the last known state.
     Note: this only tracks its own data — actually interrupting the cycle to show a
     live goal immediately (AppCycler.set_live_override) is a main-loop concern, not
     wired up here.
@@ -91,23 +107,51 @@ class FootballApp(App):
     def _is_live(self):
         return self.status in LIVE_STATUSES
 
+    def _in_play(self, now):
+        """Whether the fixture is polled at the live rate.
+
+        True when reported live less than MAX_MATCH_DURATION after kickoff, or still reported
+        as not started within KICKOFF_GRACE after kickoff. False before kickoff or if kickoff is unknown.
+        """
+        if self.kickoff_utc is None:
+            return False
+        since_kickoff = now - self.kickoff_utc
+        if since_kickoff < timedelta(0):
+            return False
+        if self._is_live():
+            return since_kickoff < MAX_MATCH_DURATION
+        return self.status in NOT_STARTED_STATUSES and since_kickoff < KICKOFF_GRACE
+
+    def _fetch_due(self, now):
+        """Whether an API request should be made at `now`."""
+        if self._last_fetch is None or now < self._last_fetch:
+            return True
+        if self.kickoff_utc is not None and self._last_fetch < self.kickoff_utc <= now:
+            # Kickoff has passed since the last request: don't wait out the idle interval.
+            return True
+        interval = LIVE_REFRESH_INTERVAL if self._in_play(now) else FIXTURE_REFRESH_INTERVAL
+        return now - self._last_fetch >= interval
+
     def update(self, now, session):
         if session is None:
             return
-        interval = LIVE_REFRESH_INTERVAL if self._is_live() else FIXTURE_REFRESH_INTERVAL
-        if self._last_fetch is not None and now - self._last_fetch < interval:
+        if not self._fetch_due(now):
             return
         self._last_fetch = now
-        headers = {"x-rapidapi-key": self.api_key}
+        headers = {"x-apisports-key": self.api_key}
         try:
-            if self._is_live() and self.fixture_id is not None:
-                response = session.get(API_BASE, params={"id": self.fixture_id}, headers=headers)
+            if self.fixture_id is not None and self._in_play(now):
+                response = session.get(build_url(API_BASE, {"id": self.fixture_id}), headers=headers)
             else:
-                response = session.get(API_BASE, params={"team": self.team_id, "next": "1"}, headers=headers)
+                response = session.get(build_url(API_BASE, {"team": self.team_id, "next": "1"}), headers=headers)
             try:
                 data = response.json()
             finally:
                 response.close()
+            if "errors" in data and data["errors"]:
+                # Quota and auth problems arrive as HTTP 200 with an empty `response`;
+                # that's a failed request, not "no fixture", so keep the last known state.
+                return
             fixtures = data["response"]
             if not fixtures:
                 # The API answered, and there simply is no next fixture.

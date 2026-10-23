@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from ..core.draw_commands import AppFrame, Text, centered_x
+from ..core.http import build_url
 from ..core.layout import MATRIX_WIDTH, ROW1_Y, ROW2_Y
 from ..core.marquee import NoDataMarquee
 from ..core.pixel_icons import centered_icon
@@ -11,14 +12,15 @@ NO_DATA_TEXT = "NO BUS DATA"
 
 
 class BusApp(App):
-    """TfL bus arrivals for a configured stop — the two soonest, by route."""
+    """TfL bus arrivals for one line at a configured stop — the two soonest."""
 
     dot_color = "#3cff5a"
 
-    def __init__(self, api_key, stop_id):
-        self.name = "bus_%s" % stop_id
+    def __init__(self, api_key, stop_id, line):
+        self.name = "bus_%s_%s" % (stop_id, line)
         self.api_key = api_key
         self.stop_id = stop_id
+        self.line = line
         self.arrivals = []
         self._last_fetch = None
         self._no_data = NoDataMarquee(NO_DATA_TEXT)
@@ -31,8 +33,9 @@ class BusApp(App):
         self._last_fetch = now
         try:
             response = session.get(
-                "https://api.tfl.gov.uk/StopPoint/%s/Arrivals" % self.stop_id,
-                params={"app_key": self.api_key},
+                build_url(
+                    "https://api.tfl.gov.uk/Line/%s/Arrivals/%s" % (self.line, self.stop_id), {"app_key": self.api_key}
+                )
             )
             try:
                 predictions = response.json()

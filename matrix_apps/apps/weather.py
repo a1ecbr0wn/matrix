@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from ..core.draw_commands import AppFrame, Text, centered_x
+from ..core.http import build_url
 from ..core.layout import MATRIX_WIDTH, ROW1_Y, ROW2_Y
 from ..core.marquee import NoDataMarquee
 from ..core.pixel_icons import centered_icon
@@ -44,8 +45,10 @@ class WeatherApp(App):
         self._last_fetch = now
         try:
             response = session.get(
-                "https://api.openweathermap.org/data/2.5/weather",
-                params={"q": self.location, "appid": self.api_key, "units": "metric"},
+                build_url(
+                    "https://api.openweathermap.org/data/2.5/weather",
+                    {"q": self.location, "appid": self.api_key, "units": "metric"},
+                )
             )
             try:
                 data = response.json()

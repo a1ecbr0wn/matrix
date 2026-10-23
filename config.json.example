@@ -20,13 +20,13 @@
     "tfl": "your_tfl_key_here",
     "openweather": "your_openweather_key_here",
     "national_rail": "optional_if_using_partner",
-    "rapidapi": "your_rapidapi_key_here"
+    "api_football": "your_api_football_key_here"
   },
 
   "cycle": [
     {"type": "trains", "from_station": "VIC", "to_station": "BMS"},
     {"type": "world_clock", "tz": "America/New_York", "label": "NY"},
-    {"type": "bus", "stop_id": "490010xxx"},
+    {"type": "bus", "stop_id": "490010xxx", "line": "94"},
     {"type": "weather", "location": "London,UK"},
     {"type": "tube", "line_id": "district"},
     {"type": "football", "team_id": "xxx", "team_label": "AFCW", "team_name": "AFC Wimbledon"}

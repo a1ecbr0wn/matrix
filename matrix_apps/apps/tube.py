@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from ..core.draw_commands import AppFrame, Text, centered_x
+from ..core.http import build_url
 from ..core.layout import MATRIX_WIDTH, ROW1_Y, ROW2_Y
 from ..core.marquee import NoDataMarquee
 from ..core.pixel_icons import centered_icon
@@ -63,8 +64,7 @@ class TubeApp(App):
         self._last_fetch = now
         try:
             response = session.get(
-                "https://api.tfl.gov.uk/Line/%s/Status" % self.line_id,
-                params={"app_key": self.api_key},
+                build_url("https://api.tfl.gov.uk/Line/%s/Status" % self.line_id, {"app_key": self.api_key})
             )
             try:
                 data = response.json()

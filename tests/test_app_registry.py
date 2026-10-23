@@ -13,7 +13,7 @@ API_KEYS = {
     "tfl": "tfl-key",
     "openweather": "ow-key",
     "national_rail": "nr-key",
-    "rapidapi": "rapid-key",
+    "api_football": "football-key",
 }
 
 
@@ -25,10 +25,16 @@ def test_build_world_clock():
 
 
 def test_build_bus_uses_shared_tfl_key():
-    app = build_app({"type": "bus", "stop_id": "490010xxx"}, API_KEYS)
+    app = build_app({"type": "bus", "stop_id": "490010xxx", "line": "94"}, API_KEYS)
     assert isinstance(app, BusApp)
     assert app.api_key == "tfl-key"
     assert app.stop_id == "490010xxx"
+    assert app.line == "94"
+
+
+def test_build_bus_requires_a_line():
+    with pytest.raises(KeyError):
+        build_app({"type": "bus", "stop_id": "490010xxx"}, API_KEYS)
 
 
 def test_build_weather():
@@ -59,17 +65,24 @@ def test_build_football():
         API_KEYS,
     )
     assert isinstance(app, FootballApp)
-    assert app.api_key == "rapid-key"
+    assert app.api_key == "football-key"
     assert app.team_id == "xxx"
     assert app.team_label == "AFCW"
     assert app.team_name == "AFC Wimbledon"
 
 
 def test_duplicate_instances_of_same_type_are_independent():
-    first = build_app({"type": "bus", "stop_id": "111"}, API_KEYS)
-    second = build_app({"type": "bus", "stop_id": "222"}, API_KEYS)
+    first = build_app({"type": "bus", "stop_id": "111", "line": "94"}, API_KEYS)
+    second = build_app({"type": "bus", "stop_id": "222", "line": "94"}, API_KEYS)
     assert first.stop_id == "111"
     assert second.stop_id == "222"
+    assert first.name != second.name
+
+
+def test_bus_entries_for_the_same_stop_and_different_lines_are_independent():
+    first = build_app({"type": "bus", "stop_id": "111", "line": "94"}, API_KEYS)
+    second = build_app({"type": "bus", "stop_id": "111", "line": "148"}, API_KEYS)
+    assert (first.line, second.line) == ("94", "148")
     assert first.name != second.name
 
 

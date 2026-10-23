@@ -29,8 +29,9 @@ class FakeSession:
         self._responses = list(responses)
         self.calls = []
 
-    def get(self, url, params=None):
-        self.calls.append((url, params))
+    # Same signature as adafruit_requests.Session.get: no params argument.
+    def get(self, url):
+        self.calls.append(url)
         response = self._responses.pop(0)
         if isinstance(response, Exception):
             raise response
@@ -60,12 +61,7 @@ def test_update_parses_temperature_and_condition():
     app.update(NOW, session)
     assert app.temp_c == 19
     assert app.condition == "Rain"
-    assert session.calls == [
-        (
-            "https://api.openweathermap.org/data/2.5/weather",
-            {"q": "London,UK", "appid": "key", "units": "metric"},
-        )
-    ]
+    assert session.calls == ["https://api.openweathermap.org/data/2.5/weather?q=London%2CUK&appid=key&units=metric"]
 
 
 def test_render_returns_icon_and_temperature_after_update():

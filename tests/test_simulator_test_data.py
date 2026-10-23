@@ -8,7 +8,7 @@ from matrix_apps.simulator.test_data import FakeTestSession, WEATHER_CONDITIONS
 
 def test_get_returns_fixture_matching_url_substring():
     session = FakeTestSession()
-    response = session.get("https://api.openweathermap.org/data/2.5/weather", params={"q": "London,UK"})
+    response = session.get("https://api.openweathermap.org/data/2.5/weather?q=London%2CUK")
     data = response.json()
     assert data["main"]["temp"] == 18.4
     assert data["weather"][0]["main"] == "Clouds"
