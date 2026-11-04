@@ -2,7 +2,7 @@
 
 **Objective:** Build weather/clock ticker on 64x32 RGB matrix using Adafruit Matrix Portal S3.
 
-**Current Phase:** Setup (hardware in transit)
+**Current Phase:** Board verification (software complete and tested on desktop; not yet run on the board)
 
 **Stack:** Adafruit Matrix Portal S3 + CircuitPython
 
@@ -15,5 +15,5 @@
 
 **Blockers:** None
 
-**Next:** Hardware arrives → power on test → WiFi connectivity
+**Next:** Copy the files to the board (see the setup instructions) → boot without import errors → check local time, fonts and each app's data (Phase 4 of the Board Compatibility spec)
 
