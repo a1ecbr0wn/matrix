@@ -1,5 +1,4 @@
-from datetime import timedelta
-
+from ..core.clock import timedelta
 from ..core.draw_commands import AppFrame, Text, centered_x
 from ..core.http import build_url
 from ..core.layout import MATRIX_WIDTH, ROW1_Y, ROW2_Y

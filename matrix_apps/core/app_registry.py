@@ -1,3 +1,4 @@
+from .clock import check_timezone
 from ..apps.world_clock import WorldClockApp
 from ..apps.bus import BusApp
 from ..apps.weather import WeatherApp
@@ -7,7 +8,8 @@ from ..apps.football import FootballApp
 
 
 def _build_world_clock(instance_config, api_keys, local_tz):
-    return WorldClockApp(instance_config["tz"], instance_config["label"])
+    """Build a WorldClockApp, checking its tz with check_timezone (ValueError if unknown)."""
+    return WorldClockApp(check_timezone(instance_config["tz"]), instance_config["label"])
 
 
 def _build_bus(instance_config, api_keys, local_tz):
@@ -27,6 +29,10 @@ def _build_tube(instance_config, api_keys, local_tz):
 
 
 def _build_football(instance_config, api_keys, local_tz):
+    """Build a FootballApp. A tz (instance's, else local_tz) is checked with check_timezone when set."""
+    tz =instance_config.get("tz", local_tz)
+    if tz is not None:
+        check_timezone(tz)
     return FootballApp(
         api_keys.get("api_football"),
         instance_config["team_id"],
@@ -34,7 +40,7 @@ def _build_football(instance_config, api_keys, local_tz):
         instance_config["team_name"],
         # Kickoff times are shown on the local clock's timezone, so they match
         # the wall clock beside them rather than the API's UTC.
-        local_tz=instance_config.get("tz", local_tz),
+        local_tz=tz,
     )
 
 
@@ -50,7 +56,9 @@ FACTORIES = {
 
 def build_app(instance_config, api_keys, local_tz=None):
     """Build one cycle entry. local_tz is the display's own timezone (the local
-    clock's), for apps that render times and should match the clock beside them."""
+    clock's), for apps that render times and should match the clock beside them.
+
+    Raises ValueError for an unknown app type or an unknown timezone in the entry."""
     app_type = instance_config["type"]
     try:
         factory = FACTORIES[app_type]

@@ -7,10 +7,10 @@ instead of a real displayio panel. No hardware or network access required.
 import json
 import sys
 import time
-from datetime import datetime, timezone as dt_timezone
 
 import pygame
 
+from ..core.clock import now_utc
 from ..core.clock_config import load_local_clock
 from ..core.draw_commands import EMPTY_FRAME
 from ..core.app_registry import build_app
@@ -47,7 +47,9 @@ def main(config_path=DEFAULT_CONFIG_PATH):
 
     app_list = build_app_list(config)
     display_config = config.get("display", {})
-    cycler = AppCycler(app_list, default_interval=int(display_config.get("app_cycle_interval", 10)))
+    cycler = AppCycler(
+        app_list, default_interval=int(display_config.get("app_cycle_interval", 10)), tz_name=local_clock_config.tz
+    )
 
     session = FakeTestSession() if config.get("test_mode") else None
     compositor = SimulatorCompositor(scale=10)
@@ -56,7 +58,7 @@ def main(config_path=DEFAULT_CONFIG_PATH):
 
     running = True
     while running:
-        now = datetime.now(dt_timezone.utc)
+        now = now_utc()
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:

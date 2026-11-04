@@ -13,12 +13,16 @@ class AppCycler:
 
     Each app may define its own cycle_seconds (falls back to default_interval)
     and its own active_days/active_start_hour/active_end_hour window, and may
-    drop itself from the rotation via has_content().
+    drop itself from the rotation via has_content(). Those windows are read in
+    tz_name's local time when it is given (the display's timezone), else on
+    the `now` as passed. has_content() always receives `now` unchanged, so it
+    gets the caller's UTC time rather than the local wall clock.
     """
 
-    def __init__(self, app_list, default_interval=10):
+    def __init__(self, app_list, default_interval=10, tz_name=None):
         self.app_list = app_list
         self.default_interval = default_interval
+        self.tz_name = tz_name
         self.app_index = 0
         self.elapsed = 0.0
         self.live_override = None
@@ -32,6 +36,7 @@ class AppCycler:
                 getattr(app, "active_days", None),
                 getattr(app, "active_start_hour", None),
                 getattr(app, "active_end_hour", None),
+                self.tz_name,
             )
             and _has_content(app, now)
         ]

@@ -8,7 +8,7 @@
 
 **Key Decisions:**
 - CircuitPython (not Rust) for fast iteration on low-refresh display
-- Adafruit MatrixPortal library (battle-tested)
+- Drive the panel directly with CircuitPython's built-in `rgbmatrix`, `framebufferio` and `displayio` (no `adafruit_matrixportal` library)
 - OpenWeatherMap free API for weather
 
 **Spec:** The spec is in the Obsidian `knowledge` vault at `projects/matrix/`

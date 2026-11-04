@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone as dt_timezone
+from ..core.clock import datetime, timedelta, timezone as dt_timezone, to_local
 
 from ..core.draw_commands import AppFrame, EMPTY_FRAME
 from ..core.http import build_url
@@ -6,7 +6,6 @@ from ..core.layout import ROW1_Y, ROW2_Y
 from ..core.marquee import ScrollingRow
 from ..core.pixel_icons import centered_icon
 from ..core.time_format import format_hh_mm, weekday_abbreviation
-from ..core.timezone import to_local
 from .base import App
 
 # The API's free plan allows ~100 requests a day, shared by every football entry,

@@ -33,7 +33,9 @@ class Renderer:
         self.display.root_group = self.root_group
 
     def render(self, now):
-        self.root_group.hidden = is_display_off(now, self.off_start_hour, self.off_end_hour)
+        self.root_group.hidden = is_display_off(
+            now, self.off_start_hour, self.off_end_hour, self.local_clock_app.tz_name
+        )
         if self.root_group.hidden:
             return
 
@@ -51,10 +53,16 @@ class Renderer:
         self.root_group.append(self._indicator_dots(now))
 
     def _build_group(self, commands, offset_x=0, offset_y=0):
+        """Build a displayio.Group of Labels for the Text and Icon commands, shifted by (offset_x, offset_y).
+
+        Labels are anchored top-left, so (x, y) is the glyph cell's top-left. Text sizes are looked up strictly:
+        any size other than "small" or "large" raises KeyError. Icons draw as a "[name]" label in the small font.
+        Other command types are skipped.
+        """
         group = displayio.Group()
         for command in commands:
             if isinstance(command, Text):
-                font = self.font_large if command.size == "large" else self.font_small
+                font = {"small": self.font_small, "large": self.font_large}[command.size]
                 text = command.text
             elif isinstance(command, Icon):
                 # TODO: real pixel icon bitmaps; placeholder label until then.
@@ -67,8 +75,10 @@ class Renderer:
                     font,
                     text=text,
                     color=_parse_color(command.color),
-                    x=offset_x + command.x,
-                    y=offset_y + command.y,
+                    # Label centres text on y by default (offset by half the font ascent); anchoring the
+                    # top-left puts (x, y) at the glyph cell's top-left, as the simulator draws it.
+                    anchor_point=(0, 0),
+                    anchored_position=(offset_x + command.x, offset_y + command.y),
                 )
             )
         return group

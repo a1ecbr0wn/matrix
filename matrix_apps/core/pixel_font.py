@@ -1,111 +1,142 @@
-# Minimal 5x7 dot-matrix font (rows top-to-bottom, '#' = lit pixel).
-# Covers everything the current apps render: digits, colon, uppercase
-# letters, and a few punctuation marks. Used by the simulator to draw text
-# as actual LED dots rather than a scaled system font (see
-# Matrix Specification.md §12 — the simulator is visually representative,
-# not pixel-identical to the hardware's BDF font).
-GLYPH_WIDTH = 5
-GLYPH_HEIGHT = 7
+"""Bitmap fonts for the desktop simulator, read from the BDF files the board loads (fonts/*.bdf).
 
-FONT_5X7 = {
-    "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
-    "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-    "2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
-    "3": ["11111", "00010", "00100", "00010", "00001", "10001", "01110"],
-    "4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
-    "5": ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
-    "6": ["00110", "01000", "10000", "11110", "10001", "10001", "01110"],
-    "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
-    "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
-    "9": ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
-    ":": ["00000", "00100", "00000", "00000", "00100", "00000", "00000"],
-    " ": ["00000"] * 7,
-    "-": ["00000", "00000", "00000", "11111", "00000", "00000", "00000"],
-    "/": ["00001", "00010", "00010", "00100", "01000", "01000", "10000"],
-    "A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
-    "B": ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
-    "C": ["01111", "10000", "10000", "10000", "10000", "10000", "01111"],
-    "D": ["11100", "10010", "10001", "10001", "10001", "10010", "11100"],
-    "E": ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
-    "F": ["11111", "10000", "10000", "11110", "10000", "10000", "10000"],
-    "G": ["01111", "10000", "10000", "10011", "10001", "10001", "01111"],
-    "H": ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
-    "I": ["01110", "00100", "00100", "00100", "00100", "00100", "01110"],
-    "J": ["00111", "00010", "00010", "00010", "00010", "10010", "01100"],
-    "K": ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
-    "L": ["10000", "10000", "10000", "10000", "10000", "10000", "11111"],
-    "M": ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
-    "N": ["10001", "11001", "10101", "10101", "10011", "10001", "10001"],
-    "O": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
-    "P": ["11110", "10001", "10001", "11110", "10000", "10000", "10000"],
-    "Q": ["01110", "10001", "10001", "10001", "10101", "10010", "01101"],
-    "R": ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
-    "S": ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
-    "T": ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
-    "U": ["10001", "10001", "10001", "10001", "10001", "10001", "01110"],
-    "V": ["10001", "10001", "10001", "10001", "10001", "01010", "00100"],
-    "W": ["10001", "10001", "10001", "10101", "10101", "10101", "01010"],
-    "X": ["10001", "10001", "01010", "00100", "01010", "10001", "10001"],
-    "Y": ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
-    "Z": ["11111", "00001", "00010", "00100", "01000", "10000", "11111"],
-}
+The simulator draws text as lit LED dots from these glyphs, so it shows the same letter shapes and
+character spacing as the board. Only the simulator uses this module; it is not imported on the board.
+"""
+
+from functools import cache
+from pathlib import Path
+
+FONTS_DIR = Path(__file__).resolve().parents[2] / "fonts"
+FONT_FILES = {"small": "3x5.bdf", "large": "5x7.bdf"}
 
 
-# Genuine 3x5 font for "small" text — not a scaled-down 5x7. Every lit pixel
-# must land on the same integer LED grid as everything else; a real panel has
-# no sub-pixel LED positions, so "small" text needs its own glyph shapes at
-# native size rather than a fractionally-scaled render of the large font.
-SMALL_GLYPH_WIDTH = 3
-SMALL_GLYPH_HEIGHT = 5
+class BdfFont:
+    """The parts of a BDF font the simulator needs.
 
-FONT_3X5 = {
-    "0": ["111", "101", "101", "101", "111"],
-    "1": ["010", "110", "010", "010", "111"],
-    "2": ["111", "001", "111", "100", "111"],
-    "3": ["111", "001", "111", "001", "111"],
-    "4": ["101", "101", "111", "001", "001"],
-    "5": ["111", "100", "111", "001", "111"],
-    "6": ["111", "100", "111", "101", "111"],
-    "7": ["111", "001", "001", "001", "001"],
-    "8": ["111", "101", "111", "101", "111"],
-    "9": ["111", "101", "111", "001", "111"],
-    ":": ["000", "010", "000", "010", "000"],
-    " ": ["000"] * 5,
-    "-": ["000", "000", "111", "000", "000"],
-    "/": ["001", "001", "010", "100", "100"],
-    "A": ["010", "101", "111", "101", "101"],
-    "B": ["110", "101", "110", "101", "110"],
-    "C": ["011", "100", "100", "100", "011"],
-    "D": ["110", "101", "101", "101", "110"],
-    "E": ["111", "100", "110", "100", "111"],
-    "F": ["111", "100", "110", "100", "100"],
-    "G": ["011", "100", "101", "101", "011"],
-    "H": ["101", "101", "111", "101", "101"],
-    "I": ["111", "010", "010", "010", "111"],
-    "J": ["001", "001", "001", "101", "010"],
-    "K": ["101", "101", "110", "101", "101"],
-    "L": ["100", "100", "100", "100", "111"],
-    "M": ["101", "111", "111", "101", "101"],
-    "N": ["101", "111", "111", "111", "101"],
-    "O": ["010", "101", "101", "101", "010"],
-    "P": ["110", "101", "110", "100", "100"],
-    "Q": ["010", "101", "101", "111", "011"],
-    "R": ["110", "101", "110", "101", "101"],
-    "S": ["011", "100", "010", "001", "110"],
-    "T": ["111", "010", "010", "010", "010"],
-    "U": ["101", "101", "101", "101", "111"],
-    "V": ["101", "101", "101", "101", "010"],
-    "W": ["101", "101", "111", "111", "101"],
-    "X": ["101", "101", "010", "101", "101"],
-    "Y": ["101", "101", "010", "010", "010"],
-    "Z": ["111", "001", "010", "100", "111"],
-}
+    glyphs maps a codepoint to its rows, each a string of "0"/"1" as wide as the font's cell
+    (FONTBOUNDINGBOX), with the glyph placed in the cell by its own BBX offsets.
+    advance is the DWIDTH every glyph shares; the simulator lays text out on one fixed advance.
+    default_char is the codepoint drawn for a missing character, or None if the font has no usable one.
+    """
+
+    def __init__(self):
+        self.width = 0
+        self.height = 0
+        self.advance = 0
+        self.default_char = None
+        self.declared_chars = 0
+        self.glyphs = {}
+
+
+def _bits(hex_row, width):
+    """Expand a BDF hex row to a "0"/"1" string, dropping the padding past the glyph's width."""
+    return bin(int(hex_row, 16))[2:].zfill(len(hex_row) * 4)[:width]
+
+
+def _cell_rows(hex_rows, bbx, box):
+    """Place a glyph's bitmap in the font's cell: bbx and box are (width, height, x offset, y offset).
+
+    BDF offsets are from the baseline origin with y pointing up, so the glyph's top row lands at cell row
+    cell_height + cell_y - (y + height), and its left column at cell column x - cell_x. Pixels outside the cell
+    are clipped.
+    """
+    cell_width, cell_height, cell_x, cell_y = box
+    width, height, x, y = bbx
+    rows = ["0" * cell_width] * cell_height
+    left = x - cell_x
+    top = cell_height + cell_y - (y + height)
+    for index, hex_row in enumerate(hex_rows[:height]):
+        if 0 <= top + index < cell_height:
+            bits = _bits(hex_row, width)
+            padded = "0" * left + bits if left >= 0 else bits[-left:]
+            rows[top + index] = padded[:cell_width].ljust(cell_width, "0")
+    return rows
+
+
+def load_bdf(path):
+    """Parse a BDF file into a BdfFont.
+
+    Unencoded glyphs (ENCODING -1) are skipped. The advance is the DWIDTH of the default character's glyph, or of
+    the lowest encoded glyph when the font has no usable default character.
+
+    Raises ValueError, naming the file and line where it can, for a malformed line, a glyph before FONTBOUNDINGBOX,
+    a STARTCHAR before the previous glyph's ENDCHAR, a bitmap with fewer rows than its BBX height, a repeated
+    ENCODING, a font with no FONTBOUNDINGBOX or no glyphs, or glyphs that do not all share one DWIDTH.
+    """
+    font = BdfFont()
+    box = None
+    advances = {}
+    glyph = None  # the STARTCHAR block being read; "rows" is None until its BITMAP line
+    for number, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        line = line.strip()
+        if not line:
+            continue
+        keyword, _, rest = line.partition(" ")
+        try:
+            if keyword == "STARTCHAR" and glyph is not None:
+                raise ValueError("STARTCHAR before the previous glyph's ENDCHAR")
+            if glyph is not None and glyph["rows"] is not None and keyword != "ENDCHAR":
+                glyph["rows"].append(line)
+            elif keyword == "FONTBOUNDINGBOX":
+                box = tuple(int(value) for value in rest.split()[:4])
+                font.width, font.height = box[:2]
+            elif keyword == "DEFAULT_CHAR":
+                font.default_char = int(rest)
+            elif keyword == "CHARS":
+                font.declared_chars = int(rest)
+            elif keyword == "STARTCHAR":
+                if box is None:
+                    raise ValueError("glyph before FONTBOUNDINGBOX")
+                glyph = {"encoding": None, "advance": None, "bbx": None, "rows": None}
+            elif glyph is None:
+                continue
+            elif keyword == "ENCODING":
+                glyph["encoding"] = int(rest.split()[0])  # "-1 n" marks an unencoded glyph
+            elif keyword == "DWIDTH":
+                glyph["advance"] = int(rest.split()[0])
+            elif keyword == "BBX":
+                glyph["bbx"] = tuple(int(value) for value in rest.split()[:4])
+            elif keyword == "BITMAP":
+                glyph["rows"] = []
+            elif keyword == "ENDCHAR":
+                encoding = glyph["encoding"]
+                if encoding is not None and encoding >= 0:
+                    bbx = glyph["bbx"] or box
+                    if len(glyph["rows"] or []) < bbx[1]:
+                        raise ValueError("bitmap has fewer rows than the BBX height")
+                    if encoding in font.glyphs:
+                        raise ValueError("ENCODING %d is repeated" % encoding)
+                    font.glyphs[encoding] = _cell_rows(glyph["rows"], bbx, box)
+                    advances[encoding] = glyph["advance"] if glyph["advance"] is not None else box[0]
+                glyph = None
+        except (ValueError, IndexError) as error:
+            raise ValueError("%s:%d: %s: %r" % (path, number, error, line)) from error
+    if box is None or not font.glyphs:
+        raise ValueError("%s: no FONTBOUNDINGBOX or no glyphs" % path)
+    if font.default_char not in font.glyphs:
+        font.default_char = None
+    reference = font.default_char if font.default_char is not None else min(advances)
+    font.advance = advances[reference]
+    mixed = sorted(code for code, advance in advances.items() if advance != font.advance)
+    if mixed:
+        raise ValueError("%s: glyphs %s do not share the advance %d" % (path, mixed, font.advance))
+    return font
+
+
+@cache
+def _font(size):
+    """Load the BdfFont for a size, "small" (3x5) or "large" (5x7), on first use; any other size raises KeyError."""
+    return load_bdf(FONTS_DIR / FONT_FILES[size])
 
 
 def glyph_pixels(char, size="large"):
-    """Yield (col, row) for each lit pixel of char's glyph, blank glyph if unknown."""
-    table = FONT_3X5 if size == "small" else FONT_5X7
-    rows = table.get(char.upper(), table[" "])
+    """Yield (col, row) for each lit pixel of char's glyph.
+
+    A character the font lacks draws as the default character, a blank space in the committed fonts.
+    """
+    font = _font(size)
+    rows = font.glyphs.get(ord(char), font.glyphs.get(font.default_char, ()))
     for row, bits in enumerate(rows):
         for col, bit in enumerate(bits):
             if bit == "1":
@@ -113,4 +144,11 @@ def glyph_pixels(char, size="large"):
 
 
 def glyph_dimensions(size):
-    return (SMALL_GLYPH_WIDTH, SMALL_GLYPH_HEIGHT) if size == "small" else (GLYPH_WIDTH, GLYPH_HEIGHT)
+    """The glyph cell (width, height) in pixels."""
+    font = _font(size)
+    return font.width, font.height
+
+
+def glyph_advance(size):
+    """Pixels from one character's left edge to the next, the DWIDTH shared by the font's glyphs."""
+    return _font(size).advance

@@ -8,7 +8,7 @@ the exact same update()/render() code path used on real hardware runs here too.
 """
 
 
-from datetime import datetime as _datetime, timedelta as _timedelta, timezone as _dt_timezone
+from ..core.clock import timedelta as _timedelta, now_utc
 
 
 class _FakeResponse:
@@ -67,7 +67,7 @@ def _football_fixture(status, home_goals, away_goals, kickoff):
 # Kickoffs are anchored to today so the simulator keeps showing a plausible
 # upcoming fixture and a still-fresh result — FootballApp blanks results older
 # than its RESULT_LINGER window, which a hardcoded past date would soon trip.
-_TODAY = _datetime.now(_dt_timezone.utc).replace(microsecond=0)
+_TODAY = now_utc()
 _UPCOMING_KICKOFF = (_TODAY + _timedelta(days=3)).replace(hour=15, minute=0, second=0).isoformat()
 _RECENT_KICKOFF = (_TODAY - _timedelta(hours=3)).replace(minute=0, second=0).isoformat()
 

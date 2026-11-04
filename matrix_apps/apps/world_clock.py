@@ -1,7 +1,7 @@
 from ..core.draw_commands import AppFrame, Text, centered_x
 from ..core.layout import ICON_AREA_WIDTH, ICON_AREA_HEIGHT, MATRIX_WIDTH, ROW1_Y
 from ..core.time_format import format_hh_mm, colon_visible
-from ..core.timezone import to_local
+from ..core.clock import to_local
 from .base import App
 
 

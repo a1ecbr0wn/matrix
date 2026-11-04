@@ -2,7 +2,7 @@ import pygame
 
 from ..core.draw_commands import Text, Icon
 from ..core.layout import MATRIX_WIDTH, MATRIX_HEIGHT, ICON_AREA_X
-from ..core.pixel_font import glyph_pixels, glyph_dimensions
+from ..core.pixel_font import glyph_advance, glyph_pixels
 from ..core.pixel_icons import icon_pixels, icon_layer_colors
 
 DOT_ROW_HEIGHT = 6
@@ -20,8 +20,10 @@ def _color(hex_color):
 class SimulatorCompositor:
     """Draws the same Text/Icon command lists the hardware compositor consumes
     as individual round LED dots over a dim unlit-pixel grid — visually
-    representative of a real dot-matrix panel, not pixel-identical to the
-    hardware's BDF font (see Matrix Specification.md §12)."""
+    representative of a real dot-matrix panel. Text uses the hardware's own
+    BDF fonts (fonts/*.bdf, see core.pixel_font), so letter shapes and
+    spacing match; the board's label placement does not come from here
+    (see Matrix Specification.md §12)."""
 
     def __init__(self, scale=10):
         self.scale = scale
@@ -71,12 +73,12 @@ class SimulatorCompositor:
         # cell == self.scale always: every lit pixel — large or small font —
         # sits on the same integer LED grid as the background dots. A real
         # panel has no sub-pixel LED positions, so "small" text uses its own
-        # native-size 3x5 glyphs (see core.pixel_font) rather than a
-        # fractionally-scaled render of the 5x7 font.
+        # native-size 3x5 glyphs (fonts/3x5.bdf via core.pixel_font) rather than
+        # a fractionally-scaled render of the 5x7 font (fonts/5x7.bdf). Character
+        # spacing is each font's DWIDTH.
         cell = self.scale
         radius = max(1, round(cell * 0.48))
-        glyph_width, _ = glyph_dimensions(command.size)
-        char_advance = glyph_width + 1
+        char_advance = glyph_advance(command.size)
         origin_x = (offset_x + command.x) * self.scale
         origin_y = command.y * self.scale
         for index, char in enumerate(command.text):

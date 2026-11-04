@@ -133,3 +133,15 @@ def test_football_entry_can_override_the_timezone():
         "Europe/London",
     )
     assert app.local_tz == "America/New_York"
+
+
+def test_world_clock_rejects_an_unknown_timezone():
+    with pytest.raises(ValueError, match="Mars/Olympus"):
+        build_app({"type": "world_clock", "tz": "Mars/Olympus", "label": "MARS"}, API_KEYS)
+
+
+def test_football_rejects_an_unknown_timezone_override():
+    entry = {"type": "football", "team_id": "1", "team_label": "AFCW", "team_name": "AFC Wimbledon"}
+    entry["tz"] = "Mars/Olympus"
+    with pytest.raises(ValueError, match="Mars/Olympus"):
+        build_app(entry, API_KEYS, "Europe/London")

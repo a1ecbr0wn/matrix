@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from matrix_apps.core.state import AppCycler
 
@@ -108,3 +108,19 @@ def test_apps_without_a_has_content_method_keep_their_slot():
     # predating the protocol must still cycle normally.
     cycler = AppCycler([FakeApp("a")])
     assert [app.name for app in cycler.active_apps(NOW)] == ["a"]
+
+
+def test_cycler_reads_app_hours_in_the_display_timezone():
+    app = FakeApp("a")
+    app.active_start_hour, app.active_end_hour = 9, 17
+    utc_morning = datetime(2024, 7, 1, 8, 30, tzinfo=timezone.utc)  # 09:30 in London in July
+    assert AppCycler([app], tz_name="Europe/London").active_apps(utc_morning) == [app]
+    assert AppCycler([app]).active_apps(utc_morning) == []
+
+
+def test_cycler_drops_an_app_outside_its_local_hours():
+    app = FakeApp("a")
+    app.active_start_hour, app.active_end_hour = 9, 17
+    utc_evening = datetime(2024, 7, 1, 16, 30, tzinfo=timezone.utc)  # 17:30 in London in July
+    assert AppCycler([app], tz_name="Europe/London").active_apps(utc_evening) == []
+    assert AppCycler([app]).active_apps(utc_evening) == [app]

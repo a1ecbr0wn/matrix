@@ -2,10 +2,10 @@ import json
 import os
 import time
 
-import rtc
 from adafruit_bitmap_font import bitmap_font
 
 from matrix_apps.core.config import deep_merge_config
+from matrix_apps.core.clock import now_utc
 from matrix_apps.core.clock_config import load_local_clock
 from matrix_apps.core.app_registry import build_app
 from matrix_apps.core.state import AppCycler
@@ -52,7 +52,9 @@ def main():
 
     app_list = build_app_list(config)
     display_config = config.get("display", {})
-    cycler = AppCycler(app_list, default_interval=int(display_config.get("app_cycle_interval", 10)))
+    cycler = AppCycler(
+        app_list, default_interval=int(display_config.get("app_cycle_interval", 10)), tz_name=local_clock_config.tz
+    )
 
     display = build_display()
     renderer = Renderer(
@@ -77,7 +79,7 @@ def main():
 
     last_tick = time.monotonic()
     while True:
-        now = rtc.RTC().datetime
+        now = now_utc()
         server.poll()
 
         if not renderer.root_group.hidden:

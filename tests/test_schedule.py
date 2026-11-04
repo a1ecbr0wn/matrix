@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from matrix_apps.core.schedule import is_app_active, is_display_off
 
@@ -43,3 +43,31 @@ def test_display_off_overnight_window():
     assert is_display_off(late_night, off_start_hour=23, off_end_hour=6) is True
     assert is_display_off(early_morning, off_start_hour=23, off_end_hour=6) is True
     assert is_display_off(midday, off_start_hour=23, off_end_hour=6) is False
+
+
+def _utc(*fields):
+    return datetime(*fields, tzinfo=timezone.utc)
+
+
+def test_app_hours_are_read_in_the_display_timezone_through_daylight_saving():
+    # 08:30 UTC is 09:30 in London in July (BST) but 08:30 in January (GMT).
+    summer, winter = _utc(2024, 7, 1, 8, 30), _utc(2024, 1, 1, 8, 30)
+    window = {"active_start_hour": 9, "active_end_hour": 17}
+    assert is_app_active(summer, tz_name="Europe/London", **window) is True
+    assert is_app_active(winter, tz_name="Europe/London", **window) is False
+    assert is_app_active(summer, **window) is False  # no timezone: the hours are read on `now` as given
+
+
+def test_app_days_are_read_in_the_display_timezone():
+    # 23:30 UTC on Monday is already Tuesday in London in July, and Tuesday morning in Tokyo.
+    monday_late = _utc(2024, 7, 1, 23, 30)
+    assert is_app_active(monday_late, active_days="TUE", tz_name="Europe/London") is True
+    assert is_app_active(monday_late, active_days="MON", tz_name="Europe/London") is False
+    assert is_app_active(monday_late, active_days="MON") is True
+
+
+def test_display_shutdown_hours_are_read_in_the_display_timezone():
+    # Off from 23:00 to 06:00: 22:30 UTC is 23:30 in London in July (off), 22:30 in January (on).
+    assert is_display_off(_utc(2024, 7, 1, 22, 30), 23, 6, "Europe/London") is True
+    assert is_display_off(_utc(2024, 1, 1, 22, 30), 23, 6, "Europe/London") is False
+    assert is_display_off(_utc(2024, 7, 1, 22, 30), 23, 6) is False
