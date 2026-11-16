@@ -3,6 +3,7 @@ from ..core.clock import datetime, timedelta, timezone as dt_timezone, to_local
 from ..core.draw_commands import AppFrame, EMPTY_FRAME
 from ..core.http import build_url
 from ..core.layout import ROW1_Y, ROW2_Y
+from ..core.log import FetchReport
 from ..core.marquee import ScrollingRow
 from ..core.pixel_icons import centered_icon
 from ..core.time_format import format_hh_mm, weekday_abbreviation
@@ -75,8 +76,8 @@ class FootballApp(App):
     wired up here.
 
     The match itself is the small context row; the big row below it answers "when
-    or how is it going" — kickoff time before the match, the score during it, the
-    Whenever there's nothing worth showing — no fixture scheduled, the last result
+    or how is it going" — kickoff time before the match, the score during it, and the
+    result after the whistle. Whenever there's nothing worth showing — no fixture scheduled, the last result
     gone stale, or nothing fetched yet — the app drops out of the cycle entirely
     via has_content(), rather than take a slot to say nothing.
     """
@@ -90,6 +91,7 @@ class FootballApp(App):
         self.team_label = team_label
         self.team_name = team_name
         self.local_tz = local_tz
+        self._report = FetchReport(self.name)
         self.fixture_id = None
         self.status = None
         self.match = None
@@ -132,6 +134,7 @@ class FootballApp(App):
         return now - self._last_fetch >= interval
 
     def update(self, now, session):
+        """Poll when _fetch_due says so. A non-200 response, or an HTTP 200 with `errors`, keeps the last fixture."""
         if session is None:
             return
         if not self._fetch_due(now):
@@ -144,18 +147,27 @@ class FootballApp(App):
             else:
                 response = session.get(build_url(API_BASE, {"team": self.team_id, "next": "1"}), headers=headers)
             try:
-                data = response.json()
+                status = response.status_code
+                data = response.json() if status == 200 else None
             finally:
                 response.close()
+            if status != 200:
+                self._report.report("HTTP %d" % status)
+                return
             if "errors" in data and data["errors"]:
                 # Quota and auth problems arrive as HTTP 200 with an empty `response`;
                 # that's a failed request, not "no fixture", so keep the last known state.
+                # `errors` is a dict of field -> message; log the fields only, the messages are free text.
+                errors = data["errors"]
+                fields = ", ".join(str(field) for field in errors) if isinstance(errors, dict) else "unrecognised"
+                self._report.report("API error: %s" % fields)
                 return
             fixtures = data["response"]
             if not fixtures:
                 # The API answered, and there simply is no next fixture.
                 self.no_fixtures = True
                 self._forget_fixture()
+                self._report.report("ok")
                 return
             fixture_data = fixtures[0]
             self.no_fixtures = False
@@ -165,11 +177,12 @@ class FootballApp(App):
             self.home_goals = fixture_data["goals"]["home"]
             self.away_goals = fixture_data["goals"]["away"]
             self.kickoff_utc = _parse_kickoff(fixture_data["fixture"]["date"])
-        except (OSError, ValueError, KeyError, IndexError, TypeError):
+            self._report.report("ok")
+        except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
             # Network/API hiccup on a home LAN device — keep showing the last
             # known fixture (or the "no data" marquee) rather than crash the
             # render loop; retried next refresh interval.
-            pass
+            self._report.report_error(error)
 
     def _forget_fixture(self):
         self.fixture_id = None

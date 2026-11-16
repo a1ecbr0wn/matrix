@@ -27,6 +27,6 @@ class LocalClockApp(App):
         # large time row at y=7 (7px) ends at y=13, 2px clear of the strip.
         return [
             Text(x=2, y=0, text=self.label, color="#a0a0a0", size="small"),
-            Text(x=18, y=0, text=self._weekday_text, color="#1c8a30", size="small"),
-            Text(x=2, y=7, text=self._time_text, color="#3cff5a", size="large"),
+            Text(x=18, y=0, text=self._weekday_text, color="#1c5ab4", size="small"),
+            Text(x=2, y=7, text=self._time_text, color="#3c8cff", size="large"),
         ]

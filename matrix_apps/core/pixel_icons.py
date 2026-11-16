@@ -9,6 +9,8 @@ from .layout import ICON_AREA_WIDTH, ICON_AREA_HEIGHT
 # Used by the simulator to draw icons as actual LED dots, matching the
 # pixel_font approach for text (see Matrix Specification.md §12 — the
 # simulator is visually representative, not pixel-identical to the hardware).
+# The hardware renderer (hardware/renderer.py) draws the same data as cached
+# displayio TileGrids, built from icon_layer_rows and icon_palette_colors.
 ICON_WIDTH = 9
 ICON_HEIGHT = 9
 
@@ -165,6 +167,30 @@ def icon_layer_colors(name, tint):
     palette = ICON_PALETTES.get(name, {})
     layers = {bit for bits in rows for bit in bits if bit != "0"}
     return {layer: palette.get(layer, tint) for layer in sorted(layers)}
+
+
+def icon_layer_rows(name):
+    """Return the named icon as rows of ints: 0 for an unlit pixel, else its layer digit.
+
+    Falls back to the cloud icon if the name is unknown. The hardware renderer copies these
+    values into a displayio.Bitmap, so lit pixels match those yielded by icon_pixels.
+    """
+    return [[int(bit) for bit in bits] for bits in ICONS.get(name, ICONS["cloud"])]
+
+
+def icon_palette_colors(name, tint):
+    """Return the hex colour for each layer of the named icon, indexed by layer number.
+
+    The list runs from 0 to the icon's highest layer. Entry 0 and any layer the icon does not
+    use are None; the used layers take their colour from icon_layer_colors, which falls back
+    to tint. The hardware renderer builds a displayio.Palette from this, with None entries
+    made transparent.
+    """
+    colors = icon_layer_colors(name, tint)
+    highest = 0
+    for layer in colors:
+        highest = max(highest, int(layer))
+    return [colors.get(str(layer)) for layer in range(highest + 1)]
 
 
 def icon_size(name):

@@ -12,6 +12,8 @@ from ..core.clock import timedelta as _timedelta, now_utc
 
 
 class _FakeResponse:
+    status_code = 200
+
     def __init__(self, data):
         self._data = data
 

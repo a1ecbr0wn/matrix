@@ -27,11 +27,14 @@ def _check_token(request, expected_token):
     return token == expected_token
 
 
-def build_control_api(base_config, expected_token, on_config_changed):
+def build_control_api(base_config, expected_token, on_config_changed, socket_pool):
     """Wires up GET/POST /config against `base_config` (config.json) layered with
     config_overrides.json. on_config_changed(new_effective_config) is called
-    immediately whenever POST /config successfully applies a deep-merged update."""
-    server = Server(None, "/", debug=False)
+    immediately whenever POST /config successfully applies a deep-merged update.
+    socket_pool is the socketpool.SocketPool the server listens on."""
+    # No root_path: with one, the server answers any GET that matches no route with that file, so "/"
+    # would hand out settings.toml (the WiFi password) and config.json (the API keys) to the network.
+    server = Server(socket_pool, debug=False)
     state = {"effective_config": deep_merge_config(base_config, load_overrides())}
 
     @server.route("/config", methods=["GET"])

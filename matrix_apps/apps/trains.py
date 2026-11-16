@@ -2,6 +2,7 @@ from ..core.clock import timedelta
 from ..core.draw_commands import AppFrame, Text, centered_x
 from ..core.http import build_url
 from ..core.layout import MATRIX_WIDTH, ROW1_Y, ROW2_Y
+from ..core.log import FetchReport
 from ..core.marquee import NoDataMarquee
 from ..core.pixel_icons import centered_icon
 from ..core.status import status_color
@@ -39,9 +40,11 @@ class TrainsApp(App):
         self.to_station = to_station
         self.status = None
         self._last_fetch = None
+        self._report = FetchReport(self.name)
         self._no_data = NoDataMarquee(NO_DATA_TEXT)
 
     def update(self, now, session):
+        """Fetch the service status at most once per REFRESH_INTERVAL. A non-200 response keeps the previous status."""
         if session is None:
             return
         if self._last_fetch is not None and now - self._last_fetch < REFRESH_INTERVAL:
@@ -55,15 +58,20 @@ class TrainsApp(App):
                 )
             )
             try:
-                data = response.json()
+                status = response.status_code
+                data = response.json() if status == 200 else None
             finally:
                 response.close()
+            if status != 200:
+                self._report.report("HTTP %d" % status)
+                return
             self.status = _bucket_from_services(data.get("trainServices") or [])
-        except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
+            self._report.report("ok")
+        except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
             # Network/API hiccup on a home LAN device — keep showing the last
             # known status (or the "no data" marquee) rather than crash the
             # render loop; retried next refresh interval.
-            pass
+            self._report.report_error(error)
 
     def render(self, now):
         icon = centered_icon("train", "#a0a0a0")

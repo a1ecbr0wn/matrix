@@ -2,6 +2,7 @@ from ..core.clock import timedelta
 from ..core.draw_commands import AppFrame, Text, centered_x
 from ..core.http import build_url
 from ..core.layout import MATRIX_WIDTH, ROW1_Y, ROW2_Y
+from ..core.log import FetchReport
 from ..core.marquee import NoDataMarquee
 from ..core.pixel_icons import centered_icon
 from ..core.status import status_color
@@ -53,9 +54,11 @@ class TubeApp(App):
         self.line_id = line_id
         self.status = None
         self._last_fetch = None
+        self._report = FetchReport(self.name)
         self._no_data = NoDataMarquee(NO_DATA_TEXT)
 
     def update(self, now, session):
+        """Fetch the line status at most once per REFRESH_INTERVAL. A non-200 response keeps the previous status."""
         if session is None:
             return
         if self._last_fetch is not None and now - self._last_fetch < REFRESH_INTERVAL:
@@ -66,16 +69,21 @@ class TubeApp(App):
                 build_url("https://api.tfl.gov.uk/Line/%s/Status" % self.line_id, {"app_key": self.api_key})
             )
             try:
-                data = response.json()
+                status = response.status_code
+                data = response.json() if status == 200 else None
             finally:
                 response.close()
+            if status != 200:
+                self._report.report("HTTP %d" % status)
+                return
             worst = min(data[0]["lineStatuses"], key=lambda s: s["statusSeverity"])
             self.status = _bucket(worst["statusSeverityDescription"])
-        except (OSError, ValueError, KeyError, IndexError, TypeError):
+            self._report.report("ok")
+        except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
             # Network/API hiccup on a home LAN device — keep showing the last
             # known status (or the "no data" marquee) rather than crash the
             # render loop; retried next refresh interval.
-            pass
+            self._report.report_error(error)
 
     def render(self, now):
         icon = centered_icon("tfl_roundel", ROUNDEL_RED)

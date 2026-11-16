@@ -1,0 +1,82 @@
+import re
+
+import pytest
+
+from matrix_apps.core.pixel_icons import (
+    ICON_PALETTES,
+    ICONS,
+    icon_layer_rows,
+    icon_palette_colors,
+    icon_pixels,
+    icon_size,
+)
+
+TINT = "#3cff5a"
+
+
+def test_rows_are_integers_in_the_icons_own_layout():
+    rows = icon_layer_rows("tfl_roundel")
+    assert all(isinstance(value, int) for row in rows for value in row)
+    assert rows[0] == [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0]
+    assert 2 in rows[5]  # the roundel's bar uses the second layer
+
+
+@pytest.mark.parametrize("name", ICONS)
+def test_rows_match_the_icons_size(name):
+    rows = icon_layer_rows(name)
+    width, height = icon_size(name)
+    assert len(rows) == height
+    assert max(len(row) for row in rows) == width
+
+
+@pytest.mark.parametrize("name", ICONS)
+def test_every_lit_layer_has_a_colour_and_fits_the_bitmap(name):
+    # What the board needs: a Bitmap raises for a value >= its value_count, and a lit pixel whose palette entry
+    # is None would be invisible.
+    values = {value for row in icon_layer_rows(name) for value in row} - {0}
+    colors = icon_palette_colors(name, TINT)
+    assert max(values) < len(colors)
+    assert all(colors[value] is not None for value in values)
+    assert colors[0] is None
+
+
+@pytest.mark.parametrize("name", ICONS)
+def test_palette_colours_are_hex_strings_the_renderer_can_parse(name):
+    for color in icon_palette_colors(name, TINT):
+        assert color is None or re.fullmatch(r"#[0-9a-f]{6}", color)
+
+
+@pytest.mark.parametrize("name", ICONS)
+def test_the_lit_pixels_of_every_layer_match_the_simulators(name):
+    rows = icon_layer_rows(name)
+    for layer in range(1, len(icon_palette_colors(name, TINT))):
+        lit = {(col, row) for row, values in enumerate(rows) for col, value in enumerate(values) if value == layer}
+        assert lit == set(icon_pixels(name, str(layer)))
+
+
+def test_a_single_colour_icon_has_a_transparent_unlit_entry_and_the_tint():
+    assert icon_palette_colors("bus", TINT) == [None, TINT]
+
+
+def test_the_roundel_keeps_its_fixed_colours_and_ignores_the_tint():
+    assert icon_palette_colors("tfl_roundel", TINT) == [
+        None,
+        ICON_PALETTES["tfl_roundel"]["1"],
+        ICON_PALETTES["tfl_roundel"]["2"],
+    ]
+
+
+def test_a_layer_the_palette_does_not_cover_takes_the_tint(monkeypatch):
+    monkeypatch.setitem(ICONS, "two_tone", ["012", "210"])
+    monkeypatch.setitem(ICON_PALETTES, "two_tone", {"1": "#112233"})
+    assert icon_palette_colors("two_tone", TINT) == [None, "#112233", TINT]
+
+
+def test_an_unused_layer_below_the_highest_is_none(monkeypatch):
+    monkeypatch.setitem(ICONS, "gap", ["030"])
+    assert icon_palette_colors("gap", TINT) == [None, None, None, TINT]
+
+
+def test_an_unknown_icon_draws_the_cloud():
+    assert icon_layer_rows("no_such_icon") == icon_layer_rows("cloud")
+    assert icon_palette_colors("no_such_icon", TINT) == icon_palette_colors("cloud", TINT)

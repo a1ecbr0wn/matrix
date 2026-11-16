@@ -1,0 +1,100 @@
+import hashlib
+import ssl
+
+import pytest
+
+from matrix_apps.core.http import HostSessions
+from matrix_apps.hardware.tls_roots import GTS_ROOT_R4, HOST_ROOTS
+
+TFL = "api.tfl.gov.uk"
+
+
+class FakeSession:
+    def __init__(self, name):
+        self.name = name
+        self.calls = []
+
+    def get(self, url, **kwargs):
+        self.calls.append((url, kwargs))
+        return "response from %s" % self.name
+
+
+def _sessions():
+    default, tfl = FakeSession("default"), FakeSession("tfl")
+    return HostSessions(default, {TFL: tfl}), default, tfl
+
+
+def test_a_request_to_a_pinned_host_goes_to_that_hosts_session():
+    sessions, default, tfl = _sessions()
+    url = "https://api.tfl.gov.uk/Line/94/Arrivals/1"
+    assert sessions.get(url) == "response from tfl"
+    assert (tfl.calls, default.calls) == ([(url, {})], [])
+
+
+def test_a_request_to_any_other_host_goes_to_the_default_session():
+    sessions, default, tfl = _sessions()
+    url = "https://api.openweathermap.org/data/2.5/weather"
+    assert sessions.get(url) == "response from default"
+    assert (default.calls, tfl.calls) == ([(url, {})], [])
+
+
+def test_the_url_and_keyword_arguments_are_passed_through_unchanged():
+    sessions, default, _ = _sessions()
+    sessions.get("https://v3.football.api-sports.io/fixtures?id=1", headers={"x-apisports-key": "k"})
+    assert default.calls == [("https://v3.football.api-sports.io/fixtures?id=1", {"headers": {"x-apisports-key": "k"}})]
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://api.tfl.gov.uk",
+        "https://api.tfl.gov.uk/",
+        "https://api.tfl.gov.uk:443/Line/x",
+        "https://api.tfl.gov.uk?app_key=k",
+        "https://api.tfl.gov.uk/Line/x?app_key=k&u=http://elsewhere.example/",
+        "https://user@api.tfl.gov.uk/x",
+        "https://API.TFL.GOV.UK/x",
+    ],
+)
+def test_the_host_is_found_whatever_follows_it(url):
+    sessions, default, tfl = _sessions()
+    sessions.get(url)
+    assert (tfl.calls, default.calls) == ([(url, {})], [])
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://notapi.tfl.gov.uk/x",
+        "https://api.tfl.gov.uk.example.com/x",
+        "https://example.com/api.tfl.gov.uk",
+        "https://example.com/?host=api.tfl.gov.uk",
+        "https://example.com/x@api.tfl.gov.uk",
+    ],
+)
+def test_only_an_exact_host_match_is_routed_to_a_pinned_session(url):
+    sessions, default, tfl = _sessions()
+    sessions.get(url)
+    assert (default.calls, tfl.calls) == ([(url, {})], [])
+
+
+def test_a_session_without_pinned_hosts_uses_the_default_for_everything():
+    default = FakeSession("default")
+    HostSessions(default, {}).get("https://api.tfl.gov.uk/x")
+    assert default.calls == [("https://api.tfl.gov.uk/x", {})]
+
+
+def test_the_pinned_root_is_the_gts_root_r4_certificate():
+    # A truncated or mistyped paste would not parse to this exact certificate (fingerprint from pki.goog).
+    der = ssl.PEM_cert_to_DER_cert(GTS_ROOT_R4.strip())
+    assert hashlib.sha256(der).hexdigest() == "349dfa4058c5e263123b398ae795573c4e1313c83fe68f93556cd5e8031b3c7d"
+
+
+def test_tfl_is_pinned_to_the_gts_root_r4_certificate():
+    assert HOST_ROOTS == {TFL: GTS_ROOT_R4}
+
+
+def test_every_pinned_certificate_loads_into_an_ssl_context():
+    # What the board does with each entry; a corrupted PEM fails here and not only on the board.
+    for pem in HOST_ROOTS.values():
+        ssl.create_default_context().load_verify_locations(cadata=pem)

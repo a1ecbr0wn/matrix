@@ -13,6 +13,8 @@ NO_DATA_FRAME = AppFrame(
 
 
 class FakeResponse:
+    status_code = 200
+
     def __init__(self, data):
         self._data = data
         self.closed = False
@@ -69,7 +71,7 @@ def test_render_returns_icon_and_temperature_after_update():
     app = WeatherApp("key", "London,UK")
     app.update(NOW, session)
     assert app.render(NOW) == AppFrame(
-        icon=Icon(x=8, y=2, name="cloud_rain", color="#3cff5a"),
+        icon=Icon(x=8, y=2, name="cloud_rain", color="#b4dcff"),
         rows=[
             Text(x=24, y=16, text="RAIN", color="#a0a0a0", size="small"),
             Text(x=20, y=24, text="19 C", color="#3cff5a", size="large"),
@@ -81,7 +83,7 @@ def test_unknown_condition_falls_back_to_cloud_icon():
     session = FakeSession([{"main": {"temp": 10.0}, "weather": [{"main": "Squall"}]}])
     app = WeatherApp("key", "London,UK")
     app.update(NOW, session)
-    assert app.render(NOW).icon == Icon(x=8, y=2, name="cloud", color="#3cff5a")
+    assert app.render(NOW).icon == Icon(x=8, y=2, name="cloud", color="#b4dcff")
 
 
 def test_second_update_within_refresh_interval_does_not_refetch():

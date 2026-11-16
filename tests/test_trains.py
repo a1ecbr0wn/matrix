@@ -13,6 +13,8 @@ NO_DATA_FRAME = AppFrame(
 
 
 class FakeResponse:
+    status_code = 200
+
     def __init__(self, data):
         self._data = data
 

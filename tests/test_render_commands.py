@@ -14,8 +14,8 @@ def test_local_clock_render_returns_expected_text_commands():
     commands = app.render(now)
     assert commands == [
         Text(x=2, y=0, text="LDN", color="#a0a0a0", size="small"),
-        Text(x=18, y=0, text="MON", color="#1c8a30", size="small"),
-        Text(x=2, y=7, text="09:05", color="#3cff5a", size="large"),
+        Text(x=18, y=0, text="MON", color="#1c5ab4", size="small"),
+        Text(x=2, y=7, text="09:05", color="#3c8cff", size="large"),
     ]
 
 

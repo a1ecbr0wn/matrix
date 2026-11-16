@@ -1,9 +1,18 @@
 import board
+import displayio
 import framebufferio
 import rgbmatrix
 
 
 def build_display(width=64, height=32, bit_depth=6):
+    """Builds the HUB75 matrix display on the MatrixPortal S3 pins.
+
+    Releases any existing displays first. The returned FramebufferDisplay has
+    auto_refresh=False, so the caller must call refresh() to show a frame.
+    """
+    # A display left over from a previous run (a crash and reload) still holds the
+    # matrix pins, so creating another fails with "Too many display busses".
+    displayio.release_displays()
     # Pin assignments match the MatrixPortal S3's onboard HUB75 connector
     # (board.MTX_* aliases) — TODO: verify against real hardware on arrival.
     matrix = rgbmatrix.RGBMatrix(

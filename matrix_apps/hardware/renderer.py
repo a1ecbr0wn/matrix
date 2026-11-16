@@ -2,26 +2,43 @@ import displayio
 from adafruit_display_text.label import Label
 
 from ..core.schedule import is_display_off
+from ..core.color_order import panel_color
 from ..core.draw_commands import Text, Icon, EMPTY_FRAME
 from ..core.layout import ICON_AREA_X
-
-
-def _parse_color(hex_color):
-    return int(hex_color.lstrip("#"), 16)
+from ..core.pixel_icons import icon_layer_rows, icon_palette_colors
 
 
 class Renderer:
     """Draws the local clock, current cycling app, and indicator dots onto the display.
 
     Consumes the local clock's flat Text list and the current app's AppFrame
-    (see core.draw_commands / core.layout) and composites them into real
-    displayio.Label objects — the only place displayio/adafruit_bitmap_font
+    (see core.draw_commands / core.layout). Text is composited into real
+    displayio.Label objects, and Icon commands into cached displayio.TileGrid
+    objects (see _icon_tile). This is the only place displayio/adafruit_bitmap_font
     are touched for app content.
 
-    Fully blanks the panel while the display shutdown window is active.
+    Colours are sent through core.color_order, so apps design in plain "#rrggbb" and the panel's channel
+    order (color_mode) is applied here. Fully blanks the panel while the display shutdown window is active.
     """
 
-    def __init__(self, display, local_clock_app, app_cycler, font_small, font_large, off_start_hour=None, off_end_hour=None):
+    def __init__(
+        self,
+        display,
+        local_clock_app,
+        app_cycler,
+        font_small,
+        font_large,
+        off_start_hour=None,
+        off_end_hour=None,
+        color_mode="RGB",
+    ):
+        """Set up the root group on `display` and store the fonts, shutdown window and panel channel order.
+
+        off_start_hour and off_end_hour bound the hours (local time, from the clock's timezone) during which
+        the panel is blanked; the window is never active unless both are set. color_mode is one of
+        core.color_order.COLOR_MODES and defaults to "RGB" (no channel swap). The display is expected to
+        have auto_refresh=False.
+        """
         self.display = display
         self.local_clock_app = local_clock_app
         self.app_cycler = app_cycler
@@ -29,14 +46,22 @@ class Renderer:
         self.font_large = font_large
         self.off_start_hour = off_start_hour
         self.off_end_hour = off_end_hour
+        self.color_mode = color_mode  # channel order of the panel, see core.color_order
         self.root_group = displayio.Group()
         self.display.root_group = self.root_group
+        self._icon_tiles = {}  # (icon name, colour) -> its TileGrid, built on first use
 
     def render(self, now):
+        """Draws the clock, current app, and indicator dots for `now`, then refreshes the panel.
+
+        The app's icon is drawn as a TileGrid via _icon_tile, and its rows as Labels via _build_group.
+        During the off window the root group is hidden and the panel is refreshed to go dark.
+        """
         self.root_group.hidden = is_display_off(
             now, self.off_start_hour, self.off_end_hour, self.local_clock_app.tz_name
         )
         if self.root_group.hidden:
+            self.display.refresh()
             return
 
         while len(self.root_group) > 0:
@@ -46,35 +71,67 @@ class Renderer:
 
         current = self.app_cycler.current_app(now)
         frame = current.render(now) if current is not None else EMPTY_FRAME
-        if frame.icon is not None:
+        if isinstance(frame.icon, Icon):
+            self.root_group.append(self._icon_tile(frame.icon, offset_x=ICON_AREA_X))
+        elif frame.icon is not None:
             self.root_group.append(self._build_group([frame.icon], offset_x=ICON_AREA_X))
         self.root_group.append(self._build_group(frame.rows, offset_x=0))
 
         self.root_group.append(self._indicator_dots(now))
 
+        # The display is created with auto_refresh=False, so nothing reaches the panel until this call.
+        self.display.refresh()
+
+    def _parse_color(self, hex_color):
+        """Return the integer to send to the panel for a "#rrggbb" colour, in the panel's channel order."""
+        return panel_color(int(hex_color.lstrip("#"), 16), self.color_mode)
+
+    def _icon_tile(self, command, offset_x=0):
+        """Return the cached TileGrid that draws an Icon command, positioned at its (x, y).
+
+        The tile's x is shifted by offset_x; y is not. The bitmap and palette are built once per
+        (name, colour) from core.pixel_icons and reused, so a steady icon allocates nothing per frame.
+        The caller appends the tile to root_group, which render() empties each frame. A TileGrid
+        can be in only one group, and render() draws at most one icon per frame.
+        """
+        key = (command.name, command.color)
+        tile = self._icon_tiles.get(key)
+        if tile is None:
+            rows = icon_layer_rows(command.name)
+            colors = icon_palette_colors(command.name, command.color)
+            bitmap = displayio.Bitmap(max(len(row) for row in rows), len(rows), len(colors))
+            for y, row in enumerate(rows):
+                for x, value in enumerate(row):
+                    bitmap[x, y] = value
+            palette = displayio.Palette(len(colors))
+            for index, color in enumerate(colors):
+                if color is None:
+                    palette.make_transparent(index)
+                else:
+                    palette[index] = self._parse_color(color)
+            tile = displayio.TileGrid(bitmap, pixel_shader=palette)
+            self._icon_tiles[key] = tile
+        tile.x = offset_x + command.x
+        tile.y = command.y
+        return tile
+
     def _build_group(self, commands, offset_x=0, offset_y=0):
-        """Build a displayio.Group of Labels for the Text and Icon commands, shifted by (offset_x, offset_y).
+        """Build a displayio.Group of Labels for the Text commands, shifted by (offset_x, offset_y).
 
         Labels are anchored top-left, so (x, y) is the glyph cell's top-left. Text sizes are looked up strictly:
-        any size other than "small" or "large" raises KeyError. Icons draw as a "[name]" label in the small font.
-        Other command types are skipped.
+        any size other than "small" or "large" raises KeyError. Other command types are skipped, including
+        Icon commands, which are drawn by _icon_tile instead.
         """
         group = displayio.Group()
         for command in commands:
-            if isinstance(command, Text):
-                font = {"small": self.font_small, "large": self.font_large}[command.size]
-                text = command.text
-            elif isinstance(command, Icon):
-                # TODO: real pixel icon bitmaps; placeholder label until then.
-                font = self.font_small
-                text = "[%s]" % command.name
-            else:
+            if not isinstance(command, Text):
                 continue
+            font = {"small": self.font_small, "large": self.font_large}[command.size]
             group.append(
                 Label(
                     font,
-                    text=text,
-                    color=_parse_color(command.color),
+                    text=command.text,
+                    color=self._parse_color(command.color),
                     # Label centres text on y by default (offset by half the font ascent); anchoring the
                     # top-left puts (x, y) at the glyph cell's top-left, as the simulator draws it.
                     anchor_point=(0, 0),

@@ -11,6 +11,8 @@ FOOTBALL_ICON = Icon(x=11, y=3, name="football", color="#3cff5a")
 
 
 class FakeResponse:
+    status_code = 200
+
     def __init__(self, data):
         self._data = data
 

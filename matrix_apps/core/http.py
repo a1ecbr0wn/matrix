@@ -23,3 +23,28 @@ def build_url(base, params):
     """
     pairs = ["%s=%s" % (_quote(key), _quote(value)) for key, value in params.items() if value is not None]
     return base + "?" + "&".join(pairs) if pairs else base
+
+
+def _host(url):
+    """The lowercase host name of an http(s) URL, without any user info, port, path or query."""
+    authority = url.split("://", 1)[-1].split("/", 1)[0].split("?", 1)[0]
+    return authority.rsplit("@", 1)[-1].split(":", 1)[0].lower()
+
+
+class HostSessions:
+    """Routes get() to an adafruit_requests.Session chosen by the URL's host, for hosts that need their own SSL context.
+
+    On the board a root certificate loaded into an SSL context replaces the built-in bundle for that context,
+    so a host the bundle cannot verify gets a session whose context trusts only its root, and every other host
+    keeps the default session. Hosts are matched exactly against the lowercase host name, so a subdomain of a
+    listed host uses the default session. The apps call session.get(url) as before; get is the only method provided.
+    """
+
+    def __init__(self, default, by_host):
+        """default is the session for every other host; by_host maps a lowercase host name to its session."""
+        self._default = default
+        self._by_host = by_host
+
+    def get(self, url, **kwargs):
+        """Like adafruit_requests.Session.get: forwards url and any keyword arguments (such as headers)."""
+        return self._by_host.get(_host(url), self._default).get(url, **kwargs)

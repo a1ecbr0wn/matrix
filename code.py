@@ -7,11 +7,13 @@ from adafruit_bitmap_font import bitmap_font
 from matrix_apps.core.config import deep_merge_config
 from matrix_apps.core.clock import now_utc
 from matrix_apps.core.clock_config import load_local_clock
+from matrix_apps.core.log import log
 from matrix_apps.core.app_registry import build_app
 from matrix_apps.core.state import AppCycler
 from matrix_apps.apps.base import apply_schedule
+from matrix_apps.core.color_order import check_color_mode
 from matrix_apps.hardware.display_setup import build_display
-from matrix_apps.hardware.network import connect_wifi, get_requests_session, sync_ntp
+from matrix_apps.hardware.network import connect_wifi, get_requests_session, get_socket_pool, sync_ntp
 from matrix_apps.hardware.renderer import Renderer
 from matrix_apps.hardware.control_api import build_control_api
 from matrix_apps.apps.local_clock import LocalClockApp
@@ -40,9 +42,14 @@ def build_app_list(config):
 
 def main():
     config = load_base_config()
+    # Checked first so a typo stops the board before it spends time on Wi-Fi and NTP.
+    color_mode = check_color_mode(config.get("display", {}).get("color_mode", "RGB"))
 
-    connect_wifi(os.getenv("CIRCUITPY_WIFI_SSID"), os.getenv("CIRCUITPY_WIFI_PASSWORD"), config.get("hostname"))
+    ssid = os.getenv("CIRCUITPY_WIFI_SSID")
+    connect_wifi(ssid, os.getenv("CIRCUITPY_WIFI_PASSWORD"), config.get("hostname"))
+    log("wifi: connected to %s, %s" % (ssid, os_getenv_ip()))
     sync_ntp()
+    log("ntp: synced, UTC %s" % now_utc().isoformat())
 
     font_small = bitmap_font.load_font("/fonts/3x5.bdf")
     font_large = bitmap_font.load_font("/fonts/5x7.bdf")
@@ -65,6 +72,7 @@ def main():
         font_large,
         off_start_hour=display_config.get("off_start_hour"),
         off_end_hour=display_config.get("off_end_hour"),
+        color_mode=color_mode,
     )
 
     session = get_requests_session()
@@ -74,7 +82,7 @@ def main():
         config.update(new_config)
 
     control_api_config = config.get("control_api", {})
-    server = build_control_api(config, control_api_config.get("token"), on_config_changed)
+    server = build_control_api(config, control_api_config.get("token"), on_config_changed, get_socket_pool())
     server.start(str(os_getenv_ip()))
 
     last_tick = time.monotonic()

@@ -7,12 +7,12 @@ NOW = datetime(2024, 1, 1, 9, 0, 0, tzinfo=dt_timezone.utc)
 BUS_ICON = Icon(x=9, y=4, name="bus", color="#e1251b")
 # "NO BUS DATA" is 44px in the small font — fits the 64px strip, renders
 # statically centered; the bus icon stays visible while data is missing.
-NO_DATA_FRAME = AppFrame(
-    icon=BUS_ICON, rows=[Text(x=10, y=16, text="NO BUS DATA", color="#a0a0a0", size="small")]
-)
+NO_DATA_FRAME = AppFrame(icon=BUS_ICON, rows=[Text(x=10, y=16, text="NO BUS DATA", color="#a0a0a0", size="small")])
 
 
 class FakeResponse:
+    status_code = 200
+
     def __init__(self, data):
         self._data = data
 
@@ -77,8 +77,8 @@ def test_render_returns_one_row_per_arrival():
     assert app.render(NOW) == AppFrame(
         icon=BUS_ICON,
         rows=[
-            Text(x=10, y=16, text="THEN 148 7M", color="#a0a0a0", size="small"),
-            Text(x=17, y=24, text="94 3M", color="#3cff5a", size="large"),
+            Text(x=17, y=16, text="94 3M", color="#ffffff", size="large"),
+            Text(x=10, y=25, text="THEN 148 7M", color="#e1251b", size="small"),
         ],
     )
 
@@ -90,7 +90,7 @@ def test_fewer_than_two_predictions_renders_only_what_is_available():
     assert app.arrivals == [("94", 1)]
     assert app.render(NOW) == AppFrame(
         icon=BUS_ICON,
-        rows=[Text(x=17, y=24, text="94 1M", color="#3cff5a", size="large")],
+        rows=[Text(x=17, y=16, text="94 1M", color="#ffffff", size="large")],
     )
 
 
@@ -149,3 +149,37 @@ def test_line_with_no_arrivals_shows_the_no_data_placeholder():
     app = BusApp("key", "490010xxx", "94")
     app.update(NOW, session)
     assert app.render(NOW) == NO_DATA_FRAME
+
+
+def _prediction(bearing, seconds=180, line="493"):
+    return {"lineName": line, "timeToStation": seconds, "destinationName": "Richmond", "bearing": bearing}
+
+
+def test_direction_is_added_in_brackets_from_the_bearing():
+    # The two bearings TfL returned for stop 490016256S (182) and 490016260N (16).
+    for bearing, letter in [
+        ("182", "S"),
+        ("16", "N"),
+        ("90", "E"),
+        ("270", "W"),
+        ("359", "N"),
+        ("44", "N"),
+        ("45", "E"),
+    ]:
+        app = BusApp("key", "490010xxx", "493")
+        app.update(NOW, FakeSession([[_prediction(bearing)]]))
+        assert app.arrivals == [("493(%s)" % letter, 3)], bearing
+
+
+def test_direction_shows_on_both_rows():
+    app = BusApp("key", "490010xxx", "493")
+    app.update(NOW, FakeSession([[_prediction("16", 180), _prediction("16", 420)]]))
+    texts = [row.text for row in app.render(NOW).rows]
+    assert texts == ["493(N) 3M", "THEN 493(N) 7M"]
+
+
+def test_missing_or_unusable_bearing_leaves_the_line_unchanged():
+    for bearing in [None, "null", "", "north"]:
+        app = BusApp("key", "490010xxx", "493")
+        app.update(NOW, FakeSession([[_prediction(bearing)]]))
+        assert app.arrivals == [("493", 3)], bearing
