@@ -6,7 +6,8 @@ import pytest
 from matrix_apps.apps.bus import BusApp
 from matrix_apps.apps.football import FootballApp
 from matrix_apps.apps.trains import TrainsApp
-from matrix_apps.apps.tube import TubeApp
+from matrix_apps.apps.tube_station import TubeStationApp
+from matrix_apps.apps.tube_status import TubeStatusApp
 from matrix_apps.apps.weather import WeatherApp
 
 NOW = datetime(2024, 1, 1, 9, 0, 0, tzinfo=dt_timezone.utc)
@@ -39,10 +40,16 @@ APPS = [
         "trains_VIC_BMS",
     ),
     (
-        "tube",
-        lambda: TubeApp(SECRET, "district"),
+        "tube_status",
+        lambda: TubeStatusApp(SECRET, "district"),
         [{"lineStatuses": [{"statusSeverity": 10, "statusSeverityDescription": "Good Service"}]}],
-        "tube_district",
+        "tube_status_district",
+    ),
+    (
+        "tube_station",
+        lambda: TubeStationApp(SECRET, "940GZZLUSFS", "district", "eastbound"),
+        [{"lineId": "district", "platformName": "Eastbound - Platform 1", "timeToStation": 180}],
+        "tube_station_940GZZLUSFS_district_eastbound",
     ),
     ("football", lambda: FootballApp(SECRET, "1", "AFCW", "AFC Wimbledon"), FIXTURE, "football_1"),
 ]

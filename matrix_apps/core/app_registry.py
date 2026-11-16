@@ -3,7 +3,8 @@ from ..apps.world_clock import WorldClockApp
 from ..apps.bus import BusApp
 from ..apps.weather import WeatherApp
 from ..apps.trains import TrainsApp
-from ..apps.tube import TubeApp
+from ..apps.tube_station import TubeStationApp
+from ..apps.tube_status import TubeStatusApp
 from ..apps.football import FootballApp
 
 
@@ -24,8 +25,23 @@ def _build_trains(instance_config, api_keys, local_tz):
     return TrainsApp(api_keys.get("national_rail"), instance_config["from_station"], instance_config["to_station"])
 
 
-def _build_tube(instance_config, api_keys, local_tz):
-    return TubeApp(api_keys.get("tfl"), instance_config["line_id"])
+def _build_tube_status(instance_config, api_keys, local_tz):
+    """Build a TubeStatusApp for the entry's line_id."""
+    return TubeStatusApp(api_keys.get("tfl"), instance_config["line_id"])
+
+
+def _build_tube_station(instance_config, api_keys, local_tz):
+    """Build a TubeStationApp. The entry's label is optional and defaulted by the app.
+
+    Raises ValueError for an empty direction.
+    """
+    return TubeStationApp(
+        api_keys.get("tfl"),
+        instance_config["station_id"],
+        instance_config["line_id"],
+        instance_config["direction"],
+        instance_config.get("label"),
+    )
 
 
 def _build_football(instance_config, api_keys, local_tz):
@@ -49,7 +65,8 @@ FACTORIES = {
     "bus": _build_bus,
     "weather": _build_weather,
     "trains": _build_trains,
-    "tube": _build_tube,
+    "tube_status": _build_tube_status,
+    "tube_station": _build_tube_station,
     "football": _build_football,
 }
 

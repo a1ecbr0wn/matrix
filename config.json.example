@@ -28,7 +28,8 @@
     {"type": "world_clock", "tz": "America/New_York", "label": "NY"},
     {"type": "bus", "stop_id": "490010xxx", "line": "94"},
     {"type": "weather", "location": "London,UK"},
-    {"type": "tube", "line_id": "district"},
+    {"type": "tube_status", "line_id": "district"},
+    {"type": "tube_station", "station_id": "940GZZLUSFS", "line_id": "district", "direction": "eastbound", "label": "SFS"},
     {"type": "football", "team_id": "xxx", "team_label": "AFCW", "team_name": "AFC Wimbledon"}
   ]
 }

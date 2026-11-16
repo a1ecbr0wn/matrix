@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone as dt_timezone
 
 import pytest
 
+from matrix_apps.apps.tube_station import TubeStationApp
 from matrix_apps.apps.weather import WeatherApp
 from matrix_apps.simulator.test_data import FakeTestSession, WEATHER_CONDITIONS
 
@@ -61,3 +62,10 @@ def test_weather_app_shows_different_condition_each_refresh():
         app.update(now + timedelta(minutes=11) * i, session)
         seen.append(app.condition)
     assert seen == [c["weather"][0]["main"] for c in WEATHER_CONDITIONS]
+
+
+def test_tube_station_app_renders_the_eastbound_trains_via_fake_session():
+    app = TubeStationApp("key", "940GZZLUSFS", "district", "eastbound")
+    now = datetime(2024, 1, 1, 9, 0, 0, tzinfo=dt_timezone.utc)
+    app.update(now, FakeTestSession())
+    assert [row.text for row in app.render(now).rows] == ["DIS 3M", "THEN 9M,21M"]

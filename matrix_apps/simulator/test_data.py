@@ -39,6 +39,16 @@ BUS_ARRIVALS = [
     {"lineName": "94", "timeToStation": 900, "destinationName": "Acton"},
 ]
 
+# Station arrivals for the District line, as StopPoint/<station>/Arrivals returns them: both platforms,
+# so the app has to pick its direction.
+STATION_ARRIVALS = [
+    {"lineId": "district", "platformName": "Eastbound - Platform 1", "timeToStation": 166},
+    {"lineId": "district", "platformName": "Westbound - Platform 2", "timeToStation": 18},
+    {"lineId": "district", "platformName": "Eastbound - Platform 1", "timeToStation": 540},
+    {"lineId": "district", "platformName": "Eastbound - Platform 1", "timeToStation": 1276},
+    {"lineId": "district", "platformName": "Westbound - Platform 2", "timeToStation": 316},
+]
+
 TUBE_STATUSES = [
     [{"name": "District", "lineStatuses": [{"statusSeverity": 10, "statusSeverityDescription": "Good Service"}]}],
     [{"name": "District", "lineStatuses": [{"statusSeverity": 9, "statusSeverityDescription": "Minor Delays"}]}],
@@ -84,12 +94,13 @@ FOOTBALL_FIXTURES = [
 # app's REFRESH_INTERVAL) so the simulator demonstrates variety over time
 # instead of freezing on one reading. BUS_ARRIVALS has just one entry since
 # BusApp already varies its own display (two soonest arrivals from the same
-# list). Bus and tube both hit api.tfl.gov.uk, so they're keyed on their
+# list). Bus and the tube apps all hit api.tfl.gov.uk, so they're keyed on their
 # distinct path segments rather than the shared host.
 FIXTURES = {
     "openweathermap.org": WEATHER_CONDITIONS,
     "/Arrivals/": [BUS_ARRIVALS],
     "/Status": TUBE_STATUSES,
+    "/StopPoint/": [STATION_ARRIVALS],
     "huxley2.azurewebsites.net": TRAIN_BOARDS,
     "v3.football.api-sports.io": FOOTBALL_FIXTURES,
 }

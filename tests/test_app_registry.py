@@ -6,7 +6,8 @@ from matrix_apps.apps.world_clock import WorldClockApp
 from matrix_apps.apps.bus import BusApp
 from matrix_apps.apps.weather import WeatherApp
 from matrix_apps.apps.trains import TrainsApp
-from matrix_apps.apps.tube import TubeApp
+from matrix_apps.apps.tube_station import TubeStationApp
+from matrix_apps.apps.tube_status import TubeStatusApp
 from matrix_apps.apps.football import FootballApp
 
 API_KEYS = {
@@ -52,9 +53,9 @@ def test_build_trains():
     assert app.to_station == "BMS"
 
 
-def test_build_tube():
-    app = build_app({"type": "tube", "line_id": "district"}, API_KEYS)
-    assert isinstance(app, TubeApp)
+def test_build_tube_status():
+    app = build_app({"type": "tube_status", "line_id": "district"}, API_KEYS)
+    assert isinstance(app, TubeStatusApp)
     assert app.api_key == "tfl-key"
     assert app.line_id == "district"
 
@@ -84,6 +85,39 @@ def test_bus_entries_for_the_same_stop_and_different_lines_are_independent():
     second = build_app({"type": "bus", "stop_id": "111", "line": "148"}, API_KEYS)
     assert (first.line, second.line) == ("94", "148")
     assert first.name != second.name
+
+
+def test_build_tube_station():
+    entry = {"type": "tube_station", "station_id": "940GZZLUSFS", "line_id": "district", "direction": "eastbound"}
+    app = build_app(entry, API_KEYS)
+    assert isinstance(app, TubeStationApp)
+    assert app.api_key == "tfl-key"
+    assert (app.station_id, app.line_id, app.direction) == ("940GZZLUSFS", "district", "eastbound")
+    assert app.label == "DIS"
+
+
+def test_build_tube_station_takes_a_label():
+    entry = {
+        "type": "tube_station",
+        "station_id": "940GZZLUSFS",
+        "line_id": "district",
+        "direction": "eastbound",
+        "label": "SFS",
+    }
+    assert build_app(entry, API_KEYS).label == "SFS"
+
+
+@pytest.mark.parametrize("missing", ["station_id", "line_id", "direction"])
+def test_tube_station_requires_its_settings(missing):
+    entry = {"type": "tube_station", "station_id": "940GZZLUSFS", "line_id": "district", "direction": "eastbound"}
+    del entry[missing]
+    with pytest.raises(KeyError):
+        build_app(entry, API_KEYS)
+
+
+def test_the_old_tube_type_is_no_longer_accepted():
+    with pytest.raises(ValueError, match="Unknown app type"):
+        build_app({"type": "tube", "line_id": "district"}, API_KEYS)
 
 
 def test_unknown_type_raises_clearly():
@@ -128,7 +162,13 @@ def test_football_gets_the_displays_timezone_for_kickoff_times():
 
 def test_football_entry_can_override_the_timezone():
     app = build_app(
-        {"type": "football", "team_id": "1", "team_label": "AFCW", "team_name": "AFC Wimbledon", "tz": "America/New_York"},
+        {
+            "type": "football",
+            "team_id": "1",
+            "team_label": "AFCW",
+            "team_name": "AFC Wimbledon",
+            "tz": "America/New_York",
+        },
         API_KEYS,
         "Europe/London",
     )

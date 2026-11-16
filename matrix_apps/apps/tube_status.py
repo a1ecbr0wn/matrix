@@ -42,14 +42,14 @@ def _bucket(description):
     return "SEVERE"
 
 
-class TubeApp(App):
-    """TfL Line Status for a configured line, bucketed to GOOD/MINOR/SEVERE —
-    the worst of the line's current statuses if more than one applies."""
+class TubeStatusApp(App):
+    """London Underground (Tube) line status from TfL for a configured line, bucketed to
+    GOOD/MINOR/SEVERE — the worst of the line's current statuses if more than one applies."""
 
     dot_color = "#3cff5a"
 
     def __init__(self, api_key, line_id):
-        self.name = "tube_%s" % line_id
+        self.name = "tube_status_%s" % line_id
         self.api_key = api_key
         self.line_id = line_id
         self.status = None
@@ -94,9 +94,9 @@ class TubeApp(App):
         return AppFrame(
             icon=icon,
             rows=[
-                # The full-width bottom strip fits 15 small chars (60px at
-                # 4px/char), enough for every real line id ("metropolitan"
-                # is 12) — no clamp needed any more.
+                # The full-width bottom strip fits 16 small chars (64px at
+                # 4px/char), enough for every real line id (the longest,
+                # "hammersmith-city", is 16) — no clamp needed.
                 Text(x=centered_x(self.line_id, "small", MATRIX_WIDTH), y=ROW1_Y, text=self.line_id, color=line_color, size="small"),
                 Text(x=centered_x(self.status, "large", MATRIX_WIDTH), y=ROW2_Y, text=self.status, color=status_color(self.status), size="large"),
             ],
