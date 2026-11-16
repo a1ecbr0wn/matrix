@@ -55,11 +55,11 @@ def test_update_with_no_session_leaves_placeholder():
     assert app.render(NOW) == NO_DATA_FRAME
 
 
-def test_update_keeps_two_soonest_arrivals_sorted():
+def test_update_keeps_the_four_soonest_arrivals_sorted():
     session = FakeSession([TFL_RESPONSE])
     app = BusApp("key", "490010xxx", "94")
     app.update(NOW, session)
-    assert app.arrivals == [("94", 3), ("148", 7)]
+    assert app.arrivals == [("94", 3), ("148", 7), ("94", 15)]
     assert session.calls == ["https://api.tfl.gov.uk/Line/94/Arrivals/490010xxx?app_key=key"]
 
 
@@ -78,7 +78,7 @@ def test_render_returns_one_row_per_arrival():
         icon=BUS_ICON,
         rows=[
             Text(x=17, y=16, text="94 3M", color="#ffffff", size="large"),
-            Text(x=10, y=25, text="THEN 148 7M", color="#e1251b", size="small"),
+            Text(x=10, y=25, text="THEN 7M,15M", color="#e1251b", size="small"),
         ],
     )
 
@@ -123,7 +123,7 @@ def test_request_failure_keeps_previous_arrivals():
     app = BusApp("key", "490010xxx", "94")
     app.update(NOW, session)
     app.update(NOW + timedelta(seconds=31), session)
-    assert app.arrivals == [("94", 3), ("148", 7)]
+    assert app.arrivals == [("94", 3), ("148", 7), ("94", 15)]
 
 
 def test_first_request_failure_keeps_placeholder():
@@ -175,7 +175,7 @@ def test_direction_shows_on_both_rows():
     app = BusApp("key", "490010xxx", "493")
     app.update(NOW, FakeSession([[_prediction("16", 180), _prediction("16", 420)]]))
     texts = [row.text for row in app.render(NOW).rows]
-    assert texts == ["493(N) 3M", "THEN 493(N) 7M"]
+    assert texts == ["493(N) 3M", "THEN 7M"]
 
 
 def test_missing_or_unusable_bearing_leaves_the_line_unchanged():
@@ -183,3 +183,24 @@ def test_missing_or_unusable_bearing_leaves_the_line_unchanged():
         app = BusApp("key", "490010xxx", "493")
         app.update(NOW, FakeSession([[_prediction(bearing)]]))
         assert app.arrivals == [("493", 3)], bearing
+
+
+def _frame_texts(minutes):
+    app = BusApp("key", "490010xxx", "493")
+    app.update(NOW, FakeSession([[_prediction("16", m * 60) for m in minutes]]))
+    return [row.text for row in app.render(NOW).rows]
+
+
+def test_second_row_lists_the_next_arrivals_without_the_line():
+    assert _frame_texts([3, 8, 10, 23]) == ["493(N) 3M", "THEN 8M,10M,23M"]
+
+
+def test_only_the_next_three_arrivals_are_listed():
+    assert _frame_texts([1, 2, 3, 4, 5, 6]) == ["493(N) 1M", "THEN 2M,3M,4M"]
+
+
+def test_second_row_drops_trailing_arrivals_that_would_not_fit_the_strip():
+    # The small font is 4px a character on a 64px strip, so 16 characters at most.
+    assert _frame_texts([3, 12, 15, 100]) == ["493(N) 3M", "THEN 12M,15M"]
+    texts = _frame_texts([3, 20, 30, 40])
+    assert texts[1] == "THEN 20M,30M,40M" and len(texts[1]) * 4 <= 64

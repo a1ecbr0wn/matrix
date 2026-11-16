@@ -1,5 +1,5 @@
 from ..core.clock import timedelta
-from ..core.draw_commands import AppFrame, Text, centered_x
+from ..core.draw_commands import AppFrame, Text, centered_x, text_pixel_width
 from ..core.http import build_url
 from ..core.layout import MATRIX_WIDTH, ROW1_Y, ROW2_Y
 from ..core.log import FetchReport
@@ -26,7 +26,7 @@ def _route_label(prediction):
 
 
 class BusApp(App):
-    """TfL bus arrivals for one line at a configured stop — the two soonest."""
+    """TfL bus arrivals for one line at a configured stop — the four soonest."""
 
     dot_color = "#3cff5a"
 
@@ -61,7 +61,7 @@ class BusApp(App):
             if status != 200:
                 self._report.report("HTTP %d" % status)
                 return
-            soonest = sorted(predictions, key=lambda p: p["timeToStation"])[:2]
+            soonest = sorted(predictions, key=lambda p: p["timeToStation"])[:4]
             self.arrivals = [(_route_label(p), round(p["timeToStation"] / 60)) for p in soonest]
             self._report.report("ok")
         except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
@@ -75,14 +75,17 @@ class BusApp(App):
         icon = centered_icon("bus", "#e1251b")
         if not self.arrivals:
             return self._no_data.render(icon=icon)
-        # The soonest arrival is the big white answer on the first row; the one after it is the small
-        # context below it, in the same red as the icon.
+        # The soonest arrival is the big white answer on the first row; the ones after it are small
+        # context below, in the same red as the icon: just their minutes, as the line is the same.
         route, minutes = self.arrivals[0]
         text = "%s %dM" % (route, minutes)
         rows = [Text(x=centered_x(text, "large", MATRIX_WIDTH), y=ROW1_Y, text=text, color="#ffffff", size="large")]
-        if len(self.arrivals) > 1:
-            route, minutes = self.arrivals[1]
-            text = "THEN %s %dM" % (route, minutes)
+        later = ["%dM" % minutes for _route, minutes in self.arrivals[1:]]
+        # Drop trailing arrivals until the row fits the strip, rather than let it run off the edge.
+        while later and text_pixel_width("THEN " + ",".join(later), "small") > MATRIX_WIDTH:
+            later.pop()
+        if later:
+            text = "THEN " + ",".join(later)
             rows.append(
                 Text(x=centered_x(text, "small", MATRIX_WIDTH), y=ROW2_Y + 1, text=text, color="#e1251b", size="small")
             )
