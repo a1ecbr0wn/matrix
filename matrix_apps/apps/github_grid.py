@@ -19,9 +19,12 @@ CHUNK_SIZE = 1024
 # fits the 16 pixel bottom strip under the clock; the full mode's is too tall for it, so it takes the panel.
 MODES = {"strip": (32, 2), "full": (16, 4)}
 
-# Layer 0 is not drawn (a day outside the year); layers 1-5 are contribution levels 0-4. Brighter than
-# GitHub's own darkest shades, which would vanish on an LED panel.
-SHADES = [None, "#14301b", "#0e6b2a", "#1fa43c", "#3cd45a", "#9dffb0"]
+# Layer 0 is not drawn (a day outside the year); layers 1-5 are contribution levels 0-4. Each green is
+# about 2.5 times the one before, because an LED panel's brightness is judged on a steep curve and an even
+# ramp reads as one washed-out green. The panel is driven at 6 bits a channel, so these greens are levels
+# 1, 4, 11, 27 and 63 of 63: no contributions is barely lit and the most is full brightness.
+# The red channel stays at zero so the greens do not drift towards white.
+SHADES = [None, "#000401", "#001005", "#002c0d", "#006e1e", "#00ff4a"]
 
 _USERNAME_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-")
 

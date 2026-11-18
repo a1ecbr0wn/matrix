@@ -238,10 +238,17 @@ def test_a_day_with_no_cell_is_not_drawn():
 
 
 def test_the_shades_are_indexed_by_layer_with_layer_zero_undrawn():
-    assert SHADES == [None, "#14301b", "#0e6b2a", "#1fa43c", "#3cd45a", "#9dffb0"]
+    assert SHADES == [None, "#000401", "#001005", "#002c0d", "#006e1e", "#00ff4a"]
 
 
 def test_an_unchanged_grid_is_the_same_command_every_frame():
     app = _fetched()
     assert app.render(NOW) == app.render(NOW + timedelta(seconds=1))
     assert app.render(NOW).rows[0].rows is app.render(NOW).rows[0].rows
+
+
+def test_each_shade_is_clearly_brighter_than_the_one_before():
+    greens = [int(shade[3:5], 16) for shade in SHADES[1:]]
+    assert greens[0] <= 16  # no contributions is barely lit
+    assert greens[-1] == 255  # the most is full brightness
+    assert all(later >= earlier * 1.5 for earlier, later in zip(greens, greens[1:]))
