@@ -42,6 +42,7 @@ class TrainsApp(App):
         self._last_fetch = None
         self._report = FetchReport(self.name)
         self._no_data = NoDataMarquee(NO_DATA_TEXT)
+        self.scroll_rows = (self._no_data.row,)
 
     def update(self, now, session):
         """Fetch the service status at most once per REFRESH_INTERVAL. A non-200 response keeps the previous status."""

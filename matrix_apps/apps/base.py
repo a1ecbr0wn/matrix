@@ -8,6 +8,8 @@ class App:
     name = "app"
     dot_color = "#3cff5a"
     cycle_seconds = None
+    # The ScrollingRows the app draws; the cycler keeps the app on screen until they have finished scrolling.
+    scroll_rows = ()
     active_days = None
     active_start_hour = None
     active_end_hour = None
@@ -16,6 +18,11 @@ class App:
         """Fetch/refresh any data this app needs. `session` is an adafruit_requests
         session (or None on host, where network calls aren't exercised)."""
         raise NotImplementedError
+
+    def scrolling_done(self):
+        """True when every scrolling row has shown its whole text (see core.marquee.ScrollingRow.finished),
+        so the cycler may move on once the app's slot time is up."""
+        return all(row.finished() for row in self.scroll_rows)
 
     def has_content(self, now):
         """False to drop this app out of the cycle entirely for now, rather

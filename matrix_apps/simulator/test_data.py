@@ -78,15 +78,17 @@ TRAIN_BOARDS = [
 ]
 
 def _football_fixture(status, home_goals, away_goals, kickoff):
+    """A TheSportsDB event list with one event: timestamps in UTC with no offset, scores as strings."""
     return {
-        "response": [
+        "events": [
             {
-                "fixture": {"id": 100, "status": {"short": status}, "date": kickoff},
-                "teams": {
-                    "home": {"id": 1, "name": "AFC Wimbledon"},
-                    "away": {"id": 2, "name": "Bristol Rovers"},
-                },
-                "goals": {"home": home_goals, "away": away_goals},
+                "idEvent": "100",
+                "strTimestamp": kickoff[:19],
+                "strHomeTeam": "AFC Wimbledon",
+                "strAwayTeam": "Bristol Rovers",
+                "strStatus": status,
+                "intHomeScore": None if home_goals is None else str(home_goals),
+                "intAwayScore": None if away_goals is None else str(away_goals),
             }
         ]
     }
@@ -138,7 +140,7 @@ FIXTURES = {
     "/Status": TUBE_STATUSES,
     "/StopPoint/": [STATION_ARRIVALS],
     "huxley2.azurewebsites.net": TRAIN_BOARDS,
-    "v3.football.api-sports.io": FOOTBALL_FIXTURES,
+    "thesportsdb.com": FOOTBALL_FIXTURES,
     "github.com": [CONTRIBUTIONS_PAGE],
 }
 

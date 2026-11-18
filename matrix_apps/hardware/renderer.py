@@ -1,3 +1,5 @@
+import time
+
 import displayio
 from adafruit_display_text.label import Label
 
@@ -51,6 +53,7 @@ class Renderer:
         self.off_start_hour = off_start_hour
         self.off_end_hour = off_end_hour
         self.color_mode = color_mode  # channel order of the panel, see core.color_order
+        self.refresh_seconds = 0.0  # total time spent in display.refresh(), for the frame rate log
         self.day_brightness = brightness
         self.night = night
         self.brightness = brightness  # the one _parse_color uses; render() sets it for the frame it draws
@@ -71,7 +74,7 @@ class Renderer:
             now, self.off_start_hour, self.off_end_hour, self.local_clock_app.tz_name
         )
         if self.root_group.hidden:
-            self.display.refresh()
+            self._refresh()
             return
 
         while len(self.root_group) > 0:
@@ -82,7 +85,7 @@ class Renderer:
             # Only Labels are built at the night brightness, so no cached icon or grid tile is ever made dim.
             self.brightness = self.night[2]
             self.root_group.append(self._build_group(self.local_clock_app.render(now), offset_x=0))
-            self.display.refresh()
+            self._refresh()
             return
         self.brightness = self.day_brightness
 
@@ -104,7 +107,13 @@ class Renderer:
         self.root_group.append(self._indicator_dots(now))
 
         # The display is created with auto_refresh=False, so nothing reaches the panel until this call.
+        self._refresh()
+
+    def _refresh(self):
+        """Send the frame to the panel, adding the time it takes to refresh_seconds (read by the frame rate log)."""
+        started = time.monotonic()
         self.display.refresh()
+        self.refresh_seconds += time.monotonic() - started
 
     def _parse_color(self, hex_color):
         """Return the integer to send for a "#rrggbb" colour: dimmed by brightness, in the panel's channel order."""

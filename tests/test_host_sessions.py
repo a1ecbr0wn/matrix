@@ -40,8 +40,8 @@ def test_a_request_to_any_other_host_goes_to_the_default_session():
 
 def test_the_url_and_keyword_arguments_are_passed_through_unchanged():
     sessions, default, _ = _sessions()
-    sessions.get("https://v3.football.api-sports.io/fixtures?id=1", headers={"x-apisports-key": "k"})
-    assert default.calls == [("https://v3.football.api-sports.io/fixtures?id=1", {"headers": {"x-apisports-key": "k"}})]
+    sessions.get("https://api.example.com/path?id=1", headers={"x-api-key": "k"})
+    assert default.calls == [("https://api.example.com/path?id=1", {"headers": {"x-api-key": "k"}})]
 
 
 @pytest.mark.parametrize(
@@ -90,8 +90,9 @@ def test_the_pinned_root_is_the_gts_root_r4_certificate():
     assert hashlib.sha256(der).hexdigest() == "349dfa4058c5e263123b398ae795573c4e1313c83fe68f93556cd5e8031b3c7d"
 
 
-def test_tfl_is_pinned_to_the_gts_root_r4_certificate():
-    assert HOST_ROOTS == {TFL: GTS_ROOT_R4}
+def test_the_hosts_with_a_gts_chain_are_pinned_to_the_gts_root_r4_certificate():
+    # Both send a Google Trust Services chain cross-signed by GlobalSign, which the built-in bundle cannot verify.
+    assert HOST_ROOTS == {TFL: GTS_ROOT_R4, "www.thesportsdb.com": GTS_ROOT_R4}
 
 
 def test_every_pinned_certificate_loads_into_an_ssl_context():

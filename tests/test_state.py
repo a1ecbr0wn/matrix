@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+from matrix_apps.core.marquee import ScrollingRow
 from matrix_apps.core.state import AppCycler
 
 
@@ -124,3 +125,136 @@ def test_cycler_drops_an_app_outside_its_local_hours():
     utc_evening = datetime(2024, 7, 1, 16, 30, tzinfo=timezone.utc)  # 17:30 in London in July
     assert AppCycler([app], tz_name="Europe/London").active_apps(utc_evening) == []
     assert AppCycler([app]).active_apps(utc_evening) == [app]
+
+
+class ScrollingApp(FakeApp):
+    def __init__(self, name, **kwargs):
+        super().__init__(name, **kwargs)
+        self.done = False
+
+    def scrolling_done(self):
+        return self.done
+
+
+def test_an_app_still_scrolling_keeps_its_slot_past_the_interval():
+    apps = [ScrollingApp("a"), FakeApp("b")]
+    cycler = AppCycler(apps, default_interval=10)
+    cycler.tick(NOW, 10)
+    cycler.tick(NOW, 5)
+    assert cycler.current_app(NOW).name == "a"
+
+
+def test_the_app_leaves_as_soon_as_its_scrolling_is_done():
+    apps = [ScrollingApp("a"), FakeApp("b")]
+    cycler = AppCycler(apps, default_interval=10)
+    cycler.tick(NOW, 12)
+    apps[0].done = True
+    cycler.tick(NOW, 0.1)
+    assert cycler.current_app(NOW).name == "b"
+
+
+def test_scrolling_finishing_before_the_interval_does_not_shorten_the_slot():
+    apps = [ScrollingApp("a"), FakeApp("b")]
+    apps[0].done = True
+    cycler = AppCycler(apps, default_interval=10)
+    cycler.tick(NOW, 9)
+    assert cycler.current_app(NOW).name == "a"
+
+
+def test_an_app_with_no_scrolling_done_method_leaves_on_time():
+    cycler = AppCycler([FakeApp("a"), FakeApp("b")], default_interval=10)
+    cycler.tick(NOW, 10)
+    assert cycler.current_app(NOW).name == "b"
+
+
+WIDE = "LEYTON ORIENT VS AFC WIMBLEDON"  # 120 px in the small font, wider than the 64 px strip
+
+
+class FakeClock:
+    """Integer nanoseconds, as time.monotonic_ns."""
+
+    def __init__(self):
+        self.now = 100_000_000_000
+
+    def __call__(self):
+        return self.now
+
+    def advance(self, seconds):
+        self.now += round(seconds * 1e9)
+
+
+class RowApp(FakeApp):
+    """An app with real scrolling rows, as the football app has."""
+
+    def __init__(self, name, row, text, **kwargs):
+        super().__init__(name, **kwargs)
+        self.row = row
+        self.text = text
+        self.scroll_rows = (row,)
+
+    def scrolling_done(self):
+        return self.row.finished()
+
+
+class ResetRecorder:
+    def __init__(self):
+        self.resets = 0
+
+    def reset(self):
+        self.resets += 1
+
+
+def test_an_app_left_by_the_cycle_has_its_rows_reset():
+    recorder = ResetRecorder()
+    first = FakeApp("a")
+    first.scroll_rows = (recorder,)
+    cycler = AppCycler([first, FakeApp("b")], default_interval=10)
+    cycler.tick(NOW, 1)
+    assert recorder.resets == 0
+    cycler.tick(NOW, 10)  # moves on to b
+    cycler.tick(NOW, 0.1)  # the cycler sees b is now current
+    assert recorder.resets == 1
+
+
+def test_jump_to_and_a_live_override_reset_the_app_being_left():
+    recorder = ResetRecorder()
+    first = FakeApp("a")
+    first.scroll_rows = (recorder,)
+    cycler = AppCycler([first, FakeApp("b")], default_interval=10)
+    cycler.tick(NOW, 1)
+    cycler.jump_to(1)
+    assert recorder.resets == 1
+    cycler.jump_to(0)
+    cycler.tick(NOW, 1)
+    cycler.set_live_override(FakeApp("live"))
+    assert recorder.resets == 2
+
+
+def test_a_real_scrolling_row_holds_the_slot_until_the_whole_text_has_shown():
+    clock = FakeClock()
+    row = ScrollingRow(16, size="small", clock=clock)
+    app = RowApp("a", row, WIDE)
+    cycler = AppCycler([app, FakeApp("b")], default_interval=10)
+    seconds = 0.0
+    while cycler.current_app(NOW).name == "a" and seconds < 30:
+        row.render(WIDE)
+        cycler.tick(NOW, 0.5)
+        clock.advance(0.5)
+        seconds += 0.5
+    # 1 s pause + 2.8 s scroll + 1 s hold is shorter than the 10 s slot, so the slot time decides.
+    assert 10 <= seconds <= 11
+
+
+def test_a_row_longer_than_the_slot_extends_it():
+    clock = FakeClock()
+    row = ScrollingRow(16, size="small", clock=clock)
+    text = "X" * 120  # 480 px: 1 s + 20.8 s of scrolling + 1 s hold
+    app = RowApp("a", row, text)
+    cycler = AppCycler([app, FakeApp("b")], default_interval=10)
+    seconds = 0.0
+    while cycler.current_app(NOW).name == "a" and seconds < 60:
+        row.render(text)
+        cycler.tick(NOW, 0.5)
+        clock.advance(0.5)
+        seconds += 0.5
+    assert 22.5 <= seconds <= 25

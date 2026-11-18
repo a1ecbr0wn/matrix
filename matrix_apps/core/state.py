@@ -8,12 +8,25 @@ def _has_content(app, now):
     return True if checker is None else checker(now)
 
 
+def _scrolling_done(app):
+    """Whether the app has shown all of its scrolling text; apps without scrolling_done always have."""
+    checker = getattr(app, "scrolling_done", None)
+    return True if checker is None else checker()
+
+
+def _leave(app):
+    """Tell the app's scrolling rows it has left the screen, so they start again when it returns."""
+    for row in getattr(app, "scroll_rows", ()):
+        row.reset()
+
+
 class AppCycler:
     """Cycles through a schedule-filtered subset of app_list, one app at a time.
 
     Each app may define its own cycle_seconds (falls back to default_interval)
     and its own active_days/active_start_hour/active_end_hour window, and may
-    drop itself from the rotation via has_content(). Those windows are read in
+    drop itself from the rotation via has_content(). An app that reports
+    scrolling_done() false keeps its slot past the interval. Those windows are read in
     tz_name's local time when it is given (the display's timezone), else on
     the `now` as passed. has_content() always receives `now` unchanged, so it
     gets the caller's UTC time rather than the local wall clock.
@@ -26,6 +39,7 @@ class AppCycler:
         self.app_index = 0
         self.elapsed = 0.0
         self.live_override = None
+        self._shown = None  # the app tick() last saw as current
 
     def active_apps(self, now):
         return [
@@ -58,18 +72,26 @@ class AppCycler:
             return
         self.app_index %= len(active)
         current = active[self.app_index]
+        if current is not self._shown:
+            _leave(self._shown)
+            self._shown = current
         interval = getattr(current, "cycle_seconds", None) or self.default_interval
         self.elapsed += dt_seconds
-        if self.elapsed >= interval:
+        # An app with a row still scrolling keeps its slot until the whole text has been shown.
+        if self.elapsed >= interval and _scrolling_done(current):
             self.elapsed = 0.0
             self.app_index = (self.app_index + 1) % len(active)
 
     def jump_to(self, index):
+        _leave(self._shown)
+        self._shown = None
         self.live_override = None
         self.app_index = index
         self.elapsed = 0.0
 
     def set_live_override(self, app):
+        _leave(self._shown)
+        self._shown = None
         self.live_override = app
 
     def clear_live_override(self):

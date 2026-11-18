@@ -14,7 +14,6 @@ API_KEYS = {
     "tfl": "tfl-key",
     "openweather": "ow-key",
     "national_rail": "nr-key",
-    "api_football": "football-key",
 }
 
 
@@ -66,7 +65,6 @@ def test_build_football():
         API_KEYS,
     )
     assert isinstance(app, FootballApp)
-    assert app.api_key == "football-key"
     assert app.team_id == "xxx"
     assert app.team_label == "AFCW"
     assert app.team_name == "AFC Wimbledon"

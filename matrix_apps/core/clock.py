@@ -49,14 +49,32 @@ def check_timezone(tz_name):
     return tz_name
 
 
+# Converting costs about 40 ms on the board (adafruit_datetime is pure Python), and the main loop converts the
+# same second many times a frame, so recent results are kept: (zone, instant fields, offset) -> the result.
+LOCAL_CACHE_SIZE = 16
+_LOCAL_CACHE = {}
+
+
 def to_local(dt, tz_name):
     """Convert an aware datetime in any timezone to an aware datetime in tz_name, for the same instant.
 
+    The last LOCAL_CACHE_SIZE results are reused for an identical instant and zone.
     Raises ValueError for a naive datetime or an unknown timezone."""
-    standard, standard_name, daylight_name, _ = ZONES[check_timezone(tz_name)]
+    check_timezone(tz_name)
     offset = dt.utcoffset()
     if offset is None:
         raise ValueError("to_local needs an aware datetime, got %r" % (dt,))
+    key = (tz_name, dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second, dt.microsecond, offset.days, offset.seconds)
+    result = _LOCAL_CACHE.get(key)
+    if result is None:
+        if len(_LOCAL_CACHE) >= LOCAL_CACHE_SIZE:
+            _LOCAL_CACHE.clear()
+        result = _LOCAL_CACHE[key] = _convert(dt, offset, tz_name)
+    return result
+
+
+def _convert(dt, offset, tz_name):
+    standard, standard_name, daylight_name, _ = ZONES[tz_name]
     utc = (dt - offset).replace(tzinfo=timezone.utc)
     daylight = _is_dst(utc, tz_name)
     offset = timedelta(minutes=standard + (60 if daylight else 0))

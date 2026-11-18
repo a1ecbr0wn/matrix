@@ -4,7 +4,7 @@ On the board a root loaded into an SSL context replaces the built-in bundle for 
 here is called through its own session (see core.http.HostSessions) and every other host keeps the bundle.
 """
 
-# api.tfl.gov.uk sends a copy of this root cross-signed by GlobalSign Root CA, which the built-in bundle cannot
+# api.tfl.gov.uk and www.thesportsdb.com send a copy of this root cross-signed by GlobalSign Root CA, which the built-in bundle cannot
 # chain to (MBEDTLS_ERR_X509_FATAL_ERROR). This is the self-signed GTS Root R4 (valid until 2036-06-22, SHA-256
 # fingerprint 34:9D:FA:40:...:1B:3C:7D; the fingerprint is abbreviated here), which has the same key, from
 # https://pki.goog/repo/certs/gtsr4.pem.
@@ -25,4 +25,4 @@ p/SgguMh1YQdc4acLa/KNJvxn7kjNuK8YAOdgLOaVsjh4rsUecrNIdSUtUlD
 """
 
 # Exact lowercase host name (as matched by core.http._host) -> the PEM text of the only root its session trusts.
-HOST_ROOTS = {"api.tfl.gov.uk": GTS_ROOT_R4}
+HOST_ROOTS = {"api.tfl.gov.uk": GTS_ROOT_R4, "www.thesportsdb.com": GTS_ROOT_R4}

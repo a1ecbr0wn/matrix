@@ -137,3 +137,51 @@ def test_table_matches_zoneinfo_every_hour_for_several_years(stdlib_datetime):
                 expected = instant.astimezone(zone).utcoffset()
                 assert to_local(instant, name).utcoffset() == expected, (name, instant)
                 instant += timedelta(hours=1)
+
+
+def _count_conversions(monkeypatch):
+    calls = []
+    real = clock._is_dst
+    monkeypatch.setattr(clock, "_is_dst", lambda utc, tz_name: calls.append(utc) or real(utc, tz_name))
+    return calls
+
+
+def test_repeated_conversions_of_the_same_instant_are_worked_out_once(monkeypatch):
+    calls = _count_conversions(monkeypatch)
+    moment = datetime(2031, 4, 9, 12, 0, 5, tzinfo=timezone.utc)
+    first = to_local(moment, "Europe/London")
+    assert to_local(moment, "Europe/London") == first
+    assert to_local(datetime(2031, 4, 9, 12, 0, 5, tzinfo=timezone.utc), "Europe/London") == first
+    assert len(calls) == 1
+
+
+def test_a_different_instant_or_zone_is_worked_out_again(monkeypatch):
+    calls = _count_conversions(monkeypatch)
+    moment = datetime(2032, 4, 9, 12, 0, 5, tzinfo=timezone.utc)
+    to_local(moment, "Europe/London")
+    to_local(moment + timedelta(seconds=1), "Europe/London")
+    to_local(moment, "America/New_York")
+    assert len(calls) == 3
+
+
+def test_the_same_instant_in_another_utc_offset_converts_correctly_from_the_cache(monkeypatch):
+    moment = datetime(2033, 7, 1, 12, 0, 0, tzinfo=timezone.utc)
+    in_paris = moment.astimezone(timezone(timedelta(hours=2)))
+    assert to_local(moment, "UTC") == moment
+    # Same wall-clock fields, a different instant: must not be served the other's result.
+    assert to_local(in_paris.replace(tzinfo=timezone.utc), "UTC") == in_paris.replace(tzinfo=timezone.utc)
+    assert to_local(in_paris, "UTC") == moment
+
+
+def test_the_cache_stays_small(monkeypatch):
+    start = datetime(2034, 1, 1, tzinfo=timezone.utc)
+    for second in range(200):
+        to_local(start + timedelta(seconds=second), "UTC")
+    assert len(clock._LOCAL_CACHE) <= clock.LOCAL_CACHE_SIZE
+
+
+def test_a_naive_datetime_is_still_rejected_after_a_cached_conversion():
+    moment = datetime(2035, 1, 1, 12, 0, tzinfo=timezone.utc)
+    to_local(moment, "UTC")
+    with pytest.raises(ValueError):
+        to_local(moment.replace(tzinfo=None), "UTC")

@@ -51,7 +51,6 @@ def _build_football(instance_config, api_keys, local_tz):
     if tz is not None:
         check_timezone(tz)
     return FootballApp(
-        api_keys.get("api_football"),
         instance_config["team_id"],
         instance_config["team_label"],
         instance_config["team_name"],

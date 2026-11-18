@@ -68,6 +68,7 @@ class GithubGridApp(App):
         self._last_attempt = None
         self._report = FetchReport(self.name)
         self._no_data = NoDataMarquee(NO_DATA_TEXT)
+        self.scroll_rows = (self._no_data.row,)
 
     def update(self, now, session):
         """Fetch the contributions page once the last good one is an hour old, at most once per RETRY_INTERVAL.

@@ -37,6 +37,7 @@ class TubeStationApp(App):
         self._last_fetch = None
         self._report = FetchReport(self.name)
         self._no_data = NoDataMarquee(NO_DATA_TEXT)
+        self.scroll_rows = (self._no_data.row,)
 
     def update(self, now, session):
         """Fetch the station's arrivals at most once per REFRESH_INTERVAL.

@@ -9,8 +9,8 @@ from ..core.pixel_icons import centered_icon
 from ..core.time_format import format_hh_mm, weekday_abbreviation
 from .base import App
 
-# The API's free plan allows ~100 requests a day, shared by every football entry,
-# so idle polling is hourly and only a match in play is polled closely.
+# TheSportsDB's free API is reported to allow about 30 requests a minute, so idle polling is hourly and only a match
+# in play is polled closely, which is plenty for one entry on a match day.
 FIXTURE_REFRESH_INTERVAL = timedelta(hours=1)
 LIVE_REFRESH_INTERVAL = timedelta(minutes=2)
 # After kickoff, how long a fixture the API still reports as unstarted is polled at
@@ -29,11 +29,14 @@ LIVE_STATUSES = {"1H", "HT", "2H", "ET", "BT", "P", "SUSP", "INT"}
 FINISHED_STATUSES = {"FT", "AET", "PEN"}
 NOT_STARTED_STATUSES = {"TBD", "NS"}
 
-API_BASE = "https://v3.football.api-sports.io/fixtures"
+# TheSportsDB's public free key is part of the path; it needs no account.
+API_BASE = "https://www.thesportsdb.com/api/v1/json/123/"
 
 
 def _parse_kickoff(value):
-    """Parse API-Football's ISO 8601 kickoff into an aware UTC datetime."""
+    """Parse an ISO 8601 kickoff, such as TheSportsDB's "2026-11-21T15:00:00" (UTC), into an aware UTC datetime."""
+    if not isinstance(value, str):
+        raise TypeError("kickoff %r is not a timestamp" % (value,))
     date_part, _, time_part = value.partition("T")
     year, month, day = [int(part) for part in date_part.split("-")]
     hour, minute = int(time_part[0:2]), int(time_part[3:5])
@@ -49,10 +52,15 @@ def _parse_kickoff(value):
     return utc
 
 
-def _match_text(fixture_data):
-    home = fixture_data["teams"]["home"]["name"]
-    away = fixture_data["teams"]["away"]["name"]
-    return ("%s VS %s" % (home, away)).upper()
+def _match_text(event):
+    if event["strHomeTeam"] is None or event["strAwayTeam"] is None:
+        raise ValueError("event has no team names")
+    return ("%s VS %s" % (event["strHomeTeam"], event["strAwayTeam"])).upper()
+
+
+def _goals(value):
+    """A score as an int. TheSportsDB sends strings, and null before kickoff, which stays None."""
+    return None if value is None else int(value)
 
 
 class FootballApp(App):
@@ -62,15 +70,14 @@ class FootballApp(App):
     own team_id/team_label/team_name, may be configured (config.json's `cycle` list,
     see Matrix Specification.md §7).
 
-    Polls API-Sports' fixtures endpoint with an API-Sports key sent as `x-apisports-key`.
-    That key's daily quota is shared by every football entry (the free plan allows about
-    100 requests a day). While idle, it polls hourly for the team's next fixture. While a
-    fixture is in play, it polls every 2 minutes by fixture id: from kickoff while the API
+    Polls TheSportsDB's free API, which needs no account or key header; team_id is the team's TheSportsDB id.
+    While idle, it polls hourly for the team's next event. While a
+    fixture is in play, it polls every 2 minutes by event id: from kickoff while the API
     still reports it as not started (for up to KICKOFF_GRACE), and while it reports it as
     live (for up to MAX_MATCH_DURATION after kickoff). The first request is made as soon as
     kickoff has passed, rather than waiting out the hourly interval. Once the match is
-    finished, or the window has passed, it returns to hourly polling. An error response
-    (such as an exhausted quota) is treated as a failed request and keeps the last known state.
+    finished, or the window has passed, it returns to hourly polling. A response that is not a
+    success is treated as a failed request and keeps the last known state.
     Note: this only tracks its own data — actually interrupting the cycle to show a
     live goal immediately (AppCycler.set_live_override) is a main-loop concern, not
     wired up here.
@@ -84,9 +91,8 @@ class FootballApp(App):
 
     dot_color = "#3cff5a"
 
-    def __init__(self, api_key, team_id, team_label, team_name, local_tz=None):
+    def __init__(self, team_id, team_label, team_name, local_tz=None):
         self.name = "football_%s" % team_id
-        self.api_key = api_key
         self.team_id = team_id
         self.team_label = team_label
         self.team_name = team_name
@@ -104,6 +110,7 @@ class FootballApp(App):
         self._last_fetch = None
         self._match_row = ScrollingRow(ROW1_Y, color="#a0a0a0", size="small")
         self._detail_row = ScrollingRow(ROW2_Y, color="#3cff5a", size="large")
+        self.scroll_rows = (self._match_row, self._detail_row)
 
     def _is_live(self):
         return self.status in LIVE_STATUSES
@@ -134,18 +141,17 @@ class FootballApp(App):
         return now - self._last_fetch >= interval
 
     def update(self, now, session):
-        """Poll when _fetch_due says so. A non-200 response, or an HTTP 200 with `errors`, keeps the last fixture."""
+        """Poll when _fetch_due says so. A non-200 response keeps the last fixture."""
         if session is None:
             return
         if not self._fetch_due(now):
             return
         self._last_fetch = now
-        headers = {"x-apisports-key": self.api_key}
         try:
             if self.fixture_id is not None and self._in_play(now):
-                response = session.get(build_url(API_BASE, {"id": self.fixture_id}), headers=headers)
+                response = session.get(build_url(API_BASE + "lookupevent.php", {"id": self.fixture_id}))
             else:
-                response = session.get(build_url(API_BASE, {"team": self.team_id, "next": "1"}), headers=headers)
+                response = session.get(build_url(API_BASE + "eventsnext.php", {"id": self.team_id}))
             try:
                 status = response.status_code
                 data = response.json() if status == 200 else None
@@ -154,29 +160,31 @@ class FootballApp(App):
             if status != 200:
                 self._report.report("HTTP %d" % status)
                 return
-            if "errors" in data and data["errors"]:
-                # Quota and auth problems arrive as HTTP 200 with an empty `response`;
-                # that's a failed request, not "no fixture", so keep the last known state.
-                # `errors` is a dict of field -> message; log the fields only, the messages are free text.
-                errors = data["errors"]
-                fields = ", ".join(str(field) for field in errors) if isinstance(errors, dict) else "unrecognised"
-                self._report.report("API error: %s" % fields)
-                return
-            fixtures = data["response"]
-            if not fixtures:
-                # The API answered, and there simply is no next fixture.
+            events = data["events"]
+            if not events:
+                # The API answered, and there simply is no event: no upcoming fixture.
                 self.no_fixtures = True
                 self._forget_fixture()
                 self._report.report("ok")
                 return
-            fixture_data = fixtures[0]
+            event = events[0]
+            # Everything is read before anything is stored, so an event that is incomplete or malformed
+            # (a ValueError, KeyError or TypeError below) leaves the last good state untouched.
+            fixture_id = event["idEvent"]
+            fixture_status = event["strStatus"]
+            if fixture_id is None or fixture_status is None:
+                raise ValueError("event has no id or status")
+            match = _match_text(event)
+            home_goals = _goals(event["intHomeScore"])
+            away_goals = _goals(event["intAwayScore"])
+            kickoff_utc = _parse_kickoff(event["strTimestamp"])
             self.no_fixtures = False
-            self.fixture_id = fixture_data["fixture"]["id"]
-            self.status = fixture_data["fixture"]["status"]["short"]
-            self.match = _match_text(fixture_data)
-            self.home_goals = fixture_data["goals"]["home"]
-            self.away_goals = fixture_data["goals"]["away"]
-            self.kickoff_utc = _parse_kickoff(fixture_data["fixture"]["date"])
+            self.fixture_id = fixture_id
+            self.status = fixture_status
+            self.match = match
+            self.home_goals = home_goals
+            self.away_goals = away_goals
+            self.kickoff_utc = kickoff_utc
             self._report.report("ok")
         except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
             # Network/API hiccup on a home LAN device — keep showing the last

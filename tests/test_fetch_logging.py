@@ -15,11 +15,15 @@ STEP = timedelta(hours=2)  # longer than every app's refresh interval, so each u
 SECRET = "SECRET-API-KEY"
 
 FIXTURE = {
-    "response": [
+    "events": [
         {
-            "fixture": {"id": 7, "status": {"short": "NS"}, "date": "2024-01-06T15:00:00+00:00"},
-            "teams": {"home": {"id": 1, "name": "AFC Wimbledon"}, "away": {"id": 2, "name": "Bristol Rovers"}},
-            "goals": {"home": None, "away": None},
+            "idEvent": "7",
+            "strTimestamp": "2024-01-06T15:00:00",
+            "strHomeTeam": "AFC Wimbledon",
+            "strAwayTeam": "Bristol Rovers",
+            "strStatus": "NS",
+            "intHomeScore": None,
+            "intAwayScore": None,
         }
     ]
 }
@@ -51,7 +55,7 @@ APPS = [
         [{"lineId": "district", "platformName": "Eastbound - Platform 1", "timeToStation": 180}],
         "tube_station_940GZZLUSFS_district_eastbound",
     ),
-    ("football", lambda: FootballApp(SECRET, "1", "AFCW", "AFC Wimbledon"), FIXTURE, "football_1"),
+    ("football", lambda: FootballApp("1", "AFCW", "AFC Wimbledon"), FIXTURE, "football_1"),
 ]
 APP_IDS = [app[0] for app in APPS]
 
@@ -74,8 +78,7 @@ class FakeSession:
     def __init__(self, responses):
         self._responses = list(responses)
 
-    # The football app passes headers; the others do not.
-    def get(self, url, headers=None):
+    def get(self, url):
         response = self._responses.pop(0)
         if isinstance(response, Exception):
             raise response
@@ -136,22 +139,6 @@ def test_no_log_line_contains_the_api_key_or_a_url(capsys, _, factory, body, nam
     assert "http" not in out.replace("HTTP", "")
 
 
-def test_football_logs_an_api_error_in_a_200_response_by_its_field_names(capsys):
-    _run(
-        lambda: FootballApp(SECRET, "1", "AFCW", "AFC Wimbledon"),
-        [{"errors": {"requests": "limit reached"}, "response": []}],
-    )
-    assert _lines(capsys) == ["football_1: API error: requests"]
-
-
-def test_football_logs_an_api_error_list_without_its_text(capsys):
-    _run(
-        lambda: FootballApp(SECRET, "1", "AFCW", "AFC Wimbledon"),
-        [{"errors": ["Your key %s is not valid" % SECRET], "response": []}],
-    )
-    assert _lines(capsys) == ["football_1: API error: unrecognised"]
-
-
 @pytest.mark.parametrize("_, factory, body, name", APPS, ids=APP_IDS)
 def test_an_exception_message_containing_the_url_is_redacted(capsys, _, factory, body, name):
     url = "https://api.example.com/path?appid=%s" % SECRET
@@ -160,5 +147,5 @@ def test_an_exception_message_containing_the_url_is_redacted(capsys, _, factory,
 
 
 def test_football_logs_ok_when_the_api_answers_with_no_fixture(capsys):
-    _run(lambda: FootballApp(SECRET, "1", "AFCW", "AFC Wimbledon"), [{"errors": [], "response": []}])
+    _run(lambda: FootballApp("1", "AFCW", "AFC Wimbledon"), [{"events": None}])
     assert _lines(capsys) == ["football_1: ok"]

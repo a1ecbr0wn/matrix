@@ -96,20 +96,46 @@ def main():
     server.start(str(os_getenv_ip()))
 
     last_tick = time.monotonic()
+    frames = 0
+    frames_since = last_tick
+    busy = {"update": 0.0, "tick": 0.0, "render": 0.0}
     while True:
         now = now_utc()
         server.poll()
 
+        started = time.monotonic()
         if not renderer.root_group.hidden:
             local_clock_app.update(now, session)
             for app in app_list:
                 app.update(now, session)
+        busy["update"] += time.monotonic() - started
 
         elapsed = time.monotonic() - last_tick
         last_tick = time.monotonic()
         cycler.tick(now, elapsed)
+        busy["tick"] += time.monotonic() - last_tick
 
+        started = time.monotonic()
         renderer.render(now)
+        busy["render"] += time.monotonic() - started
+        # Marquees move a fixed distance per frame, so the frame rate sets their speed.
+        frames += 1
+        if last_tick - frames_since >= 30:
+            seconds = last_tick - frames_since
+            log(
+                "render: %.1f frames/s; per frame, update %d ms, tick %d ms, render %d ms (of which refresh %d ms)"
+                % (
+                    frames / seconds,
+                    busy["update"] * 1000 / frames,
+                    busy["tick"] * 1000 / frames,
+                    busy["render"] * 1000 / frames,
+                    renderer.refresh_seconds * 1000 / frames,
+                )
+            )
+            frames = 0
+            frames_since = last_tick
+            renderer.refresh_seconds = 0.0
+            busy = {"update": 0.0, "tick": 0.0, "render": 0.0}
         time.sleep(1.0 / int(display_config.get("animation_fps", 60)))
 
 
