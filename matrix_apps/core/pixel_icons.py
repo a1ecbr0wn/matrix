@@ -107,11 +107,35 @@ _FOOTBALL_ROWS = [
     _row(9, (2, 7)),
 ]
 
+# The GitHub mark: a one-pixel ring round a solid, eyeless cat with a tail curling left, with a dark gap
+# between them. Drawn near-white by GithubGridApp.
+_GITHUB_ROWS = [
+    row.replace("#", "1").replace(".", "0")
+    for row in (
+        "....#######....",
+        "..##.......##..",
+        ".#..#.....#..#.",
+        "#...##...##...#",
+        "#...#######...#",
+        "#..#########..#",
+        "#..#########..#",
+        "#..#########..#",
+        "#..#########..#",
+        "#...#######...#",
+        "#.#...###.....#",
+        "#..##.###.....#",
+        ".#...#####...#.",
+        "..##..###..##..",
+        "....#######....",
+    )
+]
+
 ICONS = {
     "bus": _BUS_ROWS,
     "train": _TRAIN_ROWS,
     "tfl_roundel": _ROUNDEL_ROWS,
     "football": _FOOTBALL_ROWS,
+    "github": _GITHUB_ROWS,
     "sun": [
         "000010000",
         "001000100",

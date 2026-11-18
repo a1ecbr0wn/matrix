@@ -28,7 +28,8 @@ class App:
         Icon or short Text for the top-right icon area (in that area's own
         local coordinate space), `rows` is up to two Text commands in the
         full-width bottom strip's absolute coordinates (core.layout's
-        ROW1_Y/ROW2_Y). The fixed LocalClockApp is the one exception — it
+        ROW1_Y/ROW2_Y), and may also hold a Grid; `fullscreen=True` hides
+        the clock and the icon. The fixed LocalClockApp is the one exception — it
         returns a flat list of Text commands confined to core.layout's
         clock box, since it isn't part of the icon+rows cycling pattern.
         A compositor (hardware or simulator) turns these into actual pixels —

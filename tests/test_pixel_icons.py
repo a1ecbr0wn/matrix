@@ -80,3 +80,24 @@ def test_an_unused_layer_below_the_highest_is_none(monkeypatch):
 def test_an_unknown_icon_draws_the_cloud():
     assert icon_layer_rows("no_such_icon") == icon_layer_rows("cloud")
     assert icon_palette_colors("no_such_icon", TINT) == icon_palette_colors("cloud", TINT)
+
+
+def test_the_github_icon_is_the_ring_around_a_cat():
+    assert icon_size("github") == (15, 15)
+    assert ICONS["github"] == [
+        "000011111110000",
+        "001100000001100",
+        "010010000010010",
+        "100011000110001",
+        "100011111110001",
+        "100111111111001",
+        "100111111111001",
+        "100111111111001",
+        "100111111111001",
+        "100011111110001",
+        "101000111000001",
+        "100110111000001",
+        "010001111100010",
+        "001100111001100",
+        "000011111110000",
+    ]

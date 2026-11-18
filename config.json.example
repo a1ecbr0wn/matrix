@@ -30,6 +30,8 @@
     {"type": "weather", "location": "London,UK"},
     {"type": "tube_status", "line_id": "district"},
     {"type": "tube_station", "station_id": "940GZZLUSFS", "line_id": "district", "direction": "eastbound", "label": "SFS"},
-    {"type": "football", "team_id": "xxx", "team_label": "AFCW", "team_name": "AFC Wimbledon"}
+    {"type": "football", "team_id": "xxx", "team_label": "AFCW", "team_name": "AFC Wimbledon"},
+    {"type": "github_grid", "username": "octocat", "mode": "strip"},
+    {"type": "github_grid", "username": "torvalds", "mode": "full"}
   ]
 }

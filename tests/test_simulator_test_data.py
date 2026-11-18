@@ -69,3 +69,16 @@ def test_tube_station_app_renders_the_eastbound_trains_via_fake_session():
     now = datetime(2024, 1, 1, 9, 0, 0, tzinfo=dt_timezone.utc)
     app.update(now, FakeTestSession())
     assert [row.text for row in app.render(now).rows] == ["DIS 3M", "THEN 9M,21M"]
+
+
+def test_github_grid_app_renders_the_canned_contributions_page():
+    from matrix_apps.apps.github_grid import GithubGridApp
+    from matrix_apps.core.draw_commands import Grid
+
+    now = datetime(2026, 7, 27, 12, 0, 0, tzinfo=dt_timezone.utc)
+    app = GithubGridApp("octocat")
+    app.update(now, FakeTestSession())
+    (grid,) = app.render(now).rows
+    assert isinstance(grid, Grid)
+    assert len(grid.rows) == 14
+    assert {digit for row in grid.rows for digit in row} == set("012345")

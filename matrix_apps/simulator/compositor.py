@@ -1,6 +1,6 @@
 import pygame
 
-from ..core.draw_commands import Text, Icon
+from ..core.draw_commands import Text, Icon, Grid
 from ..core.layout import MATRIX_WIDTH, MATRIX_HEIGHT, ICON_AREA_X
 from ..core.pixel_font import glyph_advance, glyph_pixels
 from ..core.pixel_icons import icon_pixels, icon_layer_colors
@@ -36,13 +36,16 @@ class SimulatorCompositor:
     def draw_frame(self, local_commands, current_frame, dot_count, active_dot_index):
         """local_commands: the local clock's flat Text list (clock box, no offset).
         current_frame: the active cycling app's AppFrame — its icon is offset
-        into the top-right icon area, its rows land in the full-width bottom
-        strip unshifted (see core.layout)."""
+        into the top-right icon area, its rows are drawn at their absolute
+        positions (Text in the full-width bottom strip, a Grid anywhere; see
+        core.layout). A frame marked fullscreen is drawn without the local clock
+        and without its icon."""
         self.screen.fill(PANEL_BG)
         self._draw_led_grid()
-        self._draw_commands(local_commands, offset_x=0)
-        if current_frame.icon is not None:
-            self._draw_commands([current_frame.icon], offset_x=ICON_AREA_X)
+        if not current_frame.fullscreen:
+            self._draw_commands(local_commands, offset_x=0)
+            if current_frame.icon is not None:
+                self._draw_commands([current_frame.icon], offset_x=ICON_AREA_X)
         self._draw_commands(current_frame.rows, offset_x=0)
         self._draw_dots(dot_count, active_dot_index)
         pygame.display.flip()
@@ -67,6 +70,25 @@ class SimulatorCompositor:
                 self._draw_text(command, offset_x)
             elif isinstance(command, Icon):
                 self._draw_icon(command, offset_x)
+            elif isinstance(command, Grid):
+                self._draw_grid(command, offset_x)
+
+    def _draw_grid(self, command, offset_x):
+        """Draw a Grid command as one LED dot per lit pixel, shifted by offset_x.
+
+        Layer "0" is not drawn, so command.colors[0] is never read; every other layer uses its entry in
+        command.colors.
+        """
+        radius = max(1, round(self.scale * 0.48))
+        for row, bits in enumerate(command.rows):
+            for col, bit in enumerate(bits):
+                if bit == "0":
+                    continue
+                center = (
+                    round((offset_x + command.x + col) * self.scale + self.scale / 2),
+                    round((command.y + row) * self.scale + self.scale / 2),
+                )
+                pygame.draw.circle(self.screen, _color(command.colors[int(bit)]), center, radius)
 
     def _draw_text(self, command, offset_x):
         color = _color(command.color)

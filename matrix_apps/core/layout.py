@@ -13,7 +13,9 @@ The clock box holds the always-on local clock. The icon area holds the
 current cycling app's static info (an Icon or short Text label, in the
 area's own local 0-31 x space — the compositor offsets it by ICON_AREA_X).
 The bottom strip holds the app's up-to-two text rows, in absolute panel
-coordinates (never offset by the compositor).
+coordinates (never offset by the compositor). A Grid command may also sit in
+the rows, anywhere on the panel. A frame marked fullscreen takes over the whole
+panel: the compositor then draws neither the clock box nor the icon area.
 """
 
 MATRIX_WIDTH = 64

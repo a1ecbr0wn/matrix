@@ -3,7 +3,7 @@ from adafruit_display_text.label import Label
 
 from ..core.schedule import is_display_off
 from ..core.color_order import panel_color
-from ..core.draw_commands import Text, Icon, EMPTY_FRAME
+from ..core.draw_commands import Text, Icon, Grid, EMPTY_FRAME
 from ..core.layout import ICON_AREA_X
 from ..core.pixel_icons import icon_layer_rows, icon_palette_colors
 
@@ -14,7 +14,7 @@ class Renderer:
     Consumes the local clock's flat Text list and the current app's AppFrame
     (see core.draw_commands / core.layout). Text is composited into real
     displayio.Label objects, and Icon commands into cached displayio.TileGrid
-    objects (see _icon_tile). This is the only place displayio/adafruit_bitmap_font
+    objects (see _icon_tile), and Grid commands into a cached TileGrid (see _grid_tile). This is the only place displayio/adafruit_bitmap_font
     are touched for app content.
 
     Colours are sent through core.color_order, so apps design in plain "#rrggbb" and the panel's channel
@@ -50,12 +50,14 @@ class Renderer:
         self.root_group = displayio.Group()
         self.display.root_group = self.root_group
         self._icon_tiles = {}  # (icon name, colour) -> its TileGrid, built on first use
+        self._grid_key = None  # (rows, colours) of the last Grid drawn, and its TileGrid
+        self._grid_tile_cache = None
 
     def render(self, now):
         """Draws the clock, current app, and indicator dots for `now`, then refreshes the panel.
 
-        The app's icon is drawn as a TileGrid via _icon_tile, and its rows as Labels via _build_group.
-        During the off window the root group is hidden and the panel is refreshed to go dark.
+        The app's icon is drawn as a TileGrid via _icon_tile, its Text rows as Labels via _build_group, and
+        its Grid rows as TileGrids via _grid_tile. During the off window the root group is hidden and the panel is refreshed to go dark.
         """
         self.root_group.hidden = is_display_off(
             now, self.off_start_hour, self.off_end_hour, self.local_clock_app.tz_name
@@ -67,15 +69,20 @@ class Renderer:
         while len(self.root_group) > 0:
             self.root_group.pop()
 
-        self.root_group.append(self._build_group(self.local_clock_app.render(now), offset_x=0))
-
         current = self.app_cycler.current_app(now)
         frame = current.render(now) if current is not None else EMPTY_FRAME
-        if isinstance(frame.icon, Icon):
-            self.root_group.append(self._icon_tile(frame.icon, offset_x=ICON_AREA_X))
-        elif frame.icon is not None:
-            self.root_group.append(self._build_group([frame.icon], offset_x=ICON_AREA_X))
+
+        # A full screen frame takes over the panel, so the clock and the icon are left out.
+        if not frame.fullscreen:
+            self.root_group.append(self._build_group(self.local_clock_app.render(now), offset_x=0))
+            if isinstance(frame.icon, Icon):
+                self.root_group.append(self._icon_tile(frame.icon, offset_x=ICON_AREA_X))
+            elif frame.icon is not None:
+                self.root_group.append(self._build_group([frame.icon], offset_x=ICON_AREA_X))
         self.root_group.append(self._build_group(frame.rows, offset_x=0))
+        for command in frame.rows:
+            if isinstance(command, Grid):
+                self.root_group.append(self._grid_tile(command))
 
         self.root_group.append(self._indicator_dots(now))
 
@@ -97,30 +104,53 @@ class Renderer:
         key = (command.name, command.color)
         tile = self._icon_tiles.get(key)
         if tile is None:
-            rows = icon_layer_rows(command.name)
-            colors = icon_palette_colors(command.name, command.color)
-            bitmap = displayio.Bitmap(max(len(row) for row in rows), len(rows), len(colors))
-            for y, row in enumerate(rows):
-                for x, value in enumerate(row):
-                    bitmap[x, y] = value
-            palette = displayio.Palette(len(colors))
-            for index, color in enumerate(colors):
-                if color is None:
-                    palette.make_transparent(index)
-                else:
-                    palette[index] = self._parse_color(color)
-            tile = displayio.TileGrid(bitmap, pixel_shader=palette)
+            tile = self._make_tile(icon_layer_rows(command.name), icon_palette_colors(command.name, command.color))
             self._icon_tiles[key] = tile
         tile.x = offset_x + command.x
         tile.y = command.y
         return tile
+
+    def _grid_tile(self, command):
+        """Return the TileGrid that draws a Grid command, positioned at its (x, y).
+
+        Only the latest Grid's tile is kept, keyed by its rows and colours: an unchanged grid reuses
+        its tile without building a new one, and a changed one replaces the old tile so the memory is
+        freed. The caller appends the tile to root_group, which render() empties each frame; a
+        frame is drawn with at most one Grid.
+        """
+        key = (tuple(command.rows), tuple(command.colors))
+        if key != self._grid_key:
+            self._grid_tile_cache = None  # free the old tile before the new one is built
+            self._grid_tile_cache = self._make_tile(command.rows, command.colors)
+            self._grid_key = key
+        tile = self._grid_tile_cache
+        tile.x = command.x
+        tile.y = command.y
+        return tile
+
+    def _make_tile(self, rows, colors):
+        """Build a TileGrid from rows of layer digits (ints or digit characters) and a colour per layer.
+
+        A colour of None (layer 0, or any layer the icon or grid does not use) is made transparent. The bitmap is as wide as the widest row.
+        """
+        bitmap = displayio.Bitmap(max(len(row) for row in rows), len(rows), len(colors))
+        for y, row in enumerate(rows):
+            for x, value in enumerate(row):
+                bitmap[x, y] = int(value)
+        palette = displayio.Palette(len(colors))
+        for index, color in enumerate(colors):
+            if color is None:
+                palette.make_transparent(index)
+            else:
+                palette[index] = self._parse_color(color)
+        return displayio.TileGrid(bitmap, pixel_shader=palette)
 
     def _build_group(self, commands, offset_x=0, offset_y=0):
         """Build a displayio.Group of Labels for the Text commands, shifted by (offset_x, offset_y).
 
         Labels are anchored top-left, so (x, y) is the glyph cell's top-left. Text sizes are looked up strictly:
         any size other than "small" or "large" raises KeyError. Other command types are skipped, including
-        Icon commands, which are drawn by _icon_tile instead.
+        Icon and Grid commands, which are drawn by _icon_tile and _grid_tile instead.
         """
         group = displayio.Group()
         for command in commands:

@@ -6,6 +6,7 @@ from ..apps.trains import TrainsApp
 from ..apps.tube_station import TubeStationApp
 from ..apps.tube_status import TubeStatusApp
 from ..apps.football import FootballApp
+from ..apps.github_grid import GithubGridApp
 
 
 def _build_world_clock(instance_config, api_keys, local_tz):
@@ -60,6 +61,14 @@ def _build_football(instance_config, api_keys, local_tz):
     )
 
 
+def _build_github_grid(instance_config, api_keys, local_tz):
+    """Build a GithubGridApp for the entry's username. The mode is optional and defaults to "strip".
+
+    Raises ValueError for an invalid username or an unknown mode.
+    """
+    return GithubGridApp(instance_config["username"], instance_config.get("mode", "strip"))
+
+
 FACTORIES = {
     "world_clock": _build_world_clock,
     "bus": _build_bus,
@@ -68,6 +77,7 @@ FACTORIES = {
     "tube_status": _build_tube_status,
     "tube_station": _build_tube_station,
     "football": _build_football,
+    "github_grid": _build_github_grid,
 }
 
 

@@ -1,0 +1,242 @@
+"""Tests for hardware.renderer with displayio and adafruit_display_text replaced by small fakes."""
+import importlib
+import sys
+import types
+from datetime import datetime, timezone as dt_timezone
+
+import pytest
+
+from matrix_apps.core.draw_commands import AppFrame, Grid, Icon, Text
+
+NOW = datetime(2024, 1, 1, 9, 0, 0, tzinfo=dt_timezone.utc)
+CLOCK_TEXT = Text(x=2, y=0, text="CLOCK", color="#3c8cff", size="small")
+ROW_TEXT = Text(x=0, y=16, text="ROW", color="#3cff5a", size="small")
+GRID = Grid(x=3, y=17, rows=["12", "21"], colors=[None, "#102030", "#405060"])
+OTHER_GRID = Grid(x=0, y=2, rows=["11", "11"], colors=[None, "#0e6b2a"])
+ICON = Icon(x=8, y=2, name="sun", color="#ffffff")
+
+
+class FakeGroup:
+    def __init__(self, x=0, y=0):
+        self.x = x
+        self.y = y
+        self.hidden = False
+        self._items = []
+
+    def append(self, item):
+        self._items.append(item)
+
+    def pop(self):
+        return self._items.pop()
+
+    def __len__(self):
+        return len(self._items)
+
+    def __iter__(self):
+        return iter(self._items)
+
+
+class FakeBitmap:
+    created = 0
+
+    def __init__(self, width, height, value_count):
+        FakeBitmap.created += 1
+        self.width = width
+        self.height = height
+        self.value_count = value_count
+        self.pixels = {}
+
+    def __setitem__(self, key, value):
+        assert value < self.value_count
+        self.pixels[key] = value
+
+
+class FakePalette:
+    def __init__(self, count):
+        self.count = count
+        self.colors = {}
+        self.transparent = set()
+
+    def __setitem__(self, index, color):
+        self.colors[index] = color
+
+    def make_transparent(self, index):
+        self.transparent.add(index)
+
+
+class FakeTileGrid:
+    def __init__(self, bitmap, pixel_shader=None):
+        self.bitmap = bitmap
+        self.pixel_shader = pixel_shader
+        self.x = 0
+        self.y = 0
+
+
+class FakeLabel:
+    def __init__(self, font, text="", color=0, anchor_point=(0, 0), anchored_position=(0, 0)):
+        self.text = text
+        self.color = color
+        self.anchored_position = anchored_position
+
+
+class FakeClock:
+    tz_name = "UTC"
+
+    def render(self, now):
+        return [CLOCK_TEXT]
+
+
+class FakeApp:
+    def __init__(self, frame):
+        self.frame = frame
+
+    def render(self, now):
+        return self.frame
+
+
+class FakeCycler:
+    def __init__(self, app):
+        self.app = app
+
+    def current_app(self, now):
+        return self.app
+
+    def active_apps(self, now):
+        return [self.app]
+
+
+@pytest.fixture
+def renderer_module(monkeypatch):
+    displayio = types.ModuleType("displayio")
+    displayio.Group = FakeGroup
+    displayio.Bitmap = FakeBitmap
+    displayio.Palette = FakePalette
+    displayio.TileGrid = FakeTileGrid
+    label_module = types.ModuleType("adafruit_display_text.label")
+    label_module.Label = FakeLabel
+    package = types.ModuleType("adafruit_display_text")
+    package.label = label_module
+    monkeypatch.setitem(sys.modules, "displayio", displayio)
+    monkeypatch.setitem(sys.modules, "adafruit_display_text", package)
+    monkeypatch.setitem(sys.modules, "adafruit_display_text.label", label_module)
+    sys.modules.pop("matrix_apps.hardware.renderer", None)
+    FakeBitmap.created = 0
+    yield importlib.import_module("matrix_apps.hardware.renderer")
+    sys.modules.pop("matrix_apps.hardware.renderer", None)
+
+
+class FakeDisplay:
+    root_group = None
+    refreshes = 0
+
+    def refresh(self):
+        self.refreshes += 1
+
+
+def _renderer(module, frame):
+    return module.Renderer(FakeDisplay(), FakeClock(), FakeCycler(FakeApp(frame)), "small-font", "large-font")
+
+
+def _leaves(group):
+    for item in group:
+        if isinstance(item, FakeGroup):
+            yield from _leaves(item)
+        else:
+            yield item
+
+
+def _texts(renderer):
+    return [leaf.text for leaf in _leaves(renderer.root_group) if isinstance(leaf, FakeLabel)]
+
+
+def _tiles(renderer):
+    return [leaf for leaf in _leaves(renderer.root_group) if isinstance(leaf, FakeTileGrid)]
+
+
+def test_a_normal_frame_is_drawn_with_the_clock_icon_and_rows(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=ICON, rows=[ROW_TEXT]))
+    renderer.render(NOW)
+    assert _texts(renderer) == ["CLOCK", "ROW"]
+    assert len(_tiles(renderer)) == 1
+
+
+def test_a_full_screen_frame_is_drawn_without_the_clock_or_the_icon(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=ICON, rows=[ROW_TEXT], fullscreen=True))
+    renderer.render(NOW)
+    assert _texts(renderer) == ["ROW"]
+    assert _tiles(renderer) == []
+
+
+def test_a_full_screen_frame_keeps_the_indicator_dots_and_refreshes(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=None, rows=[], fullscreen=True))
+    renderer.render(NOW)
+    dots = list(renderer.root_group)[-1]
+    assert len(dots) == 1
+    assert renderer.display.refreshes == 1
+
+
+def test_the_clock_returns_when_the_next_frame_is_not_full_screen(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=None, rows=[ROW_TEXT], fullscreen=True))
+    renderer.render(NOW)
+    renderer.app_cycler.app.frame = AppFrame(icon=None, rows=[ROW_TEXT])
+    renderer.render(NOW)
+    assert _texts(renderer) == ["CLOCK", "ROW"]
+
+
+def test_an_icon_is_a_tile_in_the_icon_area(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=ICON, rows=[]))
+    renderer.render(NOW)
+    (tile,) = _tiles(renderer)
+    assert (tile.x, tile.y) == (32 + ICON.x, ICON.y)
+    assert tile.pixel_shader.transparent == {0}
+
+
+def test_a_grid_is_a_tile_at_its_position_with_its_colours(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=None, rows=[ROW_TEXT, GRID]))
+    renderer.render(NOW)
+    (tile,) = _tiles(renderer)
+    assert (tile.x, tile.y) == (3, 17)
+    assert tile.bitmap.pixels == {(0, 0): 1, (1, 0): 2, (0, 1): 2, (1, 1): 1}
+    assert (tile.bitmap.width, tile.bitmap.height) == (2, 2)
+    assert tile.pixel_shader.colors == {1: 0x102030, 2: 0x405060}
+    assert tile.pixel_shader.transparent == {0}
+    assert _texts(renderer) == ["CLOCK", "ROW"]
+
+
+def test_an_unchanged_grid_is_reused_and_allocates_nothing(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=None, rows=[GRID]))
+    renderer.render(NOW)
+    (first,) = _tiles(renderer)
+    created = FakeBitmap.created
+    renderer.render(NOW)
+    (second,) = _tiles(renderer)
+    assert second is first
+    assert FakeBitmap.created == created
+
+
+def test_a_grid_equal_to_the_last_but_built_afresh_is_reused(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=None, rows=[GRID]))
+    renderer.render(NOW)
+    (first,) = _tiles(renderer)
+    renderer.app_cycler.app.frame = AppFrame(icon=None, rows=[Grid(GRID.x, GRID.y, list(GRID.rows), list(GRID.colors))])
+    renderer.render(NOW)
+    assert _tiles(renderer) == [first]
+
+
+def test_a_changed_grid_replaces_the_old_tile(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=None, rows=[GRID]))
+    renderer.render(NOW)
+    (first,) = _tiles(renderer)
+    renderer.app_cycler.app.frame = AppFrame(icon=None, rows=[OTHER_GRID])
+    renderer.render(NOW)
+    (second,) = _tiles(renderer)
+    assert second is not first
+    assert (second.x, second.y) == (0, 2)
+    assert second.bitmap.pixels == {(0, 0): 1, (1, 0): 1, (0, 1): 1, (1, 1): 1}
+
+
+def test_a_grid_in_a_full_screen_frame_is_drawn(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=None, rows=[OTHER_GRID], fullscreen=True))
+    renderer.render(NOW)
+    assert len(_tiles(renderer)) == 1
+    assert _texts(renderer) == []

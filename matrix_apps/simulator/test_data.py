@@ -11,6 +11,22 @@ the exact same update()/render() code path used on real hardware runs here too.
 from ..core.clock import timedelta as _timedelta, now_utc
 
 
+class _FakePage:
+    """A response whose body is a page of bytes, read with iter_content as adafruit_requests does."""
+
+    status_code = 200
+
+    def __init__(self, body):
+        self._body = body
+
+    def iter_content(self, chunk_size=1):
+        for start in range(0, len(self._body), chunk_size):
+            yield self._body[start : start + chunk_size]
+
+    def close(self):
+        pass
+
+
 class _FakeResponse:
     status_code = 200
 
@@ -89,6 +105,26 @@ FOOTBALL_FIXTURES = [
     _football_fixture("FT", 2, 1, _RECENT_KICKOFF),
 ]
 
+
+def _contributions_page():
+    """A year of GitHub contribution cells in the markup the app parses: 53 weeks ending on a Monday,
+    in weekday order like the real page, with a spread of levels."""
+    cells = []
+    for row in range(7):
+        for col in range(53):
+            if col == 52 and row > 1:
+                continue
+            level = (0, 0, 1, 0, 2, 0, 3, 1, 0, 4, 2)[(row * 5 + col * 3 + col // 7) % 11]
+            cells.append(
+                '<td tabindex="0" data-ix="%d" style="width: 10px" data-date="2025-01-01" '
+                'id="contribution-day-component-%d-%d" data-level="%d" role="gridcell" '
+                'class="ContributionCalendar-day"></td>' % (col, row, col, level)
+            )
+    return ("<table><tbody>" + "".join(cells) + "</tbody></table>").encode("utf-8")
+
+
+CONTRIBUTIONS_PAGE = _contributions_page()
+
 # Keyed by a substring of the request URL. Each fixture is a list, cycled
 # through one step per matching get() call (one step per app fetch — see each
 # app's REFRESH_INTERVAL) so the simulator demonstrates variety over time
@@ -103,6 +139,7 @@ FIXTURES = {
     "/StopPoint/": [STATION_ARRIVALS],
     "huxley2.azurewebsites.net": TRAIN_BOARDS,
     "v3.football.api-sports.io": FOOTBALL_FIXTURES,
+    "github.com": [CONTRIBUTIONS_PAGE],
 }
 
 
@@ -120,5 +157,6 @@ class FakeTestSession:
             if key in url:
                 index = self._call_counts.get(key, 0)
                 self._call_counts[key] = index + 1
-                return _FakeResponse(cycle[index % len(cycle)])
+                fixture = cycle[index % len(cycle)]
+                return _FakePage(fixture) if isinstance(fixture, bytes) else _FakeResponse(fixture)
         raise LookupError("No test_mode fixture registered for URL: %s" % url)

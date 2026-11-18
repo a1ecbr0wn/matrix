@@ -185,3 +185,28 @@ def test_football_rejects_an_unknown_timezone_override():
     entry["tz"] = "Mars/Olympus"
     with pytest.raises(ValueError, match="Mars/Olympus"):
         build_app(entry, API_KEYS, "Europe/London")
+
+
+def test_build_github_grid_defaults_to_strip_mode():
+    from matrix_apps.apps.github_grid import GithubGridApp
+
+    app = build_app({"type": "github_grid", "username": "octocat"}, API_KEYS)
+    assert isinstance(app, GithubGridApp)
+    assert app.username == "octocat"
+    assert app.mode == "strip"
+
+
+def test_build_github_grid_takes_the_mode():
+    assert build_app({"type": "github_grid", "username": "octocat", "mode": "full"}, API_KEYS).mode == "full"
+
+
+def test_build_github_grid_requires_a_username():
+    with pytest.raises(KeyError):
+        build_app({"type": "github_grid"}, API_KEYS)
+
+
+def test_build_github_grid_rejects_an_unknown_mode_and_a_bad_username():
+    with pytest.raises(ValueError):
+        build_app({"type": "github_grid", "username": "octocat", "mode": "huge"}, API_KEYS)
+    with pytest.raises(ValueError):
+        build_app({"type": "github_grid", "username": "octo cat"}, API_KEYS)

@@ -9,13 +9,32 @@ Text = namedtuple("Text", ["x", "y", "text", "color", "size"])
 # ICON_PALETTES instead of here.
 Icon = namedtuple("Icon", ["x", "y", "name", "color"])
 
-# One cycling app's frame. `icon` is a single Icon or Text (app's choice)
-# placed in the top-right icon area, in that area's own local coordinate
-# space (the compositor offsets it by core.layout.ICON_AREA_X), or None.
-# `rows` is a list of 0-2 Text commands placed in the shared full-width
-# bottom strip, already in absolute panel coordinates (y = core.layout's
-# ROW1_Y / ROW2_Y) — the compositor does not offset them.
-AppFrame = namedtuple("AppFrame", ["icon", "rows"])
+# A block of pixels drawn from rows of layer digits, in absolute panel coordinates (the compositor does
+# not offset it). `rows` is a list of equal-length strings where "0" is not drawn and "1"-"9" is a layer;
+# `colors` is a list indexed by layer holding a "#rrggbb" colour or None. It is the same data an icon is
+# built from (core.pixel_icons's icon_layer_rows and icon_palette_colors), for apps whose picture is
+# computed from their data, such as the GitHub contributions grid.
+Grid = namedtuple("Grid", ["x", "y", "rows", "colors"])
+
+_AppFrame = namedtuple("AppFrame", ["icon", "rows", "fullscreen"])
+
+
+def AppFrame(icon, rows, fullscreen=False):
+    """One cycling app's frame.
+
+    `icon` is a single Icon or Text (app's choice) placed in the top-right icon area, in that area's own
+    local coordinate space (the compositor offsets it by core.layout.ICON_AREA_X), or None.
+    `rows` is a list of Text and Grid commands placed in absolute panel coordinates (the compositor does
+    not offset them): normally 0-2 Text rows in the shared full-width bottom strip (y = core.layout's
+    ROW1_Y / ROW2_Y), but a Grid may sit anywhere.
+    `fullscreen` is True for a frame that takes over the whole panel: the compositor then draws neither the
+    local clock nor the icon. It is False unless an app sets it.
+
+    This is a function rather than a namedtuple class with a default because CircuitPython's namedtuple
+    has no `defaults`; it returns a plain namedtuple, so frames compare equal field by field.
+    """
+    return _AppFrame(icon, rows, fullscreen)
+
 
 EMPTY_FRAME = AppFrame(icon=None, rows=[])
 
