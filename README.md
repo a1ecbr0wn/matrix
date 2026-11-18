@@ -1,25 +1,247 @@
 # Matrix display
 
-A weather and transport ticker for a 64x32 RGB LED panel, run by an Adafruit Matrix Portal S3 with CircuitPython.
+A weather and transport ticker for a 64x32 RGB LED panel, run by an Adafruit
+Matrix Portal S3 with CircuitPython.
+
+**To put it on a board, see [INSTALL.md](INSTALL.md)** (firmware, libraries,
+copying the code, reading the console with `screen`).
+
+The top of the panel always shows the local clock. Below it, and beside it in
+the icon area, the display cycles through the apps you list in `config.json`,
+one after another.
+
+## Configuration
+
+Settings live in two files on the board's `CIRCUITPY` drive:
+
+- `settings.toml` holds only the Wi-Fi name and password (`CIRCUITPY_WIFI_SSID`,
+  `CIRCUITPY_WIFI_PASSWORD`); see `settings.toml.example`.
+- `config.json` holds everything else; see `config.json.example` for every
+  option. Changes take effect when the board reloads (save the file, or press
+  Ctrl-D in the console).
+
+```json
+{
+  "hostname": "matrix-display",
+  "local_clock": {"tz": "Europe/London", "label": "LDN"},
+  "display": {"brightness": 1.0, "color_mode": "RGB", "app_cycle_interval": 10},
+  "api_keys": {"openweather": "...", "tfl": "...", "national_rail": "..."},
+  "cycle": [{"type": "weather", "location": "London,UK"}]
+}
+```
+
+- `hostname`: Network name the board uses on Wi-Fi. Optional.
+- `test_mode`: Present in the example file; the board does not read it.
+- `local_clock`: `tz` and `label` of the clock at the top of the panel.
+  Required. `tz` must be one of the names below.
+- `display.brightness`: 0.0 to 1.0; see [Brightness](#brightness). Default 1.0.
+- `display.color_mode`: Channel order correction; see [Panel colour
+  order](#panel-colour-order). Default `RGB`.
+- `display.night`: Clock-only dimmed mode between two times; see [Night
+  mode](#night-mode). Optional.
+- `display.animation_fps`: Upper limit on the main loop's frames a second
+  (default 60). The board manages far fewer, so it rarely matters.
+- `display.app_cycle_interval`: Seconds each app stays on screen (default 10).
+  An app with a scrolling row stays until the row has shown all its text.
+- `display.off_start_hour`, `display.off_end_hour`: Hours (0-23, local time)
+  between which the panel is blank. The window may wrap past midnight. `null`
+  for no off window.
+- `api_keys`: Keys for the services the apps call; see each app.
+- `cycle`: The apps to show, in order.
+
+**Timezone names** (`local_clock.tz` and any `tz` in a cycle entry):
+`America/Chicago`, `America/Denver`, `America/Los_Angeles`, `America/New_York`,
+`Asia/Dubai`, `Asia/Hong_Kong`, `Asia/Kolkata`, `Asia/Singapore`, `Asia/Tokyo`,
+`Australia/Sydney`, `Europe/Berlin`, `Europe/London`, `Europe/Paris`, `UTC`.
+Daylight saving is built in. Any other name stops the board at startup with an
+error naming it.
+
+### Settings every app accepts
+
+Each entry in `cycle` is an object with a `type` and the options of that app,
+plus these optional ones:
+
+- `cycle_seconds`: How long this app stays on screen, instead of
+  `display.app_cycle_interval`.
+- `active_days`: Days the app is shown: a list such as `["MON", "TUE"]` or a
+  string `"MON,TUE"`. Names are `MON` to `SUN`.
+- `active_start_hour`, `active_end_hour`: Hours (0-23, local time) the app is
+  shown, `[start, end)`; wraps past midnight. Both must be set.
+
+An app outside its days or hours is skipped. Some apps are also skipped while
+they have nothing to show (a football team with no match to show, for example).
+
+When an app has no data yet, for example while a key is still activating, it
+shows a grey `NO ... DATA` message. Text wider than the panel starts at its left
+edge, pauses a second, scrolls left until its end shows, holds for a second, and
+then the display moves on.
+
+## Apps
+
+Every app is one entry in `cycle`. You may list an app more than once with
+different options, such as one `bus` entry per route.
+
+### world_clock
+
+The time in another city, with the label in the icon area.
+
+```json
+{"type": "world_clock", "tz": "America/New_York", "label": "NY"}
+```
+
+`tz` is a timezone name from the list above; `label` is the short text shown.
+Needs no key and no network.
+
+### weather
+
+Current conditions and temperature in °C for a place, with a weather icon (sun,
+cloud, rain, thunderstorm, snow, fog).
+
+```json
+{"type": "weather", "location": "London,UK"}
+```
+
+`location` is an OpenWeather `q` value: a city, optionally with a country code.
+Needs `api_keys.openweather` ([how to get one](#weather-api-key)). Refreshes
+every 10 minutes. If a working key still gives no data, try `London,GB`: the ISO
+code for the United Kingdom is `GB`.
+
+### bus
+
+The next arrivals of one bus route at one stop, as minutes: the soonest in
+white, and up to three later ones below it (fewer if they do not fit).
+
+```json
+{"type": "bus", "stop_id": "490016256S", "line": "493"}
+```
+
+`stop_id` is the TfL stop's id and `line` the route (string or number); both are
+required. Add one entry per route you want at a stop. Find a stop id with
+`https://api.tfl.gov.uk/StopPoint/Search?query=<place>&modes=bus`. Uses TfL's
+API; `api_keys.tfl` is optional (anonymous requests work, a key raises the rate
+limit). Refreshes every 30 seconds. A line with no buses due, or a line that
+does not serve the stop, shows "NO BUS DATA".
+
+### tube_status
+
+The service status of one London Underground line, as GOOD, MINOR or SEVERE, in
+the line's colour.
+
+```json
+{"type": "tube_status", "line_id": "district"}
+```
+
+`line_id` is TfL's line id: `bakerloo`, `central`, `circle`, `district`,
+`hammersmith-city`, `jubilee`, `metropolitan`, `northern`, `piccadilly`,
+`victoria`, `waterloo-city` or `elizabeth`. Other ids work but are drawn in
+grey. Uses TfL; `api_keys.tfl` optional. Refreshes every 30 seconds.
+
+### tube_station
+
+The next trains of one line at one station, heading one way: the soonest on the
+first row, up to three later ones on the second.
+
+```json
+{
+  "type": "tube_station",
+  "station_id": "940GZZLUSFS",
+  "line_id": "district",
+  "direction": "eastbound",
+  "label": "SFS"
+}
+```
+
+`station_id` is the TfL station id, `line_id` as for `tube_status`, `direction`
+the start of the platform name (`eastbound`, `westbound`, `northbound`,
+`southbound`; case ignored) and `label` up to six characters shown on the first
+row (default: the first three letters of the line). Uses TfL; `api_keys.tfl`
+optional. Refreshes every 30 seconds.
+
+### trains
+
+Whether National Rail services between two stations are running well, shown as
+GOOD, MINOR or SEVERE (a cancelled service is SEVERE, a delayed one MINOR), from
+the next departures.
+
+```json
+{"type": "trains", "from_station": "VIC", "to_station": "BMS"}
+```
+
+Both are three-letter station codes. Uses the public Huxley2 service for Darwin
+data, with no key needed; `api_keys.national_rail` is only for a Huxley2 that
+requires a token. Refreshes every 30 seconds.
+
+### football
+
+The next fixture of a team, then the score while it is in play, from
+[TheSportsDB](https://www.thesportsdb.com)'s free API, which needs no key. The
+match text is long, so it scrolls.
+
+```json
+{
+  "type": "football",
+  "team_id": "134241",
+  "team_label": "AFCW",
+  "team_name": "AFC Wimbledon"
+}
+```
+
+- `team_id`: the team's TheSportsDB id. Find it with
+  `https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=<team name>`
+  (the `idTeam` field). An id from another provider is a different team.
+- `team_label` and `team_name`: a short and a full name for the team. Both are
+  required, but the panel shows the team names TheSportsDB returns for the
+  match, not these.
+- `tz`: timezone for the kickoff time (optional; the local clock's by default).
+
+The app asks once an hour, starts asking every 2 minutes once the kickoff time
+has passed, and keeps showing the last fixture if a request fails. It is skipped
+when there is no fixture to show.
+
+### github_grid
+
+Your GitHub contributions for the past months, as a grid of green squares: the
+brighter the green, the more contributions that day. It reads your public
+profile's contributions page, so needs no key.
+
+```json
+{"type": "github_grid", "username": "octocat", "mode": "strip"}
+```
+
+`username` is a GitHub login. `mode` is `"strip"` (default: 32 weeks, 2 pixels a
+day, under the clock with the GitHub icon beside it) or `"full"` (16 weeks, 4
+pixels a day, using the whole panel and hiding the clock). Refreshes hourly,
+retrying after 5 minutes if it fails.
 
 ## Weather API key
 
 The weather app needs an OpenWeather key.
 
-1. Create a free account at [openweathermap.org](https://openweathermap.org) and verify your email.
+1. Create a free account at [openweathermap.org](https://openweathermap.org) and
+   verify your email.
 2. The key is in the welcome email and on the **API keys** page of your account.
-3. Put it in `config.json` on the board as `api_keys.openweather`, then reload the board.
+3. Put it in `config.json` on the board as `api_keys.openweather`, then reload
+   the board.
 
-A new key can take up to 2 hours to activate. Until it does, the console shows `weather_<location>: HTTP 401` and the panel shows "NO WEATHER DATA". The free plan allows 60 calls a minute, and the app makes about 144 a day.
+A new key can take up to 2 hours to activate. Until it does, the console shows
+`weather_<location>: HTTP 401` and the panel shows "NO WEATHER DATA". The free
+plan allows 60 calls a minute, and the app makes about 144 a day.
 
 ## Debugging on the board
 
-The board prints tracebacks and anything the code `print`s to its serial console. Read it from the Mac the board is plugged into.
+The board prints tracebacks and anything the code `print`s to its serial
+console. Read it from the Mac the board is plugged into.
 
-1. Find the board's port: `ls /dev/cu.usb*`. It looks like `/dev/cu.usbmodem84722EB801061`.
-2. Open the console: `screen /dev/cu.usbmodem84722EB801061 115200`. Use the full path; `screen` treats a path that does not exist as a program to run and fails with `Cannot exec`.
-3. Press Ctrl-D in the window to soft-reload the board and see the output from the start of `code.py`. Saving any file on the `CIRCUITPY` drive also reloads it, and the Reset button restarts it.
-4. Exit with Ctrl-A, then K, then `y`. Exit before unplugging the board, or the port stays busy.
+1. Find the board's port: `ls /dev/cu.usb*`. It looks like
+   `/dev/cu.usbmodem84722EB801061`.
+2. Open the console: `screen /dev/cu.usbmodem84722EB801061 115200`. Use the full
+   path; `screen` treats a path that does not exist as a program to run and
+   fails with `Cannot exec`.
+3. Press Ctrl-D in the window to soft-reload the board and see the output from
+   the start of `code.py`. Saving any file on the `CIRCUITPY` drive also reloads
+   it, and the Reset button restarts it.
+4. Exit with Ctrl-A, then K, then `y`. Exit before unplugging the board, or the
+   port stays busy.
 
 If the board reports `Too many display busses`, press Reset once.
 
@@ -27,41 +249,65 @@ If the board reports `Too many display busses`, press Reset once.
 
 Edit the file in the repository, copy it to the drive, and watch the console:
 
-```
+```sh
 cp matrix_apps/hardware/renderer.py /Volumes/CIRCUITPY/matrix_apps/hardware/
 fd -H -t f '^\._' /Volumes/CIRCUITPY -X rm -f
 ```
 
-The second command removes the `._*` files macOS leaves on the drive; the board does not use them.
+The second command removes the `._*` files macOS leaves on the drive; the board
+does not use them.
 
 ## Brightness
 
-Set `display.brightness` in `config.json` to dim the panel, from `0.0` (dark) to `1.0` (full, the default):
+Set `display.brightness` in `config.json` to dim the panel, from `0.0` (dark) to
+`1.0` (full, the default):
 
 ```json
 "display": {"brightness": 0.5}
 ```
 
-Every colour is multiplied by this number before it is sent to the panel. The panel has only 64 levels a channel, so at low values the dimmest shades merge: the GitHub grid's five greens are clearly distinct at `1.0` but not at `0.25`. A value outside 0.0 to 1.0 stops the board at startup with an error naming it.
+Every colour is multiplied by this number before it is sent to the panel. The
+panel has only 64 levels a channel, so at low values the dimmest shades merge:
+the GitHub grid's five greens are clearly distinct at `1.0` but not at `0.25`. A
+value outside 0.0 to 1.0 stops the board at startup with an error naming it.
 
 ## Night mode
 
-Between a start and an end time the panel shows only the clock, at a brightness of its own:
+Between a start and an end time the panel shows only the clock, at a brightness
+of its own:
 
 ```json
-"display": {"brightness": 1.0, "night": {"start": "22:30", "end": "07:00", "brightness": 0.2}}
+"display": {
+  "brightness": 1.0,
+  "night": {"start": "22:30", "end": "07:00", "brightness": 0.2}
+}
 ```
 
-The times are 24 hour `HH:MM` in the local clock's timezone, and the window wraps past midnight. The night `brightness` replaces `display.brightness` while it lasts. No app is drawn, not even a full screen one, but the apps keep fetching and cycling, so fresh data shows when the window ends. Leave `night` out for no night mode; a start equal to the end is an empty window. The off window (`off_start_hour`, `off_end_hour`) still blanks the panel and wins if both apply. A malformed `night` entry stops the board at startup with an error naming it.
+The times are 24 hour `HH:MM` in the local clock's timezone, and the window
+wraps past midnight. The night `brightness` replaces `display.brightness` while
+it lasts. No app is drawn, not even a full screen one, but the apps keep
+fetching and cycling, so fresh data shows when the window ends. Leave `night`
+out for no night mode; a start equal to the end is an empty window. The off
+window (`off_start_hour`, `off_end_hour`) still blanks the panel and wins if
+both apply. A malformed `night` entry stops the board at startup with an error
+naming it.
 
 ## Panel colour order
 
-Some panels show the red, green and blue channels they are sent in a different order, so every colour looks wrong. Set `display.color_mode` in `config.json` to correct it, then reload the board:
+Some panels show the red, green and blue channels they are sent in a different
+order, so every colour looks wrong. Set `display.color_mode` in `config.json` to
+correct it, then reload the board:
 
 ```json
 "display": {"color_mode": "BRG"}
 ```
 
-The default is `"RGB"`, which changes nothing. The other values are `RBG`, `GRB`, `GBR`, `BRG` and `BGR`. A value that is not one of these stops the board at startup with an error naming it.
+The default is `"RGB"`, which changes nothing. The other values are `RBG`,
+`GRB`, `GBR`, `BRG` and `BGR`. A value that is not one of these stops the board
+at startup with an error naming it.
 
-To choose the value, look at a colour the code sends as pure red, such as the bus icon, and note what the panel shows. Then do the same for green and blue. If red shows as blue, green as red and blue as green, the value is `BRG`: the letters are what the panel shows for the channels the code sends as red, green and blue, in that order. The panel in use needs `BRG`.
+To choose the value, look at a colour the code sends as pure red, such as the
+bus icon, and note what the panel shows. Then do the same for green and blue. If
+red shows as blue, green as red and blue as green, the value is `BRG`: the
+letters are what the panel shows for the channels the code sends as red, green
+and blue, in that order. The panel in use needs `BRG`.
