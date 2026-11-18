@@ -11,7 +11,9 @@ from matrix_apps.core.log import log
 from matrix_apps.core.app_registry import build_app
 from matrix_apps.core.state import AppCycler
 from matrix_apps.apps.base import apply_schedule
-from matrix_apps.core.color_order import check_color_mode
+from matrix_apps.core.color_order import check_brightness, check_color_mode
+from matrix_apps.core.display_settings import settings_lines
+from matrix_apps.core.schedule import check_night
 from matrix_apps.hardware.display_setup import build_display
 from matrix_apps.hardware.network import connect_wifi, get_requests_session, get_socket_pool, sync_ntp
 from matrix_apps.hardware.renderer import Renderer
@@ -44,6 +46,13 @@ def main():
     config = load_base_config()
     # Checked first so a typo stops the board before it spends time on Wi-Fi and NTP.
     color_mode = check_color_mode(config.get("display", {}).get("color_mode", "RGB"))
+    brightness = check_brightness(config.get("display", {}).get("brightness", 1.0))
+    night = check_night(config.get("display", {}).get("night"))
+    display_config = config.get("display", {})
+    for line in settings_lines(
+        color_mode, brightness, display_config.get("off_start_hour"), display_config.get("off_end_hour"), night
+    ):
+        log(line)
 
     ssid = os.getenv("CIRCUITPY_WIFI_SSID")
     connect_wifi(ssid, os.getenv("CIRCUITPY_WIFI_PASSWORD"), config.get("hostname"))
@@ -58,7 +67,6 @@ def main():
     local_clock_app = LocalClockApp(local_clock_config.tz, local_clock_config.label)
 
     app_list = build_app_list(config)
-    display_config = config.get("display", {})
     cycler = AppCycler(
         app_list, default_interval=int(display_config.get("app_cycle_interval", 10)), tz_name=local_clock_config.tz
     )
@@ -73,6 +81,8 @@ def main():
         off_start_hour=display_config.get("off_start_hour"),
         off_end_hour=display_config.get("off_end_hour"),
         color_mode=color_mode,
+        brightness=brightness,
+        night=night,
     )
 
     session = get_requests_session()

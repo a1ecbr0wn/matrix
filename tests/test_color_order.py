@@ -1,6 +1,11 @@
 import pytest
 
-from matrix_apps.core.color_order import check_color_mode, panel_color
+from matrix_apps.core.color_order import (
+    check_brightness,
+    check_color_mode,
+    panel_color,
+    scale_color,
+)
 
 MODES = ["RGB", "RBG", "GRB", "GBR", "BRG", "BGR"]
 # The panel shows sent channel i as the colour channel named by mode[i], so a mode is right when that
@@ -57,3 +62,31 @@ def test_panel_shows_the_intended_colour(mode):
     sent = _channels(panel_color(0xDC241F, mode))
     shown = {letter: sent[index] for index, letter in enumerate(mode)}
     assert shown == intended
+
+
+@pytest.mark.parametrize("value", [0.0, 0.25, 1.0, 1, 0])
+def test_valid_brightnesses_are_returned(value):
+    assert check_brightness(value) == value
+
+
+@pytest.mark.parametrize("value", [-0.1, 1.01, 200, "1", None, True])
+def test_invalid_brightnesses_are_rejected_naming_the_value(value):
+    with pytest.raises(ValueError, match="display.brightness"):
+        check_brightness(value)
+
+
+def test_full_brightness_leaves_a_colour_unchanged():
+    assert scale_color(0xE1251B, 1.0) == 0xE1251B
+
+
+def test_zero_brightness_is_black():
+    assert scale_color(0xE1251B, 0.0) == 0
+
+
+def test_each_channel_is_scaled_and_rounded():
+    assert scale_color(0xFF8000, 0.5) == 0x804000
+    assert scale_color(0x0A0A0A, 0.25) == 0x030303
+
+
+def test_scaling_never_overflows_a_channel():
+    assert scale_color(0xFFFFFF, 1.0) == 0xFFFFFF

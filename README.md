@@ -34,6 +34,26 @@ fd -H -t f '^\._' /Volumes/CIRCUITPY -X rm -f
 
 The second command removes the `._*` files macOS leaves on the drive; the board does not use them.
 
+## Brightness
+
+Set `display.brightness` in `config.json` to dim the panel, from `0.0` (dark) to `1.0` (full, the default):
+
+```json
+"display": {"brightness": 0.5}
+```
+
+Every colour is multiplied by this number before it is sent to the panel. The panel has only 64 levels a channel, so at low values the dimmest shades merge: the GitHub grid's five greens are clearly distinct at `1.0` but not at `0.25`. A value outside 0.0 to 1.0 stops the board at startup with an error naming it.
+
+## Night mode
+
+Between a start and an end time the panel shows only the clock, at a brightness of its own:
+
+```json
+"display": {"brightness": 1.0, "night": {"start": "22:30", "end": "07:00", "brightness": 0.2}}
+```
+
+The times are 24 hour `HH:MM` in the local clock's timezone, and the window wraps past midnight. The night `brightness` replaces `display.brightness` while it lasts. No app is drawn, not even a full screen one, but the apps keep fetching and cycling, so fresh data shows when the window ends. Leave `night` out for no night mode; a start equal to the end is an empty window. The off window (`off_start_hour`, `off_end_hour`) still blanks the panel and wins if both apply. A malformed `night` entry stops the board at startup with an error naming it.
+
 ## Panel colour order
 
 Some panels show the red, green and blue channels they are sent in a different order, so every colour looks wrong. Set `display.color_mode` in `config.json` to correct it, then reload the board:

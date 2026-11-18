@@ -7,6 +7,7 @@ from datetime import datetime, timezone as dt_timezone
 import pytest
 
 from matrix_apps.core.draw_commands import AppFrame, Grid, Icon, Text
+from matrix_apps.core.schedule import check_night
 
 NOW = datetime(2024, 1, 1, 9, 0, 0, tzinfo=dt_timezone.utc)
 CLOCK_TEXT = Text(x=2, y=0, text="CLOCK", color="#3c8cff", size="small")
@@ -80,7 +81,7 @@ class FakeLabel:
 
 
 class FakeClock:
-    tz_name = "UTC"
+    tz_name = None  # times are read as passed (UTC), so the tests need no timezone data
 
     def render(self, now):
         return [CLOCK_TEXT]
@@ -133,8 +134,8 @@ class FakeDisplay:
         self.refreshes += 1
 
 
-def _renderer(module, frame):
-    return module.Renderer(FakeDisplay(), FakeClock(), FakeCycler(FakeApp(frame)), "small-font", "large-font")
+def _renderer(module, frame, **options):
+    return module.Renderer(FakeDisplay(), FakeClock(), FakeCycler(FakeApp(frame)), "small-font", "large-font", **options)
 
 
 def _leaves(group):
@@ -240,3 +241,105 @@ def test_a_grid_in_a_full_screen_frame_is_drawn(renderer_module):
     renderer.render(NOW)
     assert len(_tiles(renderer)) == 1
     assert _texts(renderer) == []
+
+
+def test_brightness_dims_the_colours_sent_to_the_panel(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=None, rows=[GRID]))
+    renderer.day_brightness = 0.5
+    renderer.render(NOW)
+    (tile,) = _tiles(renderer)
+    assert tile.pixel_shader.colors == {1: 0x081018, 2: 0x202830}
+
+
+def test_full_brightness_is_the_default(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=None, rows=[GRID]))
+    assert renderer.day_brightness == 1.0
+
+
+NIGHT_AT_NINE = check_night({"start": "08:00", "end": "10:00", "brightness": 0.5})  # NOW is 09:00 UTC
+NIGHT_LATER = check_night({"start": "20:00", "end": "22:00", "brightness": 0.5})
+
+
+def _clock_colour(renderer):
+    label = next(leaf for leaf in _leaves(renderer.root_group) if isinstance(leaf, FakeLabel))  # the clock is first
+    return label.color
+
+
+def test_at_night_only_the_clock_is_drawn_at_the_night_brightness(renderer_module):
+    frame = AppFrame(icon=ICON, rows=[ROW_TEXT, GRID])
+    renderer = _renderer(renderer_module, frame, night=NIGHT_AT_NINE)
+    renderer.render(NOW)
+    assert _texts(renderer) == ["CLOCK"]
+    assert _tiles(renderer) == []
+    assert len(renderer.root_group) == 1  # the clock group only: no indicator dots
+    assert _clock_colour(renderer) == 0x1E4680  # #3c8cff at 0.5, in "RGB" order
+    assert renderer.display.refreshes == 1
+
+
+def test_a_full_screen_frame_does_not_override_night(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=None, rows=[ROW_TEXT], fullscreen=True), night=NIGHT_AT_NINE)
+    renderer.render(NOW)
+    assert _texts(renderer) == ["CLOCK"]
+
+
+def test_at_night_the_app_is_not_asked_for_a_frame(renderer_module):
+    class Exploding:
+        def render(self, now):
+            raise AssertionError("rendered")
+
+    renderer = _renderer(renderer_module, None, night=NIGHT_AT_NINE)
+    renderer.app_cycler.app = Exploding()
+    renderer.render(NOW)
+    assert _texts(renderer) == ["CLOCK"]
+
+
+def test_night_replaces_the_day_brightness(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=None, rows=[]), night=NIGHT_AT_NINE, brightness=0.8)
+    renderer.render(NOW)
+    assert _clock_colour(renderer) == 0x1E4680
+
+
+def test_outside_the_window_the_day_brightness_and_the_whole_frame_return(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=ICON, rows=[ROW_TEXT, GRID]), night=NIGHT_AT_NINE, brightness=0.8)
+    renderer.render(NOW)
+    renderer.night = NIGHT_LATER
+    renderer.render(NOW)
+    assert _texts(renderer) == ["CLOCK", "ROW"]
+    assert len(_tiles(renderer)) == 2
+    assert _clock_colour(renderer) != 0x1E4680
+    (_, grid_tile) = _tiles(renderer)
+    assert grid_tile.pixel_shader.colors == {1: 0x0D1A26, 2: 0x33404D}  # at 0.8, not at the night 0.5
+
+
+def test_a_tile_cached_by_day_is_not_rebuilt_dim_by_night(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=ICON, rows=[]), night=NIGHT_LATER)
+    renderer.render(NOW)
+    (icon_tile,) = _tiles(renderer)
+    renderer.night = NIGHT_AT_NINE
+    renderer.render(NOW)
+    renderer.night = NIGHT_LATER
+    renderer.render(NOW)
+    assert _tiles(renderer) == [icon_tile]
+
+
+def test_the_off_window_wins_over_night(renderer_module):
+    renderer = _renderer(
+        renderer_module, AppFrame(icon=None, rows=[ROW_TEXT]), night=NIGHT_AT_NINE, off_start_hour=8, off_end_hour=10
+    )
+    renderer.render(NOW)
+    assert renderer.root_group.hidden is True
+    assert _texts(renderer) == []
+
+
+def test_no_night_entry_changes_nothing(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=None, rows=[ROW_TEXT]))
+    renderer.render(NOW)
+    assert _texts(renderer) == ["CLOCK", "ROW"]
+
+
+def test_a_night_brightness_of_zero_draws_a_black_clock(renderer_module):
+    dark = check_night({"start": "08:00", "end": "10:00", "brightness": 0})
+    renderer = _renderer(renderer_module, AppFrame(icon=None, rows=[ROW_TEXT]), night=dark)
+    renderer.render(NOW)
+    assert _texts(renderer) == ["CLOCK"]
+    assert _clock_colour(renderer) == 0

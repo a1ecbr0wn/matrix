@@ -1,8 +1,8 @@
 import displayio
 from adafruit_display_text.label import Label
 
-from ..core.schedule import is_display_off
-from ..core.color_order import panel_color
+from ..core.schedule import is_display_off, is_night
+from ..core.color_order import panel_color, scale_color
 from ..core.draw_commands import Text, Icon, Grid, EMPTY_FRAME
 from ..core.layout import ICON_AREA_X
 from ..core.pixel_icons import icon_layer_rows, icon_palette_colors
@@ -31,13 +31,17 @@ class Renderer:
         off_start_hour=None,
         off_end_hour=None,
         color_mode="RGB",
+        brightness=1.0,
+        night=None,
     ):
         """Set up the root group on `display` and store the fonts, shutdown window and panel channel order.
 
         off_start_hour and off_end_hour bound the hours (local time, from the clock's timezone) during which
         the panel is blanked; the window is never active unless both are set. color_mode is one of
         core.color_order.COLOR_MODES and defaults to "RGB" (no channel swap). The display is expected to
-        have auto_refresh=False.
+        have auto_refresh=False. brightness (0.0 to 1.0, default 1.0) scales every colour sent to the panel.
+        night is None or the window from core.schedule.check_night: while it is active only the clock is drawn,
+        at the window's own brightness in place of `brightness`.
         """
         self.display = display
         self.local_clock_app = local_clock_app
@@ -47,6 +51,9 @@ class Renderer:
         self.off_start_hour = off_start_hour
         self.off_end_hour = off_end_hour
         self.color_mode = color_mode  # channel order of the panel, see core.color_order
+        self.day_brightness = brightness
+        self.night = night
+        self.brightness = brightness  # the one _parse_color uses; render() sets it for the frame it draws
         self.root_group = displayio.Group()
         self.display.root_group = self.root_group
         self._icon_tiles = {}  # (icon name, colour) -> its TileGrid, built on first use
@@ -57,7 +64,8 @@ class Renderer:
         """Draws the clock, current app, and indicator dots for `now`, then refreshes the panel.
 
         The app's icon is drawn as a TileGrid via _icon_tile, its Text rows as Labels via _build_group, and
-        its Grid rows as TileGrids via _grid_tile. During the off window the root group is hidden and the panel is refreshed to go dark.
+        its Grid rows as TileGrids via _grid_tile. During the off window the root group is hidden and the panel is
+        refreshed to go dark. During night mode only the clock is drawn, at the night brightness.
         """
         self.root_group.hidden = is_display_off(
             now, self.off_start_hour, self.off_end_hour, self.local_clock_app.tz_name
@@ -68,6 +76,15 @@ class Renderer:
 
         while len(self.root_group) > 0:
             self.root_group.pop()
+
+        tz_name = self.local_clock_app.tz_name
+        if is_night(now, self.night, tz_name):
+            # Only Labels are built at the night brightness, so no cached icon or grid tile is ever made dim.
+            self.brightness = self.night[2]
+            self.root_group.append(self._build_group(self.local_clock_app.render(now), offset_x=0))
+            self.display.refresh()
+            return
+        self.brightness = self.day_brightness
 
         current = self.app_cycler.current_app(now)
         frame = current.render(now) if current is not None else EMPTY_FRAME
@@ -90,8 +107,8 @@ class Renderer:
         self.display.refresh()
 
     def _parse_color(self, hex_color):
-        """Return the integer to send to the panel for a "#rrggbb" colour, in the panel's channel order."""
-        return panel_color(int(hex_color.lstrip("#"), 16), self.color_mode)
+        """Return the integer to send for a "#rrggbb" colour: dimmed by brightness, in the panel's channel order."""
+        return panel_color(scale_color(int(hex_color.lstrip("#"), 16), self.brightness), self.color_mode)
 
     def _icon_tile(self, command, offset_x=0):
         """Return the cached TileGrid that draws an Icon command, positioned at its (x, y).

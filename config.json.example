@@ -6,7 +6,8 @@
   "local_clock": {"tz": "Europe/London", "label": "LDN"},
 
   "display": {
-    "brightness": 200,
+    "brightness": 1.0,
+    "night": {"start": "22:30", "end": "07:00", "brightness": 0.2},
     "color_mode": "RGB",
     "animation_fps": 60,
     "app_cycle_interval": 10,

@@ -1,6 +1,13 @@
 from datetime import datetime, timezone
 
-from matrix_apps.core.schedule import is_app_active, is_display_off
+import pytest
+
+from matrix_apps.core.schedule import (
+    check_night,
+    is_app_active,
+    is_display_off,
+    is_night,
+)
 
 
 # 2024-01-01 is a known Monday; use it as a fixed reference to avoid relying on weekday math.
@@ -71,3 +78,84 @@ def test_display_shutdown_hours_are_read_in_the_display_timezone():
     assert is_display_off(_utc(2024, 7, 1, 22, 30), 23, 6, "Europe/London") is True
     assert is_display_off(_utc(2024, 1, 1, 22, 30), 23, 6, "Europe/London") is False
     assert is_display_off(_utc(2024, 7, 1, 22, 30), 23, 6) is False
+
+
+NIGHT = {"start": "22:30", "end": "07:00", "brightness": 0.2}
+
+
+def test_no_night_entry_means_no_night_mode():
+    assert check_night(None) is None
+
+
+def test_a_night_entry_becomes_minutes_and_a_brightness():
+    assert check_night(NIGHT) == (22 * 60 + 30, 7 * 60, 0.2)
+
+
+@pytest.mark.parametrize(
+    "night",
+    [
+        "22:30",
+        [],
+        {"start": "22:30", "end": "07:00"},
+        {"start": "22:30", "brightness": 0.2},
+        {"end": "07:00", "brightness": 0.2},
+        {"start": "2230", "end": "07:00", "brightness": 0.2},
+        {"start": "24:00", "end": "07:00", "brightness": 0.2},
+        {"start": "22:60", "end": "07:00", "brightness": 0.2},
+        {"start": "22:30", "end": "7", "brightness": 0.2},
+        {"start": "ab:cd", "end": "07:00", "brightness": 0.2},
+        {"start": 22, "end": "07:00", "brightness": 0.2},
+        {"start": "22:30", "end": "07:00", "brightness": 1.5},
+        {"start": "22:30", "end": "07:00", "brightness": "dim"},
+    ],
+)
+def test_a_bad_night_entry_is_an_error_naming_the_setting(night):
+    with pytest.raises(ValueError, match="display.night"):
+        check_night(night)
+
+
+def _night(hour, minute):
+    return is_night(datetime(2024, 1, 1, hour, minute), check_night(NIGHT))
+
+
+def test_the_window_wraps_past_midnight():
+    assert _night(23, 0) is True
+    assert _night(3, 0) is True
+    assert _night(12, 0) is False
+
+
+def test_the_start_is_included_and_the_end_is_not():
+    assert _night(22, 29) is False
+    assert _night(22, 30) is True
+    assert _night(6, 59) is True
+    assert _night(7, 0) is False
+
+
+def test_a_window_inside_one_day_does_not_wrap():
+    window = check_night({"start": "13:00", "end": "14:30", "brightness": 0.1})
+    assert is_night(datetime(2024, 1, 1, 13, 0), window) is True
+    assert is_night(datetime(2024, 1, 1, 14, 29), window) is True
+    assert is_night(datetime(2024, 1, 1, 14, 30), window) is False
+    assert is_night(datetime(2024, 1, 1, 23, 0), window) is False
+
+
+def test_a_start_equal_to_the_end_is_never_night():
+    window = check_night({"start": "07:00", "end": "07:00", "brightness": 0.1})
+    assert all(is_night(datetime(2024, 1, 1, hour, 0), window) is False for hour in range(24))
+
+
+def test_no_window_is_never_night():
+    assert is_night(datetime(2024, 1, 1, 3, 0), None) is False
+
+
+def test_night_is_read_in_the_display_timezone():
+    # 22:00 UTC is 23:00 in London in July (night) but 22:00 in January, before the 22:30 start (not night).
+    window = check_night(NIGHT)
+    assert is_night(_utc(2024, 7, 1, 22, 0), window, "Europe/London") is True  # 23:00 BST
+    assert is_night(_utc(2024, 1, 1, 22, 0), window, "Europe/London") is False  # 22:00 GMT
+    assert is_night(_utc(2024, 7, 1, 22, 0), window) is False  # read as UTC
+
+
+def test_a_naive_time_with_a_timezone_is_an_error():
+    with pytest.raises(ValueError):
+        is_night(datetime(2024, 1, 1, 23, 0), check_night(NIGHT), "Europe/London")
