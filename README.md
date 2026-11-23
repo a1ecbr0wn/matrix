@@ -198,6 +198,34 @@ The app asks once an hour, starts asking every 2 minutes once the kickoff time
 has passed, and keeps showing the last fixture if a request fails. It is skipped
 when there is no fixture to show.
 
+### countdown
+
+The days until the next of your events, with a calendar icon: `5 DAYS` under
+`UNTIL CHRISTMAS DAY`, and `TODAY IS` over the event's name on the day itself.
+The day after an event it counts down to the next one in your list.
+
+```json
+{
+  "type": "countdown",
+  "events": [
+    {"name": "Christmas Day", "date": "12-25"},
+    {"name": "Summer holiday", "date": "2027-07-10"}
+  ]
+}
+```
+
+`events` is a list with at least one event, each with a `name` (shown in
+capitals) and a `date`. A `date` of `MM-DD` is an event that happens every year;
+`YYYY-MM-DD` happens once and is dropped after the day. Days are counted on the
+local clock's date, so the count changes at local midnight. When two events fall
+on the same day, the one listed first is shown.
+
+A yearly `02-29` event is shown only in a leap year, and counted down to like
+any other until the day has passed; in other years it is left out. When no event
+is upcoming (every one-off has passed, say) the app is skipped. A missing or
+empty list, a missing name, or a date that does not exist (`02-30`) stops the
+board at startup with an error naming the event. Needs no key and no network.
+
 ### github_grid
 
 Your GitHub contributions for the past months, as a grid of green squares: the

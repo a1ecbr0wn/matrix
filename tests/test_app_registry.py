@@ -8,6 +8,7 @@ from matrix_apps.apps.weather import WeatherApp
 from matrix_apps.apps.trains import TrainsApp
 from matrix_apps.apps.tube_station import TubeStationApp
 from matrix_apps.apps.tube_status import TubeStatusApp
+from matrix_apps.apps.countdown import CountdownApp
 from matrix_apps.apps.football import FootballApp
 
 API_KEYS = {
@@ -208,3 +209,24 @@ def test_build_github_grid_rejects_an_unknown_mode_and_a_bad_username():
         build_app({"type": "github_grid", "username": "octocat", "mode": "huge"}, API_KEYS)
     with pytest.raises(ValueError):
         build_app({"type": "github_grid", "username": "octo cat"}, API_KEYS)
+
+
+def test_build_countdown_gets_the_events_and_the_local_zone():
+    events = [{"name": "Christmas Day", "date": "12-25"}]
+    app = build_app({"type": "countdown", "events": events}, API_KEYS, "Europe/London")
+    assert isinstance(app, CountdownApp)
+    assert app.local_tz == "Europe/London"
+    assert app.events == [("Christmas Day", None, 12, 25)]
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        {"type": "countdown"},
+        {"type": "countdown", "events": []},
+        {"type": "countdown", "events": [{"name": "Bad", "date": "02-30"}]},
+    ],
+)
+def test_build_countdown_rejects_a_missing_or_invalid_events_list(entry):
+    with pytest.raises(ValueError):
+        build_app(entry, API_KEYS, "UTC")

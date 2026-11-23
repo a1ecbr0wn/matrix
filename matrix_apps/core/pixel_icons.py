@@ -130,8 +130,25 @@ _GITHUB_ROWS = [
     )
 ]
 
+# A page of a wall calendar: two binder rings (layer 1, the app's tint) over a header band (layer 2, red), then a
+# frame whose body is a grid of day dots (layer 1, the app's tint).
+_CALENDAR_ROWS = [
+    "00100000100",
+    "22222222222",
+    "22222222222",
+    "11111111111",
+    "10000000001",
+    "10101010101",
+    "10000000001",
+    "10101010101",
+    "10000000001",
+    "10101010101",
+    "11111111111",
+]
+
 ICONS = {
     "bus": _BUS_ROWS,
+    "calendar": _CALENDAR_ROWS,
     "train": _TRAIN_ROWS,
     "tfl_roundel": _ROUNDEL_ROWS,
     "football": _FOOTBALL_ROWS,
@@ -171,6 +188,7 @@ ICONS = {
 # single-colour icons (the majority) need no entry here at all.
 ICON_PALETTES = {
     "tfl_roundel": {"1": "#dc241f", "2": "#0019a8"},
+    "calendar": {"2": "#dc241f"},
 }
 
 

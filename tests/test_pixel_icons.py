@@ -101,3 +101,13 @@ def test_the_github_icon_is_the_ring_around_a_cat():
         "001100111001100",
         "000011111110000",
     ]
+
+
+def test_the_calendar_is_a_square_page_with_a_red_header_and_a_tinted_body():
+    rows = icon_layer_rows("calendar")
+    assert icon_size("calendar") == (11, 11)
+    assert {value for row in rows for value in row} == {0, 1, 2}
+    assert icon_palette_colors("calendar", TINT) == [None, TINT, "#dc241f"]
+    # The header band is the two full rows of layer 2, directly under the binder rings.
+    assert rows[1] == rows[2] == [2] * 11
+    assert rows[0].count(1) == 2
