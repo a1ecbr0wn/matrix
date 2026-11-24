@@ -8,6 +8,7 @@ from ..apps.tube_status import TubeStatusApp
 from ..apps.football import FootballApp
 from ..apps.github_grid import GithubGridApp
 from ..apps.countdown import CountdownApp
+from ..apps.wifi_qr import WifiQrApp
 
 
 def _build_world_clock(instance_config, api_keys, local_tz):
@@ -77,6 +78,21 @@ def _build_countdown(instance_config, api_keys, local_tz):
     return CountdownApp(instance_config.get("events"), local_tz)
 
 
+def _build_wifi_qr(instance_config, api_keys, local_tz):
+    """Build a WifiQrApp for the entry's ssid. The password (needed for WPA), security (default "WPA") and hidden
+    (default false) are optional in the entry.
+
+    Raises ValueError for a missing or invalid entry, or one too long for the panel, and ImportError if the
+    adafruit_miniqr library is missing.
+    """
+    return WifiQrApp(
+        instance_config.get("ssid"),
+        instance_config.get("password"),
+        instance_config.get("security", "WPA"),
+        instance_config.get("hidden", False),
+    )
+
+
 FACTORIES = {
     "world_clock": _build_world_clock,
     "bus": _build_bus,
@@ -87,6 +103,7 @@ FACTORIES = {
     "football": _build_football,
     "github_grid": _build_github_grid,
     "countdown": _build_countdown,
+    "wifi_qr": _build_wifi_qr,
 }
 
 

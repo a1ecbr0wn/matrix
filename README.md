@@ -226,6 +226,44 @@ is upcoming (every one-off has passed, say) the app is skipped. A missing or
 empty list, a missing name, or a date that does not exist (`02-30`) stops the
 board at startup with an error naming the event. Needs no key and no network.
 
+### wifi_qr
+
+A QR code on the right of the panel that a phone camera reads to join a WiFi
+network, so a guest does not have to type the password. The clock stays at the
+top left, with `WIFI` and the network's name (in capitals, cut to 8 characters)
+under it.
+
+```json
+{
+  "type": "wifi_qr",
+  "ssid": "GuestNet",
+  "password": "change-me-please"
+}
+```
+
+- `ssid`: the network's name (up to 32 bytes).
+- `password`: 8 to 63 characters. Not needed for an open network.
+- `security`: `WPA` (the default, for WPA and WPA2 networks; WPA3 is untested)
+  or `nopass` for an open network.
+- `hidden`: `true` for a network that does not broadcast its name (`false` by
+  default).
+
+The code is drawn at one pixel per module, the largest the panel's height
+allows, so the name and password must fit it. The whole payload,
+`WIFI:T:WPA;S:<ssid>;P:<password>;;`, may be at most 53 bytes: 18 for the
+framing (7 more for a `hidden` network), which leaves about 35 characters for
+the name and the password together (about 28 if `hidden`). A `\`, `;`, `,`,
+`"` or `:` in either counts twice because it is escaped. A longer entry, an
+invalid one (a password under 8 characters, an unknown `security`) or a missing
+library stops the board at startup with an error saying why. Needs no key and
+no network.
+
+The password is kept in `config.json` in plain text (the control API's
+`GET /config` returns it to anyone with the token), and the panel shows the
+code to anyone who can see it, so use it for a guest network. The app needs the
+`adafruit_miniqr` library on the board (see [INSTALL.md](INSTALL.md)); a board
+whose `config.json` has no `wifi_qr` entry does not need it.
+
 ### github_grid
 
 Your GitHub contributions for the past months, as a grid of green squares: the

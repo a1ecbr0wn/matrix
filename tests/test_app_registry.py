@@ -9,6 +9,7 @@ from matrix_apps.apps.trains import TrainsApp
 from matrix_apps.apps.tube_station import TubeStationApp
 from matrix_apps.apps.tube_status import TubeStatusApp
 from matrix_apps.apps.countdown import CountdownApp
+from matrix_apps.apps.wifi_qr import WifiQrApp
 from matrix_apps.apps.football import FootballApp
 
 API_KEYS = {
@@ -230,3 +231,38 @@ def test_build_countdown_gets_the_events_and_the_local_zone():
 def test_build_countdown_rejects_a_missing_or_invalid_events_list(entry):
     with pytest.raises(ValueError):
         build_app(entry, API_KEYS, "UTC")
+
+
+def test_build_wifi_qr_passes_the_entry_to_the_app():
+    app = build_app({"type": "wifi_qr", "ssid": "Guest", "password": "secret123"}, API_KEYS)
+    assert isinstance(app, WifiQrApp)
+    assert app.render(None).rows[1].text == "GUEST"
+
+
+def test_build_wifi_qr_accepts_an_open_hidden_network_without_a_password():
+    app = build_app({"type": "wifi_qr", "ssid": "Cafe", "security": "nopass", "hidden": True}, API_KEYS)
+    assert isinstance(app, WifiQrApp)
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        {"type": "wifi_qr", "password": "secret123"},
+        {"type": "wifi_qr", "ssid": "Guest"},
+        {"type": "wifi_qr", "ssid": "Guest", "password": "secret123", "security": "WEP"},
+        {"type": "wifi_qr", "ssid": "Guest", "password": "secret123", "hidden": "yes"},
+        {"type": "wifi_qr", "ssid": "s" * 30, "password": "p" * 30},
+    ],
+)
+def test_build_wifi_qr_rejects_a_missing_or_invalid_entry(entry):
+    with pytest.raises(ValueError):
+        build_app(entry, API_KEYS)
+
+
+def test_build_wifi_qr_passes_security_and_hidden_to_the_payload():
+    base = {"type": "wifi_qr", "ssid": "Guest", "password": "secret123"}
+    plain = build_app(base, API_KEYS).render(None).rows[2].rows
+    hidden = build_app({**base, "hidden": True}, API_KEYS).render(None).rows[2].rows
+    open_network = build_app({"type": "wifi_qr", "ssid": "Guest", "security": "nopass"}, API_KEYS).render(None).rows[2].rows
+    assert hidden != plain
+    assert open_network != plain
