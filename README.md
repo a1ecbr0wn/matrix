@@ -230,8 +230,11 @@ board at startup with an error naming the event. Needs no key and no network.
 
 A QR code on the right of the panel that a phone camera reads to join a WiFi
 network, so a guest does not have to type the password. The clock stays at the
-top left, with `WIFI` and the network's name (in capitals, cut to 8 characters)
-under it.
+top left, with the network's name and its password under it in small text, as
+you typed them, so a guest can type them in if the camera cannot read the code.
+Beside the code there is room for 8 characters, so a longer name or password
+scrolls a character at a time, and the display moves on once both have been
+shown. An open network shows only its name.
 
 ```json
 {

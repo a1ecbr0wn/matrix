@@ -195,11 +195,11 @@ def test_the_dark_module_is_where_the_standard_puts_it(length, version):
 
 
 def _parts(app):
-    """The frame's two Text rows and its Grid."""
+    """The frame, its Text rows (one or two) and its Grid."""
     frame = app.render(None)
     texts = [row for row in frame.rows if isinstance(row, Text)]
     grids = [row for row in frame.rows if isinstance(row, Grid)]
-    assert len(texts) == 2
+    assert len(texts) in (1, 2)
     assert len(grids) == 1
     return frame, texts, grids[0]
 
@@ -235,19 +235,80 @@ def test_the_border_is_lit_and_the_dark_modules_are_unlit():
     assert grid.rows[2][1:8] == "0111110"
 
 
-def test_the_left_half_shows_wifi_and_the_name_in_the_bottom_strip():
-    _, (wifi, name), _ = _parts(WifiQrApp("Guest", "secret123"))
-    assert (wifi.text, wifi.size, wifi.y) == ("WIFI", "large", ROW1_Y)
-    assert (name.text, name.size, name.y) == ("GUEST", "small", ROW2_Y + 1)
-    for row in (wifi, name):
+def test_the_left_half_shows_the_name_then_the_password_in_the_small_font():
+    _, (name, password), _ = _parts(WifiQrApp("Guest", "secret12"))
+    assert (name.text, name.size, name.y) == ("Guest", "small", ROW1_Y + 1)
+    assert (password.text, password.size, password.y) == (
+        "secret12",
+        "small",
+        ROW2_Y + 1,
+    )
+    for row in (name, password):
         assert 0 <= row.x
-        assert row.x + len(row.text) * {"large": 6, "small": 4}[row.size] <= 32
+        assert row.x + len(row.text) * 4 <= 32
 
 
-def test_a_long_name_is_cut_to_8_characters():
-    _, (_, name), _ = _parts(WifiQrApp("a-very-long-network", None, "nopass"))
-    assert name.text == "A-VERY-L"
-    assert name.x + 8 * 4 <= 32
+def test_the_name_and_password_are_shown_as_configured_not_upper_cased():
+    _, (name, password), _ = _parts(WifiQrApp("GuestNet", "SeCrEt-1"))
+    assert (name.text, password.text) == ("GuestNet", "SeCrEt-1")
+
+
+class _Clock:
+    """Integer nanoseconds, as time.monotonic_ns, moved by hand."""
+
+    def __init__(self):
+        self.now = 100_000_000_000
+
+    def __call__(self):
+        return self.now
+
+    def advance(self, seconds):
+        self.now += round(seconds * 1e9)
+
+
+def _with_clock(app):
+    """Give the app's rows a clock the test moves, before they are first drawn."""
+    clock = _Clock()
+    for row in app.scroll_rows:
+        row._clock = clock
+    return clock
+
+
+def test_a_long_name_and_password_start_with_their_first_8_characters_in_the_left_half():
+    _, (name, password), _ = _parts(WifiQrApp("a-very-long-network", "a-long-password"))
+    assert name.text == "a-very-l"
+    assert password.text == "a-long-p"
+    assert name.x == password.x == 0
+
+
+def test_a_long_name_and_password_scroll_to_their_ends_without_leaving_the_left_half():
+    app = WifiQrApp("a-very-long-network", "a-long-password")
+    clock = _with_clock(app)
+    seen = []
+    for _ in range(100):
+        _, (name, password), _ = _parts(app)
+        for text in (name, password):
+            assert text.x + len(text.text) * 4 <= 32
+        seen.append((name.text, password.text))
+        clock.advance(0.2)
+    assert seen[-1][0] == "a-very-long-network"[-8:]
+    assert seen[-1][1] == "a-long-password"[-8:]
+
+
+def test_the_app_is_not_done_scrolling_until_its_long_text_has_been_shown():
+    app = WifiQrApp("a-very-long-network", "a-long-password")
+    clock = _with_clock(app)
+    app.render(None)
+    assert not app.scrolling_done()
+    for _ in range(100):
+        app.render(None)
+        clock.advance(0.2)
+    assert app.scrolling_done()
+
+
+def test_an_open_network_has_a_name_row_and_no_password_row():
+    _, texts, _ = _parts(WifiQrApp("Cafe", "ignored-pw", "nopass"))
+    assert [row.text for row in texts] == ["Cafe"]
 
 
 def test_there_is_no_icon_and_the_clock_stays():
@@ -256,15 +317,18 @@ def test_there_is_no_icon_and_the_clock_stays():
     assert frame.fullscreen is False
 
 
-def test_each_render_returns_the_same_frame():
-    app = WifiQrApp("Guest", "secret123")
+def test_short_text_gives_the_same_frame_on_each_render():
+    app = WifiQrApp("Guest", "secret12")
     assert app.render(None) == app.render(None)
-    assert app.render(None) is app.render(None)
+    assert (
+        app.render(None).rows[-1] is app.render(None).rows[-1]
+    )  # the code's Grid is built once
 
 
-def test_the_app_has_content_and_no_scrolling_rows():
-    app = WifiQrApp("Guest", "secret123")
+def test_the_app_has_content_and_short_text_is_done_scrolling_at_once():
+    app = WifiQrApp("Guest", "secret12")
     assert app.has_content(None)
+    app.render(None)
     assert app.scrolling_done()
     assert app.update(None, None) is None
 

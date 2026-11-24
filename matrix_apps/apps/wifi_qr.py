@@ -1,5 +1,6 @@
-from ..core.draw_commands import AppFrame, Grid, Text, centered_x
+from ..core.draw_commands import AppFrame, Grid
 from ..core.layout import MATRIX_HEIGHT, MATRIX_WIDTH, ROW1_Y, ROW2_Y
+from ..core.marquee import ScrollingRow
 from .base import App
 
 # The most bytes that fit a version 3 code (29 modules, the largest that fits the panel's height) at
@@ -105,9 +106,8 @@ def qr_rows(payload):
     )
 
 
-# The code sits in the right half of the panel; the left half keeps the clock and the two labels.
+# The code sits in the right half of the panel; the left half keeps the clock and the two text rows.
 _HALF_WIDTH = MATRIX_WIDTH // 2
-_NAME_CHARS = 8
 _LIGHT = "#ffffff"
 
 
@@ -115,7 +115,8 @@ class WifiQrApp(App):
     """A QR code on the right of the panel that a phone camera reads to join a WiFi network.
 
     Dark modules are left unlit and the light modules and a one-module border are white, one pixel per
-    module. Under the clock on the left it shows WIFI and the network's name. It needs no network and no key;
+    module. Under the clock on the left it shows the network's name and its password as text, in the small font and
+    as configured, so a guest can type them if the camera cannot read the code; text too wide for that half scrolls. It needs no network and no key;
     the code is made once, when the app is built, and is drawn unchanged on every frame.
     """
 
@@ -137,34 +138,31 @@ class WifiQrApp(App):
             rows=rows,
             colors=[None, _LIGHT],
         )
-        label = ssid.upper()[:_NAME_CHARS]
-        self._frame = AppFrame(
-            icon=None,
-            rows=[
-                Text(
-                    centered_x("WIFI", "large", _HALF_WIDTH),
-                    ROW1_Y,
-                    "WIFI",
-                    "#3cff5a",
-                    "large",
-                ),
-                Text(
-                    centered_x(label, "small", _HALF_WIDTH),
-                    ROW2_Y + 1,
-                    label,
-                    "#a0a0a0",
-                    "small",
-                ),
-                grid,
-            ],
+        # The name, then (for WPA) the password, as typed. Each is a row that scrolls a character at a time
+        # inside the left half when it is wider than that, so it never runs behind the code.
+        self._rows = [(self._label_row(ROW1_Y + 1, "#3cff5a"), ssid)]
+        if security == "WPA":
+            self._rows.append((self._label_row(ROW2_Y + 1, "#a0a0a0"), password))
+        self._grid = grid
+        self.scroll_rows = tuple(row for row, _ in self._rows)
+
+    @staticmethod
+    def _label_row(y, color):
+        """A small-font row confined to the left half of the panel."""
+        return ScrollingRow(
+            y, color=color, size="small", width=_HALF_WIDTH, windowed=True
         )
 
     def update(self, now, session):
         """Nothing to fetch: the code is fixed by the configuration."""
 
     def render(self, now):
-        """The frame built at start-up: WIFI and the network's name on the left, the code on the right.
+        """The name and (for WPA) the password on the left, the code on the right.
 
-        Returns the same AppFrame object on every call; now is not used.
+        Text that does not fit beside the code scrolls (see ScrollingRow); the code is the same Grid on every
+        call. now is not used.
         """
-        return self._frame
+        return AppFrame(
+            icon=None,
+            rows=[row.render(text) for row, text in self._rows] + [self._grid],
+        )

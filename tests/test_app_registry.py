@@ -234,9 +234,9 @@ def test_build_countdown_rejects_a_missing_or_invalid_events_list(entry):
 
 
 def test_build_wifi_qr_passes_the_entry_to_the_app():
-    app = build_app({"type": "wifi_qr", "ssid": "Guest", "password": "secret123"}, API_KEYS)
+    app = build_app({"type": "wifi_qr", "ssid": "Guest", "password": "secret12"}, API_KEYS)
     assert isinstance(app, WifiQrApp)
-    assert app.render(None).rows[1].text == "GUEST"
+    assert [row.text for row in app.render(None).rows[:2]] == ["Guest", "secret12"]
 
 
 def test_build_wifi_qr_accepts_an_open_hidden_network_without_a_password():
@@ -261,8 +261,8 @@ def test_build_wifi_qr_rejects_a_missing_or_invalid_entry(entry):
 
 def test_build_wifi_qr_passes_security_and_hidden_to_the_payload():
     base = {"type": "wifi_qr", "ssid": "Guest", "password": "secret123"}
-    plain = build_app(base, API_KEYS).render(None).rows[2].rows
-    hidden = build_app({**base, "hidden": True}, API_KEYS).render(None).rows[2].rows
-    open_network = build_app({"type": "wifi_qr", "ssid": "Guest", "security": "nopass"}, API_KEYS).render(None).rows[2].rows
+    plain = build_app(base, API_KEYS).render(None).rows[-1].rows
+    hidden = build_app({**base, "hidden": True}, API_KEYS).render(None).rows[-1].rows
+    open_network = build_app({"type": "wifi_qr", "ssid": "Guest", "security": "nopass"}, API_KEYS).render(None).rows[-1].rows
     assert hidden != plain
     assert open_network != plain
