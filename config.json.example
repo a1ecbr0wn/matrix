@@ -31,6 +31,14 @@
     {"type": "tube_status", "line_id": "district"},
     {"type": "tube_station", "station_id": "940GZZLUSFS", "line_id": "district", "direction": "eastbound", "label": "SFS"},
     {"type": "football", "team_id": "134241", "team_label": "AFCW", "team_name": "AFC Wimbledon"},
+    {
+      "type": "countdown",
+      "events": [
+        {"name": "Christmas Day", "date": "12-25"},
+        {"name": "New Year's Day", "date": "01-01"},
+        {"name": "Summer holiday", "date": "2027-07-10"}
+      ]
+    },
     {"type": "github_grid", "username": "octocat", "mode": "strip"},
     {"type": "github_grid", "username": "torvalds", "mode": "full"}
   ]

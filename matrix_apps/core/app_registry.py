@@ -7,6 +7,7 @@ from ..apps.tube_station import TubeStationApp
 from ..apps.tube_status import TubeStatusApp
 from ..apps.football import FootballApp
 from ..apps.github_grid import GithubGridApp
+from ..apps.countdown import CountdownApp
 
 
 def _build_world_clock(instance_config, api_keys, local_tz):
@@ -68,6 +69,14 @@ def _build_github_grid(instance_config, api_keys, local_tz):
     return GithubGridApp(instance_config["username"], instance_config.get("mode", "strip"))
 
 
+def _build_countdown(instance_config, api_keys, local_tz):
+    """Build a CountdownApp for the entry's events, counting days on the local clock's date.
+
+    Raises ValueError for a missing or empty events list or an invalid event.
+    """
+    return CountdownApp(instance_config.get("events"), local_tz)
+
+
 FACTORIES = {
     "world_clock": _build_world_clock,
     "bus": _build_bus,
@@ -77,6 +86,7 @@ FACTORIES = {
     "tube_station": _build_tube_station,
     "football": _build_football,
     "github_grid": _build_github_grid,
+    "countdown": _build_countdown,
 }
 
 
