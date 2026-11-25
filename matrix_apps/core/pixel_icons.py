@@ -146,9 +146,25 @@ _CALENDAR_ROWS = [
     "11111111111",
 ]
 
+# An analogue clock face showing 3 o'clock: a ring, the minute hand up and the hour hand right.
+_CLOCK_ROWS = [
+    "00011111000",
+    "00100000100",
+    "01000100010",
+    "10000100001",
+    "10000100001",
+    "10000111001",
+    "10000000001",
+    "10000000001",
+    "01000000010",
+    "00100000100",
+    "00011111000",
+]
+
 ICONS = {
     "bus": _BUS_ROWS,
     "calendar": _CALENDAR_ROWS,
+    "clock": _CLOCK_ROWS,
     "train": _TRAIN_ROWS,
     "tfl_roundel": _ROUNDEL_ROWS,
     "football": _FOOTBALL_ROWS,

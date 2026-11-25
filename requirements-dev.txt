@@ -2,3 +2,4 @@ pytest
 pytest-mock
 pygame
 adafruit-circuitpython-datetime
+adafruit-circuitpython-miniqr

@@ -1,6 +1,6 @@
 import time
 
-from .draw_commands import AppFrame, Text, centered_x, text_pixel_width
+from .draw_commands import CHAR_ADVANCE, AppFrame, Text, centered_x, text_pixel_width
 from .layout import MATRIX_WIDTH, ROW1_Y
 from .scroll import END_HOLD_SECONDS, ScrollState
 
@@ -17,10 +17,26 @@ class ScrollingRow:
     counts the end hold from when the end was first drawn, so a slow frame
     rate cannot skip it. clock returns integer nanoseconds, as for ScrollState."""
 
-    def __init__(self, y, color="#3cff5a", size="large", clock=time.monotonic_ns):
+    def __init__(
+        self,
+        y,
+        color="#3cff5a",
+        size="large",
+        clock=time.monotonic_ns,
+        width=MATRIX_WIDTH,
+        windowed=False,
+    ):
+        """A row at y whose viewport is `width` pixels wide from the panel's left edge (the whole panel by default).
+
+        With windowed=True the row never draws outside its viewport: wide text scrolls a whole character at a
+        time, and each frame draws only the characters that fit, so it can sit beside a picture without being
+        clipped. width should then be a multiple of the size's character advance.
+        """
         self.y = y
         self.color = color
         self.size = size
+        self.width = width
+        self.windowed = windowed
         self._clock = clock
         self.reset()
 
@@ -33,14 +49,19 @@ class ScrollingRow:
     def render(self, text):
         if text != self._text:
             self._text = text
-            self._scroll = ScrollState(text_pixel_width(text, self.size), MATRIX_WIDTH, clock=self._clock)
+            self._scroll = ScrollState(text_pixel_width(text, self.size), self.width, clock=self._clock)
             self._end_drawn = None
         if self._scroll.needs_scroll():
             x = self._scroll.offset
             if self._end_drawn is None and self._scroll.at_end():
                 self._end_drawn = self._clock()
+            if self.windowed:
+                advance = CHAR_ADVANCE[self.size]
+                first = -x // advance
+                text = text[first : first + self.width // advance]
+                x = 0
         else:
-            x = centered_x(text, self.size, MATRIX_WIDTH)
+            x = centered_x(text, self.size, self.width)
         return Text(x=x, y=self.y, text=text, color=self.color, size=self.size)
 
     def finished(self):

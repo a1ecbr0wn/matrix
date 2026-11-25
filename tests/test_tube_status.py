@@ -121,6 +121,12 @@ def test_render_returns_line_and_status():
     )
 
 
+def test_the_northern_line_name_is_white_not_black():
+    app = TubeStatusApp("key", "northern")
+    app.update(NOW, FakeSession([_line("Good Service")]))
+    assert app.render(NOW).rows[0].color == "#ffffff"
+
+
 def test_long_line_id_fits_the_full_width_row_untruncated():
     # "metropolitan" (12 chars, 48px small) fits the 64px bottom strip — the
     # old 7-char clamp for the 32px half-panel is gone.

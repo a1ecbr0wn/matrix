@@ -83,13 +83,15 @@ different options, such as one `bus` entry per route.
 
 ### world_clock
 
-The time in another city, with the label in the icon area.
+The time in another city: your label in small light grey over the time in large
+green, with an analogue clock icon at the top right.
 
 ```json
 {"type": "world_clock", "tz": "America/New_York", "label": "NY"}
 ```
 
-`tz` is a timezone name from the list above; `label` is the short text shown.
+`tz` is a timezone name from the list above; `label` is the short text shown
+above the time.
 Needs no key and no network.
 
 ### weather
@@ -138,8 +140,11 @@ grey. Uses TfL; `api_keys.tfl` optional. Refreshes every 30 seconds.
 
 ### tube_station
 
-The next trains of one line at one station, heading one way: the soonest on the
-first row, up to three later ones on the second.
+The next trains of one line at one station, heading one way: your label small on
+the first row, and under it the minutes of the soonest train and up to three
+later ones large (`3M 9M 15M`, fewer if they do not fit). Both rows are in the
+line's colour, as in `tube_status` (white for the Northern line, whose own
+colour is black).
 
 ```json
 {
@@ -225,6 +230,47 @@ any other until the day has passed; in other years it is left out. When no event
 is upcoming (every one-off has passed, say) the app is skipped. A missing or
 empty list, a missing name, or a date that does not exist (`02-30`) stops the
 board at startup with an error naming the event. Needs no key and no network.
+
+### wifi_qr
+
+A QR code on the right of the panel that a phone camera reads to join a WiFi
+network, so a guest does not have to type the password. The clock stays at the
+top left, with the network's name and its password under it in small text, as
+you typed them, so a guest can type them in if the camera cannot read the code.
+Beside the code there is room for 8 characters, so a longer name or password
+scrolls a character at a time, and the display moves on once both have been
+shown. An open network shows only its name.
+
+```json
+{
+  "type": "wifi_qr",
+  "ssid": "GuestNet",
+  "password": "change-me-please"
+}
+```
+
+- `ssid`: the network's name (up to 32 bytes).
+- `password`: 8 to 63 characters. Not needed for an open network.
+- `security`: `WPA` (the default, for WPA and WPA2 networks; WPA3 is untested)
+  or `nopass` for an open network.
+- `hidden`: `true` for a network that does not broadcast its name (`false` by
+  default).
+
+The code is drawn at one pixel per module, the largest the panel's height
+allows, so the name and password must fit it. The whole payload,
+`WIFI:T:WPA;S:<ssid>;P:<password>;;`, may be at most 53 bytes: 18 for the
+framing (7 more for a `hidden` network), which leaves about 35 characters for
+the name and the password together (about 28 if `hidden`). A `\`, `;`, `,`,
+`"` or `:` in either counts twice because it is escaped. A longer entry, an
+invalid one (a password under 8 characters, an unknown `security`) or a missing
+library stops the board at startup with an error saying why. Needs no key and
+no network.
+
+The password is kept in `config.json` in plain text (the control API's
+`GET /config` returns it to anyone with the token), and the panel shows the
+code to anyone who can see it, so use it for a guest network. The app needs the
+`adafruit_miniqr` library on the board (see [INSTALL.md](INSTALL.md)); a board
+whose `config.json` has no `wifi_qr` entry does not need it.
 
 ### github_grid
 

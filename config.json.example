@@ -39,6 +39,7 @@
         {"name": "Summer holiday", "date": "2027-07-10"}
       ]
     },
+    {"type": "wifi_qr", "ssid": "GuestNet", "password": "change-me-please"},
     {"type": "github_grid", "username": "octocat", "mode": "strip"},
     {"type": "github_grid", "username": "torvalds", "mode": "full"}
   ]

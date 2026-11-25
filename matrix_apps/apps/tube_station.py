@@ -9,7 +9,7 @@ from .tube_status import DEFAULT_LINE_COLOR, LINE_COLORS, NO_DATA_TEXT, REFRESH_
 
 # Longest label shown on the first row; a configured label beyond this is cut off.
 MAX_LABEL_LENGTH = 6
-# The soonest train goes on the first row and up to three later ones on the second.
+# The soonest train and up to three later ones, listed together on the large row.
 KEPT_TRAINS = 4
 
 
@@ -78,30 +78,25 @@ class TubeStationApp(App):
             self._report.report_error(error)
 
     def render(self, now):
-        """Build the frame: the soonest train's label and minutes large on the first row, later trains small
-        on the second in the line's colour.
+        """Build the frame: the label small on the first row, and the minutes of the soonest train and the
+        later ones large on the second, both in the line's colour as in the line status app.
 
         Shows the no-data marquee when there are no arrivals. Trailing later trains are dropped until the
-        second row fits the panel width.
+        second row fits the panel width; the soonest is always kept.
         """
         icon = centered_icon("tfl_roundel", ROUNDEL_RED)
         if not self.arrivals:
             return self._no_data.render(icon=icon)
-        text = "%s %dM" % (self.label, self.arrivals[0])
-        rows = [Text(x=centered_x(text, "large", MATRIX_WIDTH), y=ROW1_Y, text=text, color="#ffffff", size="large")]
-        later = ["%dM" % minutes for minutes in self.arrivals[1:]]
+        color = LINE_COLORS.get(self.line_id, DEFAULT_LINE_COLOR)
+        minutes = ["%dM" % arrival for arrival in self.arrivals]
         # Drop trailing trains until the row fits the strip, rather than let it run off the edge.
-        while later and text_pixel_width("THEN " + ",".join(later), "small") > MATRIX_WIDTH:
-            later.pop()
-        if later:
-            text = "THEN " + ",".join(later)
-            rows.append(
-                Text(
-                    x=centered_x(text, "small", MATRIX_WIDTH),
-                    y=ROW2_Y + 1,
-                    text=text,
-                    color=LINE_COLORS.get(self.line_id, DEFAULT_LINE_COLOR),
-                    size="small",
-                )
-            )
-        return AppFrame(icon=icon, rows=rows)
+        while len(minutes) > 1 and text_pixel_width(" ".join(minutes), "large") > MATRIX_WIDTH:
+            minutes.pop()
+        times = " ".join(minutes)
+        return AppFrame(
+            icon=icon,
+            rows=[
+                Text(x=centered_x(self.label, "small", MATRIX_WIDTH), y=ROW1_Y, text=self.label, color=color, size="small"),
+                Text(x=centered_x(times, "large", MATRIX_WIDTH), y=ROW2_Y, text=times, color=color, size="large"),
+            ],
+        )

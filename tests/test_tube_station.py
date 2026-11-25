@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone as dt_timezone
 import pytest
 
 from matrix_apps.apps.tube_station import TubeStationApp
+from matrix_apps.apps.tube_status import LINE_COLORS
 from matrix_apps.core.draw_commands import AppFrame, Icon, Text
 
 NOW = datetime(2024, 1, 1, 9, 0, 0, tzinfo=dt_timezone.utc)
@@ -111,37 +112,61 @@ def test_minutes_are_rounded_from_seconds():
     assert _updated(trains).arrivals == [2]
 
 
-def test_one_train_shows_only_the_first_row():
+def test_one_train_shows_the_label_small_over_its_minutes_large_in_the_line_colour():
     frame = _updated([_train(3)]).render(NOW)
-    assert frame == AppFrame(icon=TUBE_ICON, rows=[Text(x=14, y=16, text="DIS 3M", color="#ffffff", size="large")])
+    assert frame == AppFrame(
+        icon=TUBE_ICON,
+        rows=[
+            Text(x=26, y=16, text="DIS", color=DISTRICT_GREEN, size="small"),
+            Text(x=26, y=24, text="3M", color=DISTRICT_GREEN, size="large"),
+        ],
+    )
 
 
-def test_later_trains_are_listed_by_minutes_in_the_line_colour():
+def test_later_trains_follow_the_soonest_on_the_large_row():
     frame = _updated([_train(m) for m in (3, 9, 15, 23, 40)]).render(NOW)
     assert frame == AppFrame(
         icon=TUBE_ICON,
         rows=[
-            Text(x=14, y=16, text="DIS 3M", color="#ffffff", size="large"),
-            Text(x=2, y=25, text="THEN 9M,15M,23M", color=DISTRICT_GREEN, size="small"),
+            Text(x=26, y=16, text="DIS", color=DISTRICT_GREEN, size="small"),
+            # Four trains would be 13 characters, wider than the strip, so the last is dropped.
+            Text(x=5, y=24, text="3M 9M 15M", color=DISTRICT_GREEN, size="large"),
         ],
     )
 
 
 def test_a_given_label_replaces_the_default():
-    assert _texts(_updated([_train(3)], label="SFS")) == ["SFS 3M"]
+    assert _texts(_updated([_train(3)], label="SFS")) == ["SFS", "3M"]
 
 
 def test_a_long_label_is_cut_to_six_characters():
-    assert _texts(_updated([_train(3)], label="SOUTHFIELDS")) == ["SOUTHF 3M"]
+    assert _texts(_updated([_train(3)], label="SOUTHFIELDS")) == ["SOUTHF", "3M"]
 
 
 def test_trailing_trains_are_dropped_to_fit_the_strip():
-    assert _texts(_updated([_train(m) for m in (3, 12, 15, 100)])) == ["DIS 3M", "THEN 12M,15M"]
+    # Large text is 6 px a character, so 10 characters fit: "3M 12M 15M" is 10, "... 100M" is not.
+    assert _texts(_updated([_train(m) for m in (3, 12, 15, 100)])) == ["DIS", "3M 12M 15M"]
+    assert _texts(_updated([_train(m) for m in (3, 12, 150, 100)])) == ["DIS", "3M 12M"]
+
+
+def test_the_soonest_train_is_always_shown_even_if_it_is_wide():
+    assert _texts(_updated([_train(1000), _train(2000)])) == ["DIS", "1000M"]
+
+
+def test_both_rows_use_the_line_colour_from_the_line_status_app():
+    app = _updated([_train(3), _train(9)])
+    assert [row.color for row in app.render(NOW).rows] == [LINE_COLORS["district"]] * 2
+
+
+def test_the_northern_line_is_white_in_both_apps():
+    assert LINE_COLORS["northern"] == "#ffffff"
+    app = _updated([_train(3, line="northern", platform="Northbound - Platform 1")], line_id="northern", direction="northbound")
+    assert [row.color for row in app.render(NOW).rows] == ["#ffffff", "#ffffff"]
 
 
 def test_an_unknown_line_uses_the_default_colour():
     app = _updated([_train(3, line="foo"), _train(9, line="foo")], line_id="foo")
-    assert app.render(NOW).rows[1].color == "#a0a0a0"
+    assert [row.color for row in app.render(NOW).rows] == ["#a0a0a0", "#a0a0a0"]
 
 
 def test_no_matching_train_shows_the_placeholder():

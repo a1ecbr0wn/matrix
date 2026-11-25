@@ -1,8 +1,12 @@
 from ..core.draw_commands import AppFrame, Text, centered_x
-from ..core.layout import ICON_AREA_WIDTH, ICON_AREA_HEIGHT, MATRIX_WIDTH, ROW1_Y
+from ..core.layout import MATRIX_WIDTH, ROW1_Y, ROW2_Y
+from ..core.pixel_icons import centered_icon
 from ..core.time_format import format_hh_mm, colon_visible
 from ..core.clock import to_local
 from .base import App
+
+# The label's light grey, the same as the small row of the football and countdown apps.
+LABEL_COLOR = "#a0a0a0"
 
 
 class WorldClockApp(App):
@@ -21,13 +25,19 @@ class WorldClockApp(App):
         self._time_text = format_hh_mm(local_now, colon_visible(local_now.second))
 
     def render(self, now):
-        # The icon slot holds the city label as a short Text (the "icon or
-        # short label, app's choice" case) rather than pixel art — centered
-        # in the slot like the pixel-art logos are.
-        label_y = (ICON_AREA_HEIGHT - 5) // 2  # small font is 5px tall
+        """A clock icon top right, the label in small light grey and the time large in green below it."""
         return AppFrame(
-            icon=Text(x=centered_x(self.label, "small", ICON_AREA_WIDTH), y=label_y, text=self.label, color="#a0a0a0", size="small"),
+            icon=centered_icon("clock", self.dot_color),
             rows=[
-                Text(x=centered_x(self._time_text, "large", MATRIX_WIDTH), y=ROW1_Y, text=self._time_text, color="#3cff5a", size="large")
+                Text(
+                    x=centered_x(self.label, "small", MATRIX_WIDTH), y=ROW1_Y, text=self.label, color=LABEL_COLOR, size="small"
+                ),
+                Text(
+                    x=centered_x(self._time_text, "large", MATRIX_WIDTH),
+                    y=ROW2_Y,
+                    text=self._time_text,
+                    color=self.dot_color,
+                    size="large",
+                ),
             ],
         )

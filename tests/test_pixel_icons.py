@@ -111,3 +111,18 @@ def test_the_calendar_is_a_square_page_with_a_red_header_and_a_tinted_body():
     # The header band is the two full rows of layer 2, directly under the binder rings.
     assert rows[1] == rows[2] == [2] * 11
     assert rows[0].count(1) == 2
+
+
+def test_the_clock_is_a_square_ring_with_two_hands():
+    rows = icon_layer_rows("clock")
+    assert icon_size("clock") == (11, 11)
+    assert {value for row in rows for value in row} == {0, 1}
+    assert icon_palette_colors("clock", TINT) == [None, TINT]
+    # The ring is the same top to bottom, and its sides are the full middle rows' outer pixels.
+    assert rows[0] == rows[10]
+    assert rows[1] == rows[9]
+    assert rows[2][1] == rows[2][9] == 1
+    assert all(row[0] == 1 and row[10] == 1 for row in rows[3:8])
+    # The minute hand runs up from the centre, the hour hand to the right of it.
+    assert [rows[r][5] for r in range(2, 6)] == [1, 1, 1, 1]
+    assert rows[5][6:8] == [1, 1]

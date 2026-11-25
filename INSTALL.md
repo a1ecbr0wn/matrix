@@ -51,11 +51,13 @@ libraries from Adafruit's bundle.
 | `adafruit_ntp` | setting the clock from the network |
 | `adafruit_httpserver` | the control API |
 | `adafruit_datetime` | dates and times (CircuitPython has no `datetime`) |
+| `adafruit_miniqr` | the QR code of the `wifi_qr` app; only if you use that app |
 
 Alternatively, install them with [`circup`](https://github.com/adafruit/circup)
 (`pip install circup`, then `circup install adafruit_bitmap_font
 adafruit_display_text adafruit_requests adafruit_connection_manager adafruit_ntp
-adafruit_httpserver adafruit_datetime` with the board plugged in).
+adafruit_httpserver adafruit_datetime` with the board plugged in; add
+`adafruit_miniqr` if you use the `wifi_qr` app).
 
 The display itself is driven by modules built into CircuitPython (`rgbmatrix`,
 `framebufferio`, `displayio`), so no display library is needed. Timezones and
@@ -118,7 +120,9 @@ display options and the apps you want. Every key is described in
 
 `config.json.example` has placeholder values for `control_api.token`,
 `api_keys.tfl` and `api_keys.national_rail`. The board sends them as they are,
-so replace them with real values or delete those lines.
+so replace them with real values or delete those lines. Its `wifi_qr` entry is
+a placeholder too: put your guest network's name and password in it, or delete
+the entry, or the panel shows a code for a network that does not exist.
 
 Do not publish `config.json` or `settings.toml`: they hold your keys and Wi-Fi
 password.

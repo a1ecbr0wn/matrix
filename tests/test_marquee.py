@@ -139,3 +139,57 @@ def test_icon_passthrough_keeps_app_icon_during_no_data(clock):
     marquee = NoDataMarquee("NO DATA", clock=clock)
     icon = Icon(x=1, y=2, name="sun", color="#3cff5a")
     assert marquee.render(icon=icon).icon == icon
+
+
+PASSWORD = "correct-horse-battery"  # 21 chars * 4 px = 84 px, wider than a 32 px half-panel viewport
+
+
+def _half(clock):
+    return ScrollingRow(25, color="#a0a0a0", size="small", clock=clock, width=32, windowed=True)
+
+
+def test_a_windowed_row_that_fits_is_centered_in_its_own_width(clock):
+    # "abcd" is 16 px, so in a 32 px viewport it starts at x = 8.
+    assert _half(clock).render("abcd") == Text(x=8, y=25, text="abcd", color="#a0a0a0", size="small")
+
+
+def test_a_windowed_row_starts_with_the_first_characters_that_fit(clock):
+    row = _half(clock)
+    assert row.render(PASSWORD) == Text(x=0, y=25, text="correct-", color="#a0a0a0", size="small")
+    clock.advance(START_PAUSE_SECONDS - 0.1)
+    assert row.render(PASSWORD).text == "correct-"
+
+
+def test_a_windowed_row_scrolls_a_character_at_a_time_and_never_draws_outside_its_width(clock):
+    row = _half(clock)
+    seen = []
+    for _ in range(120):
+        text = row.render(PASSWORD)
+        assert text.x == 0
+        assert len(text.text) == 8  # 8 chars * 4 px = 32 px, the whole viewport and no more
+        seen.append(text.text)
+        clock.advance(0.1)
+    assert seen[0] == "correct-"
+    assert seen[-1] == PASSWORD[-8:]
+    # Every window is a slice of the text, so the characters come out in order and none is skipped.
+    assert all(window in PASSWORD for window in seen)
+    starts = [PASSWORD.index(window) for window in seen]
+    assert starts == sorted(starts)
+
+
+def test_a_windowed_row_ends_on_the_last_characters_and_then_finishes(clock):
+    row = _half(clock)
+    travel_seconds = (84 - 32) / SCROLL_SPEED
+    row.render(PASSWORD)
+    assert not row.finished()
+    _show(row, clock, PASSWORD, START_PAUSE_SECONDS + travel_seconds + 0.5)
+    assert row.render(PASSWORD).text == PASSWORD[-8:]
+    assert not row.finished()
+    _show(row, clock, PASSWORD, END_HOLD_SECONDS + 0.5)
+    assert row.finished()
+
+
+def test_a_windowed_row_of_exactly_its_width_does_not_scroll(clock):
+    row = _half(clock)
+    assert row.render("12345678") == Text(x=0, y=25, text="12345678", color="#a0a0a0", size="small")
+    assert row.finished()
