@@ -68,7 +68,7 @@ def test_tube_station_app_renders_the_eastbound_trains_via_fake_session():
     app = TubeStationApp("key", "940GZZLUSFS", "district", "eastbound")
     now = datetime(2024, 1, 1, 9, 0, 0, tzinfo=dt_timezone.utc)
     app.update(now, FakeTestSession())
-    assert [row.text for row in app.render(now).rows] == ["DIS 3M", "THEN 9M,21M"]
+    assert [row.text for row in app.render(now).rows] == ["DIS", "3M 9M 21M"]
 
 
 def test_github_grid_app_renders_the_canned_contributions_page():

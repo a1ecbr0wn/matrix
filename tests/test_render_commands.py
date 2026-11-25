@@ -3,6 +3,7 @@ from datetime import datetime, timezone as dt_timezone
 from matrix_apps.apps.local_clock import LocalClockApp
 from matrix_apps.apps.world_clock import WorldClockApp
 from matrix_apps.core.draw_commands import AppFrame, Text
+from matrix_apps.core.pixel_icons import centered_icon
 
 
 def test_local_clock_render_returns_expected_text_commands():
@@ -19,12 +20,15 @@ def test_local_clock_render_returns_expected_text_commands():
     ]
 
 
-def test_world_clock_render_returns_label_in_icon_slot_and_time_row():
+def test_world_clock_render_returns_a_clock_icon_the_label_and_the_time():
     app = WorldClockApp("America/New_York", "NY")
     # 2024-01-01 09:05 UTC -> New York is UTC-5 in January (EST) -> 04:05
     now = datetime(2024, 1, 1, 9, 5, 0, tzinfo=dt_timezone.utc)
     app.update(now, session=None)
     assert app.render(now) == AppFrame(
-        icon=Text(x=12, y=5, text="NY", color="#a0a0a0", size="small"),
-        rows=[Text(x=17, y=16, text="04:05", color="#3cff5a", size="large")],
+        icon=centered_icon("clock", "#3cff5a"),
+        rows=[
+            Text(x=28, y=16, text="NY", color="#a0a0a0", size="small"),
+            Text(x=17, y=24, text="04:05", color="#3cff5a", size="large"),
+        ],
     )

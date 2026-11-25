@@ -83,13 +83,15 @@ different options, such as one `bus` entry per route.
 
 ### world_clock
 
-The time in another city, with the label in the icon area.
+The time in another city: your label in small light grey over the time in large
+green, with an analogue clock icon at the top right.
 
 ```json
 {"type": "world_clock", "tz": "America/New_York", "label": "NY"}
 ```
 
-`tz` is a timezone name from the list above; `label` is the short text shown.
+`tz` is a timezone name from the list above; `label` is the short text shown
+above the time.
 Needs no key and no network.
 
 ### weather
@@ -138,8 +140,11 @@ grey. Uses TfL; `api_keys.tfl` optional. Refreshes every 30 seconds.
 
 ### tube_station
 
-The next trains of one line at one station, heading one way: the soonest on the
-first row, up to three later ones on the second.
+The next trains of one line at one station, heading one way: your label small on
+the first row, and under it the minutes of the soonest train and up to three
+later ones large (`3M 9M 15M`, fewer if they do not fit). Both rows are in the
+line's colour, as in `tube_status` (white for the Northern line, whose own
+colour is black).
 
 ```json
 {
