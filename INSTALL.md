@@ -168,6 +168,32 @@ MBEDTLS_ERR_X509` means a TLS certificate problem, and `render:` (every 30
 seconds) shows the frame rate. A traceback at start-up usually means a missing
 library or a bad `config.json` value; the error names the setting.
 
+### Logging the console to a file
+
+`screen` shows the console only while it is open, and only to you. To keep a
+record that survives resets and crashes, and that you or another tool can
+`tail`, run the logger from a checkout (it needs `pyserial` from
+`requirements-dev.txt`; keep the log outside the repository, as it can hold
+URLs and error text, and in a place only you can read; the logger creates it
+readable by you alone):
+
+```sh
+.venv/bin/python scripts/console_log.py "$TMPDIR/matrix-console.log" &
+tail -F "$TMPDIR/matrix-console.log"
+```
+
+Each line gets a timestamp. The board's window title, which says whether
+`code.py` is running, done or crashed, is written as a `# status:` line when it
+changes, and the logger writes `-- disconnected --` and reconnects by itself
+when the board resets or is unplugged. The file rolls over at local midnight:
+the day that has ended is kept as `matrix-console.log.YYYY-MM-DD`, and only the
+last 5 days are kept (`--keep N` changes that). Use `tail -F`, which follows the
+name through a roll; `tail -f` stays on the renamed file. The logger opens the
+port exclusively, so a second logger fails to open it instead of sharing the
+bytes, but `screen` does not take the same lock: close it first (see above) and
+stop the logger (`kill %1`, or Ctrl-C if it runs in the foreground) before
+opening `screen` again.
+
 If the board reports `Too many display busses`, press Reset once.
 
 ## Updating later

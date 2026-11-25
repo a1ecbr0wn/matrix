@@ -141,10 +141,10 @@ grey. Uses TfL; `api_keys.tfl` optional. Refreshes every 30 seconds.
 ### tube_station
 
 The next trains of one line at one station, heading one way: your label small on
-the first row, and under it the minutes of the soonest train and up to three
-later ones large (`3M 9M 15M`, fewer if they do not fit). Both rows are in the
-line's colour, as in `tube_status` (white for the Northern line, whose own
-colour is black).
+the first row, and under it the minutes of the soonest train and as many later
+ones as fit large (`3M 9M 15M`: three trains at most, fewer when the minutes
+are longer). Both rows are in the line's colour, as in `tube_status` (white for
+the Northern line, whose own colour is black).
 
 ```json
 {

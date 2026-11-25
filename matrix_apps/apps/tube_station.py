@@ -9,7 +9,8 @@ from .tube_status import DEFAULT_LINE_COLOR, LINE_COLORS, NO_DATA_TEXT, REFRESH_
 
 # Longest label shown on the first row; a configured label beyond this is cut off.
 MAX_LABEL_LENGTH = 6
-# The soonest train and up to three later ones, listed together on the large row.
+# The soonest train and up to three later ones are kept. At most three fit the 64 px strip (the soonest and
+# up to two later), so render() drops the rest.
 KEPT_TRAINS = 4
 
 
@@ -81,8 +82,9 @@ class TubeStationApp(App):
         """Build the frame: the label small on the first row, and the minutes of the soonest train and the
         later ones large on the second, both in the line's colour as in the line status app.
 
-        Shows the no-data marquee when there are no arrivals. Trailing later trains are dropped until the
-        second row fits the panel width; the soonest is always kept.
+        Shows the no-data marquee when there are no arrivals. At most three trains fit the panel width (the
+        soonest and up to two later ones): trailing trains are dropped until the second row fits, and the soonest
+        is always kept.
         """
         icon = centered_icon("tfl_roundel", ROUNDEL_RED)
         if not self.arrivals:

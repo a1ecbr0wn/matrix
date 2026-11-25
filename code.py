@@ -1,3 +1,4 @@
+import gc
 import json
 import os
 import time
@@ -131,6 +132,13 @@ def main():
                     busy["render"] * 1000 / frames,
                     renderer.refresh_seconds * 1000 / frames,
                 )
+            )
+            # Heap headroom: free as the program runs, then after a collection, which reclaims garbage not yet freed.
+            free_running = gc.mem_free()
+            gc.collect()
+            log(
+                "memory: %d KB free (%d KB after collecting), %d KB in use"
+                % (free_running // 1024, gc.mem_free() // 1024, gc.mem_alloc() // 1024)
             )
             frames = 0
             frames_since = last_tick
