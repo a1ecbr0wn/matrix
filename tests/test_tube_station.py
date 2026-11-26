@@ -4,7 +4,7 @@ import pytest
 
 from matrix_apps.apps.tube_station import TubeStationApp
 from matrix_apps.apps.tube_status import LINE_COLORS
-from matrix_apps.core.draw_commands import AppFrame, Icon, Text
+from matrix_apps.core.draw_commands import AppFrame, Icon, Text, text_pixel_width
 
 NOW = datetime(2024, 1, 1, 9, 0, 0, tzinfo=dt_timezone.utc)
 STATION = "940GZZLUSFS"
@@ -139,8 +139,14 @@ def test_a_given_label_replaces_the_default():
     assert _texts(_updated([_train(3)], label="SFS")) == ["SFS", "3M"]
 
 
-def test_a_long_label_is_cut_to_six_characters():
-    assert _texts(_updated([_train(3)], label="SOUTHFIELDS")) == ["SOUTHF", "3M"]
+def test_a_station_name_fits_the_label_row_uncut():
+    assert _texts(_updated([_train(3)], label="Southfields")) == ["Southfields", "3M"]
+
+
+def test_a_label_is_cut_to_the_sixteen_characters_that_fit_the_strip():
+    label = _texts(_updated([_train(3)], label="A" * 20))[0]
+    assert label == "A" * 16
+    assert text_pixel_width(label, "small") == 64
 
 
 def test_trailing_trains_are_dropped_to_fit_the_strip():

@@ -158,7 +158,7 @@ the Northern line, whose own colour is black).
 
 `station_id` is the TfL station id, `line_id` as for `tube_status`, `direction`
 the start of the platform name (`eastbound`, `westbound`, `northbound`,
-`southbound`; case ignored) and `label` up to six characters shown on the first
+`southbound`; case ignored) and `label` up to sixteen characters shown on the first
 row (default: the first three letters of the line). Uses TfL; `api_keys.tfl`
 optional. Refreshes every 30 seconds.
 
