@@ -12,8 +12,12 @@ from ..apps.wifi_qr import WifiQrApp
 
 
 def _build_world_clock(instance_config, api_keys, local_tz):
-    """Build a WorldClockApp, checking its tz with check_timezone (ValueError if unknown)."""
-    return WorldClockApp(check_timezone(instance_config["tz"]), instance_config["label"])
+    """Build a WorldClockApp, checking its tz with check_timezone (ValueError if unknown) and that its label is text."""
+    tz = check_timezone(instance_config["tz"])
+    label = instance_config["label"]
+    if not isinstance(label, str):  # render takes len() of it, which would fail in the display loop
+        raise ValueError("world_clock label must be text")
+    return WorldClockApp(tz, label)
 
 
 def _build_bus(instance_config, api_keys, local_tz):
@@ -108,13 +112,16 @@ FACTORIES = {
 
 
 def build_app(instance_config, api_keys, local_tz=None):
-    """Build one cycle entry. local_tz is the display's own timezone (the local
+    """Build one app entry. local_tz is the display's own timezone (the local
     clock's), for apps that render times and should match the clock beside them.
 
-    Raises ValueError for an unknown app type or an unknown timezone in the entry."""
+    An entry may carry an optional "name", which no app reads; config_validation uses it in error paths.
+
+    Raises ValueError with "Unknown app type: %r" for a type not in FACTORIES, for an unknown timezone in the
+    entry, or for a world_clock label that is not text. Raises KeyError for a missing required key, such as "type" or a setting the app needs."""
     app_type = instance_config["type"]
     try:
         factory = FACTORIES[app_type]
     except KeyError:
-        raise ValueError("Unknown app type in cycle entry: %r" % (app_type,))
+        raise ValueError("Unknown app type: %r" % (app_type,))
     return factory(instance_config, api_keys, local_tz)

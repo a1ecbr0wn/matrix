@@ -266,3 +266,10 @@ def test_build_wifi_qr_passes_security_and_hidden_to_the_payload():
     open_network = build_app({"type": "wifi_qr", "ssid": "Guest", "security": "nopass"}, API_KEYS).render(None).rows[-1].rows
     assert hidden != plain
     assert open_network != plain
+
+
+def test_a_name_in_the_entry_is_ignored_by_the_app():
+    named = build_app({"name": "ny", "type": "world_clock", "tz": "America/New_York", "label": "NY"}, API_KEYS)
+    plain = build_app({"type": "world_clock", "tz": "America/New_York", "label": "NY"}, API_KEYS)
+    assert type(named) is type(plain)
+    assert (named.tz_name, named.label) == (plain.tz_name, plain.label)

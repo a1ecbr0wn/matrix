@@ -377,3 +377,17 @@ def test_the_compositor_lights_the_border_and_leaves_the_dark_modules_unlit(
         )  # the ring inside it, light
     finally:
         pygame.display.quit()
+
+
+@pytest.mark.parametrize("ssid", ["bad\ud800name"])
+def test_an_ssid_that_cannot_be_encoded_is_a_value_error_that_does_not_echo_it(ssid):
+    with pytest.raises(ValueError) as caught:
+        wifi_payload(ssid, "longenough")
+    assert str(caught.value) == "wifi_qr ssid contains characters that cannot be encoded"
+
+
+def test_a_password_that_cannot_be_encoded_is_a_value_error_that_does_not_echo_it():
+    with pytest.raises(ValueError) as caught:
+        wifi_payload("Net", "secret-pass\ud800word")
+    assert str(caught.value) == "wifi_qr ssid or password contains characters that cannot be encoded"
+    assert "secret" not in str(caught.value)

@@ -23,15 +23,16 @@
     "national_rail": "optional_if_using_partner"
   },
 
-  "cycle": [
-    {"type": "trains", "from_station": "VIC", "to_station": "BMS"},
-    {"type": "world_clock", "tz": "America/New_York", "label": "NY"},
-    {"type": "bus", "stop_id": "490010xxx", "line": "94"},
-    {"type": "weather", "location": "London,UK"},
-    {"type": "tube_status", "line_id": "district"},
-    {"type": "tube_station", "station_id": "940GZZLUSFS", "line_id": "district", "direction": "eastbound", "label": "SFS"},
-    {"type": "football", "team_id": "134241", "team_label": "AFCW", "team_name": "AFC Wimbledon"},
+  "app": [
+    {"name": "vic-bms", "type": "trains", "from_station": "VIC", "to_station": "BMS"},
+    {"name": "new-york", "type": "world_clock", "tz": "America/New_York", "label": "NY"},
+    {"name": "bus-94", "type": "bus", "stop_id": "490010xxx", "line": "94"},
+    {"name": "london-weather", "type": "weather", "location": "London,UK"},
+    {"name": "district-line", "type": "tube_status", "line_id": "district"},
+    {"name": "southfields", "type": "tube_station", "station_id": "940GZZLUSFS", "line_id": "district", "direction": "eastbound", "label": "SFS"},
+    {"name": "afc-wimbledon", "type": "football", "team_id": "134241", "team_label": "AFCW", "team_name": "AFC Wimbledon"},
     {
+      "name": "holidays",
       "type": "countdown",
       "events": [
         {"name": "Christmas Day", "date": "12-25"},
@@ -39,8 +40,8 @@
         {"name": "Summer holiday", "date": "2027-07-10"}
       ]
     },
-    {"type": "wifi_qr", "ssid": "GuestNet", "password": "change-me-please"},
-    {"type": "github_grid", "username": "octocat", "mode": "strip"},
-    {"type": "github_grid", "username": "torvalds", "mode": "full"}
+    {"name": "guest-wifi", "type": "wifi_qr", "ssid": "GuestNet", "password": "change-me-please"},
+    {"name": "gh-strip", "type": "github_grid", "username": "octocat", "mode": "strip"},
+    {"name": "gh-full", "type": "github_grid", "username": "torvalds", "mode": "full"}
   ]
 }

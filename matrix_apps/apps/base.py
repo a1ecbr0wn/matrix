@@ -46,7 +46,7 @@ class App:
 
 def apply_schedule(app, instance_config):
     """Set cycle_seconds/active_days/active_start_hour/active_end_hour on `app` from
-    whichever of those optional keys are present in a `cycle` entry's instance_config."""
+    whichever of those optional keys are present in an `app` entry's instance_config."""
     app.cycle_seconds = instance_config.get("cycle_seconds")
     app.active_days = instance_config.get("active_days")
     app.active_start_hour = instance_config.get("active_start_hour")

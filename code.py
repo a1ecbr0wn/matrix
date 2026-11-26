@@ -5,7 +5,7 @@ import time
 
 from adafruit_bitmap_font import bitmap_font
 
-from matrix_apps.core.config import deep_merge_config
+from matrix_apps.core.config import app_entries, deep_merge_config
 from matrix_apps.core.clock import now_utc
 from matrix_apps.core.clock_config import load_local_clock
 from matrix_apps.core.log import log
@@ -36,7 +36,7 @@ def build_app_list(config):
     api_keys = config.get("api_keys", {})
     local_tz = load_local_clock(config).tz
     apps = []
-    for entry in config.get("cycle", []):
+    for entry in app_entries(config):
         app = build_app(entry, api_keys, local_tz)
         apply_schedule(app, entry)
         apps.append(app)

@@ -38,12 +38,16 @@ def wifi_payload(ssid, password, security="WPA", hidden=False):
     for a hidden network. The ssid limit is in UTF-8 bytes, the password limit is in characters, and the
     payload length, which includes the escaping backslashes, is in bytes. Raises ValueError, naming the
     problem, for a missing, non-string, empty or over-32-byte ssid, an unknown security, a WPA password that
-    is not 8 to 63 characters, a hidden value that is not a bool, or a payload over MAX_PAYLOAD_BYTES (the
-    message gives its length and the limit).
+    is not 8 to 63 characters, a hidden value that is not a bool, text that cannot be encoded as UTF-8 (the
+    message never quotes it), or a payload over MAX_PAYLOAD_BYTES (the message gives its length and the limit).
     """
     if not isinstance(ssid, str) or not ssid:
         raise ValueError("wifi_qr needs an 'ssid'")
-    if len(ssid.encode("utf-8")) > _MAX_SSID_BYTES:
+    try:
+        ssid_bytes = ssid.encode("utf-8")
+    except UnicodeError:  # a lone surrogate; the error's own text would quote the character
+        raise ValueError("wifi_qr ssid contains characters that cannot be encoded")
+    if len(ssid_bytes) > _MAX_SSID_BYTES:
         raise ValueError("wifi_qr ssid is longer than %d bytes" % _MAX_SSID_BYTES)
     if security not in _SECURITIES:
         raise ValueError(
@@ -66,7 +70,10 @@ def wifi_payload(ssid, password, security="WPA", hidden=False):
     if hidden:
         parts.append("H:true;")
     parts.append(";")
-    payload = "".join(parts).encode("utf-8")
+    try:
+        payload = "".join(parts).encode("utf-8")
+    except UnicodeError:  # a lone surrogate; the error's own text would quote part of the password
+        raise ValueError("wifi_qr ssid or password contains characters that cannot be encoded")
     if len(payload) > MAX_PAYLOAD_BYTES:
         raise _too_long(len(payload))
     return payload

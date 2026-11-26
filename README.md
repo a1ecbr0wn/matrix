@@ -26,7 +26,7 @@ Settings live in two files on the board's `CIRCUITPY` drive:
   "local_clock": {"tz": "Europe/London", "label": "LDN"},
   "display": {"brightness": 1.0, "color_mode": "RGB", "app_cycle_interval": 10},
   "api_keys": {"openweather": "...", "tfl": "...", "national_rail": "..."},
-  "cycle": [{"type": "weather", "location": "London,UK"}]
+  "app": [{"name": "london", "type": "weather", "location": "London,UK"}]
 }
 ```
 
@@ -47,9 +47,12 @@ Settings live in two files on the board's `CIRCUITPY` drive:
   between which the panel is blank. The window may wrap past midnight. `null`
   for no off window.
 - `api_keys`: Keys for the services the apps call; see each app.
-- `cycle`: The apps to show, in order.
+- `app`: The apps to show, in order; see [Settings every app
+  accepts](#settings-every-app-accepts). An older config that calls this list
+  `cycle` still loads, and the console logs a line saying so; a config with both
+  `app` and `cycle` is rejected.
 
-**Timezone names** (`local_clock.tz` and any `tz` in a cycle entry):
+**Timezone names** (`local_clock.tz` and any `tz` in an `app` entry):
 `America/Chicago`, `America/Denver`, `America/Los_Angeles`, `America/New_York`,
 `Asia/Dubai`, `Asia/Hong_Kong`, `Asia/Kolkata`, `Asia/Singapore`, `Asia/Tokyo`,
 `Australia/Sydney`, `Europe/Berlin`, `Europe/London`, `Europe/Paris`, `UTC`.
@@ -58,9 +61,13 @@ error naming it.
 
 ### Settings every app accepts
 
-Each entry in `cycle` is an object with a `type` and the options of that app,
+Each entry in `app` is an object with a `type` and the options of that app,
 plus these optional ones:
 
+- `name`: A name for this entry, so that a tool can refer to it by name and not
+  by its position in the list. Lowercase letters, digits and hyphens, starting
+  with a letter or digit, and unique within the list (`southfields`, `gh-strip`).
+  The app ignores it.
 - `cycle_seconds`: How long this app stays on screen, instead of
   `display.app_cycle_interval`.
 - `active_days`: Days the app is shown: a list such as `["MON", "TUE"]` or a
@@ -78,7 +85,7 @@ then the display moves on.
 
 ## Apps
 
-Every app is one entry in `cycle`. You may list an app more than once with
+Every app is one entry in `app`. You may list an app more than once with
 different options, such as one `bus` entry per route.
 
 ### world_clock
