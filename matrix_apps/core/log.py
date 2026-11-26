@@ -17,7 +17,7 @@ class LogBuffer:
     def __init__(self, capacity=LOG_CAPACITY, max_chars=LOG_LINE_CHARS):
         self.capacity = capacity
         self.max_chars = max_chars
-        self.boot = "".join("%02x" % byte for byte in os.urandom(4))
+        self.boot = "".join(f"{byte:02x}" for byte in os.urandom(4))
         self._entries = [None] * capacity
         self._next = 0
 
@@ -69,7 +69,7 @@ def log(message):
     uptime = int(time.monotonic())
     text = str(message)
     # The console is the primary channel, so it is written first and never depends on the buffer.
-    print("[%d] %s" % (uptime, text))
+    print(f"[{uptime}] {text}")
     BUFFER.append(uptime, text)
 
 

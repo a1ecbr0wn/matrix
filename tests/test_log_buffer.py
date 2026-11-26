@@ -7,7 +7,7 @@ from matrix_apps.core.log import LOG_CAPACITY, LOG_LINE_CHARS, FetchReport, LogB
 def _filled(count, capacity=LOG_CAPACITY):
     buffer = LogBuffer(capacity=capacity)
     for n in range(count):
-        buffer.append(n * 10, "line %d" % n)
+        buffer.append(n * 10, f"line {n}")
     return buffer
 
 
@@ -148,7 +148,7 @@ def test_log_accepts_a_message_that_is_not_a_string(capsys, mocker, message):
     buffer = LogBuffer()
     mocker.patch.object(log, "BUFFER", buffer)
     log.log(message)
-    assert capsys.readouterr().out.endswith("%s\n" % (message,))
+    assert capsys.readouterr().out.endswith(f"{message}\n")
     assert buffer.read()["lines"][0]["text"] == str(message)
 
 

@@ -365,3 +365,22 @@ def test_schedule_problems_are_reported_even_when_the_entry_has_no_type():
 
 def test_a_type_that_is_not_text_is_reported_not_raised():
     assert validate_config(_config({"type": ["weather"]})) == [("app[0]", "has a value of the wrong type")]
+
+
+@pytest.mark.parametrize("token", ["x" * 16, "a-long-enough-shared-secret"])
+def test_a_usable_control_token_is_valid(token):
+    assert validate_config(_config(control_api={"token": token, "port": 5000})) == []
+
+
+@pytest.mark.parametrize(("token", "message"), [("short", "must be at least 16 characters"), ("x" * 15, "must be at least 16 characters"), (5, "must be text"), (None, "must be text")])
+def test_a_control_token_that_is_not_usable_is_an_error_since_the_api_would_not_start(token, message):
+    assert validate_config(_config(control_api={"token": token})) == [("control_api.token", message)]
+
+
+def test_a_control_api_without_a_token_is_valid_since_the_api_is_then_simply_off():
+    assert validate_config(_config(control_api={"port": 5000})) == []
+
+
+@pytest.mark.parametrize("port", [True, "5000", 0, 70000, -1, 5.5, None])
+def test_a_control_port_that_is_not_a_port_number_is_an_error(port):
+    assert validate_config(_config(control_api={"port": port})) == [("control_api.port", "must be a whole number from 1 to 65535")]

@@ -8,6 +8,8 @@ from .schedule import DAY_NAMES, check_night
 
 _SECTIONS = ("local_clock", "display", "api_keys", "control_api")
 _NAME_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789-"
+# The shortest control_api.token the board will start the API with.
+MIN_TOKEN_CHARS = 16
 _HOSTNAME_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"
 _HOSTNAME_RULE = "must be 1 to 63 letters, digits and hyphens, and not start or end with a hyphen"
 _NAME_RULE = "must be lowercase letters, digits and hyphens, starting with a letter or digit"
@@ -58,8 +60,8 @@ def validate_config(config):
     valid and not used by an earlier entry, "app.southfields". When the list is under the old key "cycle", the
     prefix is "cycle" instead, as in "cycle[2]" or "cycle.southfields". A configuration that is not an object gives
     the single path "". Errors come in this order: non-object sections and a bad hostname, local_clock, display,
-    the app list (both keys present, or not a list), then each entry in list order, with its name checked first, then
-    its schedule keys, then its type and settings. Each entry is built through build_app, so the app's own checks run:
+    control_api (token and port, see _check_control_api), the app list (both keys present, or not a list), then each
+    entry in list order, with its name checked first, then its schedule keys, then its type and settings. Each entry is built through build_app, so the app's own checks run:
     a ValueError message is returned unchanged, a missing setting gives "is required" at its path, a value of the wrong
     type (TypeError, AttributeError, IndexError, OverflowError) gives "has a value of the wrong type", text that cannot
     be encoded gives "has text that cannot be encoded", and a missing library gives "needs a library that is not
@@ -80,6 +82,7 @@ def validate_config(config):
             errors.append(("hostname", _HOSTNAME_RULE))
     local_tz = _check_local_clock(config, errors)
     _check_display(config, errors)
+    _check_control_api(config, errors)
     api_keys = config["api_keys"] if isinstance(config.get("api_keys"), dict) else {}
     _check_apps(config, api_keys, local_tz, errors)
     return errors
@@ -105,6 +108,28 @@ def _check_local_clock(config, errors):
     except ValueError as error:
         errors.append(("local_clock.tz", str(error)))
         return None
+
+
+def _check_control_api(config, errors):
+    """Add the problems with control_api.token and control_api.port to errors.
+
+    A token, when there is one, must be text of at least MIN_TOKEN_CHARS characters, since the board does not start
+    the API with a shorter one; no token at all is valid and leaves the API off. A port must be a whole number from
+    1 to 65535.
+    """
+    control = config.get("control_api")
+    if not isinstance(control, dict):
+        return
+    if "token" in control:
+        token = control["token"]
+        if not isinstance(token, str):
+            errors.append(("control_api.token", "must be text"))
+        elif len(token) < MIN_TOKEN_CHARS:
+            errors.append(("control_api.token", f"must be at least {MIN_TOKEN_CHARS} characters"))
+    if "port" in control:
+        port = control["port"]
+        if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535:
+            errors.append(("control_api.port", "must be a whole number from 1 to 65535"))
 
 
 def _check_display(config, errors):
@@ -146,7 +171,7 @@ def _check_apps(config, api_keys, local_tz, errors):
         return
     first_with_name = {}
     for index, entry in enumerate(entries):
-        position = "%s[%d]" % (key, index)
+        position = f"{key}[{index}]"
         if not isinstance(entry, dict):
             errors.append((position, "must be an object"))
             continue
@@ -156,10 +181,10 @@ def _check_apps(config, api_keys, local_tz, errors):
             if not _valid_name(name):
                 errors.append((position + ".name", _NAME_RULE))
             elif name in first_with_name:
-                errors.append((position + ".name", "is already the name of %s" % first_with_name[name]))
+                errors.append((position + ".name", f"is already the name of {first_with_name[name]}"))
             else:
                 first_with_name[name] = position
-                label = "%s.%s" % (key, name)
+                label = f"{key}.{name}"
         _check_schedule(entry, label, errors)
         if "type" not in entry:
             errors.append((label + ".type", "is required"))
@@ -170,7 +195,7 @@ def _check_apps(config, api_keys, local_tz, errors):
             errors.append((label, "has text that cannot be encoded"))
         except KeyError as error:
             if error.args:
-                errors.append(("%s.%s" % (label, error.args[0]), "is required"))
+                errors.append((f"{label}.{error.args[0]}", "is required"))
             else:
                 errors.append((label, "is missing a required setting"))
         except ValueError as error:
@@ -179,7 +204,7 @@ def _check_apps(config, api_keys, local_tz, errors):
             errors.append((label, "has a value of the wrong type"))
         except ImportError as error:
             library = getattr(error, "name", None)
-            errors.append((label, "needs a library that is not installed" + (": %s" % library if library else "")))
+            errors.append((label, "needs a library that is not installed" + (f": {library}" if library else "")))
 
 
 def _check_schedule(entry, label, errors):

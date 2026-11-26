@@ -1,11 +1,15 @@
 import gc
-import json
 import os
+import sys
 import time
 
+import supervisor
+import wifi
 from adafruit_bitmap_font import bitmap_font
 
-from matrix_apps.core.config import app_entries, deep_merge_config
+from matrix_apps.core.config import app_entries, hostname_of
+from matrix_apps.core.config_store import load_startup_config
+from matrix_apps.core.config_validation import validate_config
 from matrix_apps.core.clock import now_utc
 from matrix_apps.core.clock_config import load_local_clock
 from matrix_apps.core.log import log
@@ -18,33 +22,43 @@ from matrix_apps.core.schedule import check_night
 from matrix_apps.hardware.display_setup import build_display
 from matrix_apps.hardware.network import connect_wifi, get_requests_session, get_socket_pool, sync_ntp
 from matrix_apps.hardware.renderer import Renderer
-from matrix_apps.hardware.control_api import build_control_api
+from matrix_apps.hardware.control_api import build_control_api, poll_safely, start_api
+from matrix_apps.hardware.discovery import start_mdns
 from matrix_apps.apps.local_clock import LocalClockApp
 
-CONFIG_PATH = "/config.json"
-
-
-def load_base_config():
-    try:
-        with open(CONFIG_PATH, "r") as f:
-            return json.load(f)
-    except OSError:
-        return {}
+# The control API port when control_api.port is not set.
+DEFAULT_CONTROL_PORT = 5000
 
 
 def build_app_list(config):
+    """Build the app objects for the configured entries, in list order, each with its schedule applied.
+
+    Each app's config_name is its entry's name, or else its type; GET /v1/status reports it as current_app.
+    Raises ValueError when the app list is malformed (see app_entries).
+    """
     api_keys = config.get("api_keys", {})
     local_tz = load_local_clock(config).tz
     apps = []
     for entry in app_entries(config):
         app = build_app(entry, api_keys, local_tz)
         apply_schedule(app, entry)
+        # What GET /v1/status reports as the app on screen: the entry's name, else its type.
+        app.config_name = entry.get("name") or entry["type"]
         apps.append(app)
     return apps
 
 
 def main():
-    config = load_base_config()
+    """Run the board: start Wi-Fi, NTP, the apps and the display, then loop forever.
+
+    Display settings are checked before Wi-Fi is started, so a bad one raises ValueError at start-up. The control API
+    is served on its port and advertised over mDNS only when build_control_api returns a server and start_api succeeds;
+    otherwise it stays off and the board runs without it. Each pass of the loop serves pending requests with
+    poll_safely, reloads the board if a request asked for it, updates and renders the apps, and every 30 s logs frame
+    timing and memory use. Does not return.
+    """
+    # config.json, or config.json.bak when that cannot be used, or a clock-only configuration when neither can.
+    config, config_state, config_error = load_startup_config(validate_config)
     # Checked first so a typo stops the board before it spends time on Wi-Fi and NTP.
     color_mode = check_color_mode(config.get("display", {}).get("color_mode", "RGB"))
     brightness = check_brightness(config.get("display", {}).get("brightness", 1.0))
@@ -56,10 +70,10 @@ def main():
         log(line)
 
     ssid = os.getenv("CIRCUITPY_WIFI_SSID")
-    connect_wifi(ssid, os.getenv("CIRCUITPY_WIFI_PASSWORD"), config.get("hostname"))
-    log("wifi: connected to %s, %s" % (ssid, os_getenv_ip()))
+    connect_wifi(ssid, os.getenv("CIRCUITPY_WIFI_PASSWORD"), hostname_of(config))
+    log(f"wifi: connected to {ssid}, {os_getenv_ip()}")
     sync_ntp()
-    log("ntp: synced, UTC %s" % now_utc().isoformat())
+    log(f"ntp: synced, UTC {now_utc().isoformat()}")
 
     font_small = bitmap_font.load_font("/fonts/3x5.bdf")
     font_large = bitmap_font.load_font("/fonts/5x7.bdf")
@@ -88,13 +102,36 @@ def main():
 
     session = get_requests_session()
 
-    def on_config_changed(new_config):
-        config.clear()
-        config.update(new_config)
+    # Set by request_reload() and read by the loop, which reloads the board once it sees it set.
+    reload_requested = {"now": False}
+
+    def request_reload():
+        """Ask for a reload; the main loop makes it once the answer that asked for it has been sent."""
+        reload_requested["now"] = True
+
+    def status():
+        """Return the board state for GET /v1/status: the CircuitPython version, uptime_s, free_kb, current_app,
+        config_state and config_error. current_app is None when no app is on screen or it has no name."""
+        shown = cycler.current_app(now_utc())
+        return {
+            "circuitpython": ".".join(str(part) for part in sys.implementation.version),
+            "uptime_s": int(time.monotonic()),
+            "free_kb": gc.mem_free() // 1024,
+            "current_app": getattr(shown, "config_name", None),
+            "config_state": config_state,
+            "config_error": config_error,
+        }
 
     control_api_config = config.get("control_api", {})
-    server = build_control_api(config, control_api_config.get("token"), on_config_changed, get_socket_pool())
-    server.start(str(os_getenv_ip()))
+    port = control_api_config.get("port", DEFAULT_CONTROL_PORT)
+    server = build_control_api(
+        config, control_api_config.get("token"), get_socket_pool(), status=status, request_reload=request_reload
+    )
+    _mdns_server = None
+    if server is not None and start_api(server, str(os_getenv_ip()), port):
+        _mdns_server = start_mdns(wifi.radio, hostname_of(config), port)  # kept so the advertisement lasts
+    else:
+        server = None
 
     last_tick = time.monotonic()
     frames = 0
@@ -102,7 +139,12 @@ def main():
     busy = {"update": 0.0, "tick": 0.0, "render": 0.0}
     while True:
         now = now_utc()
-        server.poll()
+        if server is not None:
+            poll_safely(server)
+            # Acted on after poll() has returned, so the answer that asked for it has been sent.
+            if reload_requested["now"]:
+                log("control: reloading")
+                supervisor.reload()
 
         started = time.monotonic()
         if not renderer.root_group.hidden:
@@ -124,21 +166,16 @@ def main():
         if last_tick - frames_since >= 30:
             seconds = last_tick - frames_since
             log(
-                "render: %.1f frames/s; per frame, update %d ms, tick %d ms, render %d ms (of which refresh %d ms)"
-                % (
-                    frames / seconds,
-                    busy["update"] * 1000 / frames,
-                    busy["tick"] * 1000 / frames,
-                    busy["render"] * 1000 / frames,
-                    renderer.refresh_seconds * 1000 / frames,
-                )
+                f"render: {frames / seconds:.1f} frames/s; per frame, update {int(busy['update'] * 1000 / frames)} ms,"
+                f" tick {int(busy['tick'] * 1000 / frames)} ms, render {int(busy['render'] * 1000 / frames)} ms"
+                f" (of which refresh {int(renderer.refresh_seconds * 1000 / frames)} ms)"
             )
             # Heap headroom: free as the program runs, then after a collection, which reclaims garbage not yet freed.
             free_running = gc.mem_free()
             gc.collect()
             log(
-                "memory: %d KB free (%d KB after collecting), %d KB in use"
-                % (free_running // 1024, gc.mem_free() // 1024, gc.mem_alloc() // 1024)
+                f"memory: {free_running // 1024} KB free ({gc.mem_free() // 1024} KB after collecting),"
+                f" {gc.mem_alloc() // 1024} KB in use"
             )
             frames = 0
             frames_since = last_tick
@@ -148,8 +185,7 @@ def main():
 
 
 def os_getenv_ip():
-    import wifi
-
+    """The board's IPv4 address, as reported by wifi.radio."""
     return wifi.radio.ipv4_address
 
 
