@@ -1,0 +1,15 @@
+//! matrixctl: administer a Matrix display over its control API.
+
+pub mod app_cmds;
+pub mod cli;
+pub mod client;
+pub mod config_edit;
+pub mod discover;
+pub mod log_follow;
+pub mod output;
+pub mod path;
+pub mod settings;
+pub mod versions;
+
+#[cfg(test)]
+pub(crate) mod testing;
