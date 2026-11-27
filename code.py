@@ -111,10 +111,11 @@ def main():
 
     def status():
         """Return the board state for GET /v1/status: the CircuitPython version, uptime_s, free_kb, current_app,
-        config_state and config_error. current_app is None when no app is on screen or it has no name."""
+        config_state and config_error. current_app is the config_name of the app on screen, or None when no
+        configured app is shown."""
         shown = cycler.current_app(now_utc())
         return {
-            "circuitpython": ".".join(str(part) for part in sys.implementation.version),
+            "circuitpython": ".".join(str(part) for part in sys.implementation.version[:3]),
             "uptime_s": int(time.monotonic()),
             "free_kb": gc.mem_free() // 1024,
             "current_app": getattr(shown, "config_name", None),

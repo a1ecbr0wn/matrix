@@ -8,6 +8,10 @@ import pytest
 from matrix_apps.core.config_store import ConfigWriteError
 from matrix_apps.core.log import LogBuffer
 
+READ_ONLY = (
+    "the flash is read-only: the drive is set up for editing from a computer "
+    "(usb_edit, or the button held at power-up)"
+)
 TOKEN = "a-long-enough-shared-secret"
 NEW_TOKEN = "another-long-enough-secret"
 
@@ -376,12 +380,12 @@ def test_a_configuration_without_a_control_api_section_is_refused_for_the_same_r
 
 
 def test_a_flash_that_a_computer_has_mounted_is_a_409_with_the_reason_and_no_reload(module):
-    harness = Harness(module, save_error=ConfigWriteError("the flash is read-only: a computer has the USB drive mounted"))
+    harness = Harness(module, save_error=ConfigWriteError(READ_ONLY))
     response = harness.call("PUT", "/v1/config", body=_masked_change())
     assert response.status[0] == 409
-    assert response.json() == {"error": "the flash is read-only: a computer has the USB drive mounted"}
+    assert response.json() == {"error": READ_ONLY}
     assert harness.reloads == 0
-    assert harness.logged == ["control: config not saved, the flash is read-only: a computer has the USB drive mounted"]
+    assert harness.logged == [f"control: config not saved, {READ_ONLY}"]
 
 
 def test_when_the_board_runs_a_fallback_the_broken_file_does_not_replace_the_backup(module):
@@ -596,6 +600,7 @@ def test_a_configuration_too_complex_to_check_is_a_400_and_not_a_crash(module, e
     response = harness.call("PUT", "/v1/config", body=_masked_change())
     assert response.status[0] == 400 and response.json() == {"error": "the configuration is too complex to check"}
     assert harness.saved == [] and harness.reloads == 0
+    assert f"control: config check failed ({type(error).__name__})" in harness.logged
 
 
 def test_the_catch_all_is_registered_after_every_other_route(harness):
@@ -605,12 +610,12 @@ def test_the_catch_all_is_registered_after_every_other_route(harness):
 
 
 def test_a_secret_put_back_into_the_candidate_is_never_in_a_422_answer_or_the_log(module):
-    secret = "wifi-password-secret-77"
+    secret = "tfl-key-secret-77"
     running = _running()
-    running["app"].append({"name": "guest-wifi", "type": "wifi_qr", "ssid": "x" * 60, "password": secret})
+    running["api_keys"]["tfl"] = secret
     harness = Harness(module, config=running)
     new = json.loads(_masked_change())
-    new["app"] = running["app"][:1] + [{"name": "guest-wifi", "type": "wifi_qr", "ssid": "x" * 60, "password": "<hidden>"}]
+    new["app"] = [{"name": "bad", "type": "weather", "location": "x" * 300}, {"name": "bad", "type": "weather"}]
     response = harness.call("PUT", "/v1/config", body=json.dumps(new))
     assert response.status[0] == 422
     assert secret not in response.body and all(secret not in line for line in harness.logged)

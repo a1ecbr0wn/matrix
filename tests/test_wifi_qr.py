@@ -346,6 +346,34 @@ def test_a_board_without_the_library_names_it(monkeypatch):
         WifiQrApp("Guest", "secret123")
 
 
+def test_the_code_is_made_on_the_first_render_and_not_when_the_app_is_built(mocker):
+    # Making the code recurses deeply, and the control API builds apps inside a request handler, where the
+    # board's small Python stack cannot take it.
+    made = mocker.patch("matrix_apps.apps.wifi_qr.qr_rows", wraps=qr_rows)
+    app = WifiQrApp("Guest", "secret123")
+    assert made.call_count == 0
+    first = app.render(None)
+    app.render(None)
+    assert made.call_count == 1
+    assert first.rows[-1].rows == qr_rows(wifi_payload("Guest", "secret123"))
+
+
+@pytest.mark.parametrize(
+    "error", [MemoryError(), RuntimeError("pystack exhausted"), IndexError("x"), ValueError("x"), TypeError("x")]
+)
+def test_a_code_that_cannot_be_made_is_left_out_and_logged_once_while_the_text_still_shows(mocker, capsys, error):
+    # An exception out of render would stop the board's main loop, and the saved configuration would stop it again
+    # on every reload, so the app shows the name and password without the code instead.
+    mocker.patch("matrix_apps.apps.wifi_qr.qr_rows", side_effect=error)
+    app = WifiQrApp("Guest", "secret12")
+    first = app.render(None)
+    second = app.render(None)
+    assert not any(isinstance(command, Grid) for command in first.rows + second.rows)
+    assert [command.text for command in first.rows if isinstance(command, Text)] == ["Guest", "secret12"]
+    lines = [line for line in capsys.readouterr().out.splitlines() if "wifi_qr" in line]
+    assert len(lines) == 1 and lines[0].endswith(f"wifi_qr: the code could not be made ({type(error).__name__})")
+
+
 def test_the_compositor_lights_the_border_and_leaves_the_dark_modules_unlit(
     monkeypatch,
 ):

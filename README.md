@@ -18,7 +18,11 @@ Settings live in two files on the board's `CIRCUITPY` drive:
   `CIRCUITPY_WIFI_PASSWORD`); see `settings.toml.example`.
 - `config.json` holds everything else; see `config.json.example` for every
   option. Changes take effect when the board reloads (save the file, or press
-  Ctrl-D in the console).
+  Ctrl-D in the console). To change it from another machine, see [Remote
+  control](#remote-control).
+
+The board keeps the drive read-only to your computer so that it can save the
+configuration itself; see [Editing over USB](#editing-over-usb).
 
 ```json
 {
@@ -31,6 +35,10 @@ Settings live in two files on the board's `CIRCUITPY` drive:
 ```
 
 - `hostname`: Network name the board uses on Wi-Fi. Optional.
+- `control_api`: The remote control API; see [Remote control](#remote-control).
+  `token` (at least 16 characters) switches it on, `port` defaults to 5000.
+- `usb_edit`: `true` keeps the drive writable from a computer; see [Editing over
+  USB](#editing-over-usb). Optional, default `false`.
 - `test_mode`: Present in the example file; the board does not read it.
 - `local_clock`: `tz` and `label` of the clock at the top of the panel.
   Required. `tz` must be one of the names below.
@@ -307,6 +315,103 @@ The weather app needs an OpenWeather key.
 A new key can take up to 2 hours to activate. Until it does, the console shows
 `weather_<location>: HTTP 401` and the panel shows "NO WEATHER DATA". The free
 plan allows 60 calls a minute, and the app makes about 144 a day.
+
+## Remote control
+
+With `control_api.token` set, the board serves an HTTP API on port 5000 (or
+`control_api.port`) and advertises itself as `<hostname>.local` and as the
+service `_matrix-display._tcp`. It is meant for the local network and sends the
+token in clear text, so reach it from elsewhere through a tunnel, not by opening
+the port. Without a token of at least 16 characters the API does not start.
+
+Every request carries `Authorization: Bearer <token>`; a missing or wrong token
+gets `401` and nothing else. Everything is under `/v1/`; `GET /versions` is the
+one path without a version.
+
+| Request | What it does |
+| --- | --- |
+| `GET /v1/status` | API version, CircuitPython version, uptime, free memory, the app on screen, `config_state` (`ok` or `fallback`) and why |
+| `GET /v1/config` | The running configuration with the secrets shown as `"<hidden>"` |
+| `PUT /v1/config` | Replace the whole configuration: it is checked first, saved with the old one kept as `config.json.bak`, and the board reloads |
+| `GET /v1/log` | The last 100 log lines, with `since`, `limit` and `boot` to carry on from a point |
+| `POST /v1/reload` | Reload the board |
+
+The secrets are `api_keys.*` and `control_api.token`. They are never returned.
+Send `"<hidden>"` back in a `PUT` to keep the stored value, or a new value to
+replace it.
+
+A `PUT` is answered with `422` and every problem named by its path when the
+configuration is invalid, `409` when the flash cannot be written, `400` when the
+body is not JSON and `413` over 32 KB. If the saved `config.json` cannot be
+loaded at start-up the board uses `config.json.bak` and says so on `/v1/status`;
+if that fails too it runs the clock alone with the same token, so you can still
+replace the configuration over the network. `curl` needs `-H "Expect:"` on a
+`PUT` over 1 KB, because the board's HTTP server does not support `Expect:
+100-continue`.
+
+### `matrixctl`
+
+`cli/` holds `matrixctl`, a command-line tool for the API (`cargo build
+--release` in `cli/`, or `cargo install --path cli`). It needs the board's URL
+and token, from `--url`, `MATRIXCTL_URL` and `MATRIXCTL_TOKEN`, or from
+`~/.config/matrixctl/config.toml` (under `%USERPROFILE%` on Windows) with `url`,
+`token` or `token_cmd` (a command that prints the token, run with `sh -c`, or
+`cmd /C` on Windows). `config edit` opens `$VISUAL`, else `$EDITOR`, else a
+default editor for the platform (`notepad` on Windows). With no URL it browses
+for a board and uses the only one it finds. On macOS the terminal needs Local
+Network permission (System Settings, Privacy & Security) for discovery and for
+reaching the board.
+
+```sh
+matrixctl discover                 # list the boards on the network
+matrixctl status
+matrixctl config show              # secrets are masked
+matrixctl config get app.london.location
+matrixctl config set app.london.location '"Paris,FR"'
+matrixctl config edit              # opens $EDITOR on the whole configuration
+matrixctl config validate file.json
+matrixctl config push file.json    # replace the configuration
+matrixctl app list                 # apps are addressed by their `name`
+matrixctl log show
+matrixctl log follow               # carries on across reloads
+matrixctl reload
+```
+
+Every command takes `--json` for scripts. `config set`, `edit`, `push` and the
+`app` commands check the new configuration with the board before saving, then
+wait for the board to come back, so a bad value is refused and nothing changes.
+Give each app entry a `name` (letters, digits and `-`) so that commands refer to
+it by name; `matrixctl app name <index> <name>` names an existing one.
+
+### Editing over USB
+
+CircuitPython makes the flash read-only to the board whenever USB power is
+attached, which would stop the API saving. `boot.py` therefore gives the flash
+to the board, and a computer then sees the `CIRCUITPY` drive as read-only: you
+can read from it, but copying files to it fails. `boot.py` runs only on a power
+cycle or Reset, not on the reload that follows a save, so copy it over, then
+unplug and replug the board.
+
+To change files from a computer, make the drive writable by any of these:
+
+- Set `"usb_edit": true` in `config.json` (with `matrixctl config set usb_edit
+  true`), then power-cycle the board. Set it back to `false` to let the API
+  save again.
+- Hold the board's UP button while it powers up. The button is on the board
+  itself; with the board in a case this may mean opening it.
+- A `config.json` the board cannot read at power-up (missing, not valid JSON or
+  not an object) also leaves the drive writable, so a damaged file can never
+  lock you out.
+- Safe mode: double-click Reset (the status LED turns yellow). `boot.py` does
+  not run in safe mode, so the drive is writable.
+- The serial console (see [Debugging on the board](#debugging-on-the-board)):
+  press a key to enter the REPL; the board holds the flash there, so
+  `import os; os.remove("/boot.py")` removes the file, and a power cycle gives
+  the drive back to the computer for good.
+
+While the drive is writable from a computer the board cannot save, and `PUT
+/v1/config` answers `409` with "the flash is read-only". Reading the status,
+configuration and log works either way.
 
 ## Debugging on the board
 

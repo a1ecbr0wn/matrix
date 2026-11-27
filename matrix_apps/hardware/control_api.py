@@ -97,13 +97,14 @@ def _read_json(request):
         return None, _json_error(request, (400, "Bad Request"), "the body must be JSON")
 
 
-def _check_candidate(request, running, validate):
+def _check_candidate(request, running, validate, log_line):
     """Read a configuration from the body, put the unchanged secrets back and check it.
 
-    Returns (config, errors, answer): answer is the 400 or 413 to send when the body cannot be read, or the 400 with
-    "the configuration is too complex to check" when restoring or checking it raises RuntimeError or MemoryError; else
-    None. errors is the list of (path, message) problems, empty when the configuration is acceptable. A missing or
-    short control_api.token is reported as well, since the API could not start without one.
+    Returns (config, errors, answer). answer is the 400 or 413 to send when the body cannot be read, or the 400 with
+    "the configuration is too complex to check" when restoring or checking it raises RuntimeError or MemoryError (the
+    error type is logged); otherwise None, and config and errors are None when answer is set. errors is the list of
+    (path, message) problems, empty when the configuration is acceptable. A missing or short control_api.token is
+    reported as well, since the API could not start without one.
     """
     body, answer = _read_json(request)
     if answer is not None:
@@ -113,7 +114,8 @@ def _check_candidate(request, running, validate):
         # A placeholder that could not be restored would also fail the checks on the value, so report it once.
         restore_paths = [path for path, _message in errors]
         errors = errors + [error for error in validate(config) if error[0] not in restore_paths]
-    except (RuntimeError, MemoryError):  # a configuration nested too deeply, or too large for the heap
+    except (RuntimeError, MemoryError) as error:  # a configuration nested too deeply, or too large for the heap
+        log_line(f"control: config check failed ({type(error).__name__})")
         return None, None, _json_error(request, (400, "Bad Request"), "the configuration is too complex to check")
     if isinstance(config, dict) and not any(path == "control_api.token" for path, _message in errors):
         control = config.get("control_api")
@@ -199,10 +201,10 @@ def build_control_api(
     """Serve the control API for the running `config`, or return None when `token` is not usable.
 
     Every request to a path the server routes needs `Authorization: Bearer <token>`; without it, or with another
-    token, the answer is 401 with no body. The library itself answers 404 with no token to "/" (which the catch-all
-    does not match) and to methods outside the list below; those answers carry nothing. When `token` is not text of
-    at least MIN_TOKEN_CHARS characters the API does not start: one line saying why is logged (never the token) and
-    None is returned. Otherwise the configured Server is returned, not started.
+    token, the answer is 401 with no body. A request the server has no route for, such as one to "/" (which the
+    catch-all does not match) or one with a method outside the list below, gets the library's bare 404 and no token
+    check. When `token` is not text of at least MIN_TOKEN_CHARS characters the API does not start: one line saying why
+    is logged (never the token) and None is returned. Otherwise the configured Server is returned, not started.
 
     The paths are /versions and, under /v1: GET /status, GET and PUT /config, POST /config/validate, POST /reload
     and GET /log. Any other path or method answers 404 with the versions served, after the token check. `config` is
@@ -210,8 +212,9 @@ def build_control_api(
     `status()` returns a dict with circuitpython, uptime_s, free_kb, current_app, config_state and config_error,
     to which /status adds api_version and boot. `save(config, backup=True)` writes a configuration and raises
     ConfigWriteError when it cannot. `request_reload()` is called by the handler to ask for a reload; the board
-    reloads once the answer has been sent. `validate(config)` returns a list of (path, message). `log_buffer` is what /log serves, and
-    `log_line` logs the outcome of each change, and `clock` times the limit on repeated failure lines. socket_pool is the socketpool.SocketPool the server listens on.
+    reloads once the answer has been sent. `validate(config)` returns a list of (path, message). `log_buffer` is what /log serves,
+    `log_line` logs a line, and `clock` times the limit on repeated failure lines. `socket_pool` is the
+    socketpool.SocketPool the server listens on.
 
     A handler that raises OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError or MemoryError is
     answered 500 {"error": "the request failed"}, and its type is logged through the same rate limit as poll_safely.
@@ -268,7 +271,7 @@ def build_control_api(
 
         A body that is not JSON gets 400, and one over MAX_BODY_BYTES gets 413.
         """
-        _candidate, errors, answer = _check_candidate(request, config, validate)
+        _candidate, errors, answer = _check_candidate(request, config, validate, log_line)
         if answer is not None:
             return answer
         if errors:
@@ -281,12 +284,12 @@ def build_control_api(
 
         The body is a whole configuration, in which a secret that is still "<hidden>" keeps its running value. A
         configuration with problems gets 422 and every problem, and nothing is written. One the flash will not take
-        gets 409 and the running configuration is unchanged; only if the final rename fails and the old file cannot
-        be put back does a complete config.json.new stay, to be used at the next start. A body that is not JSON
-        gets 400, and one over MAX_BODY_BYTES gets 413. Otherwise the answer is 200 {"applied": true, "reloading": true} and the reload is requested once the new file is saved.
+        gets 409 and the running configuration is unchanged. If the final rename fails, a complete config.json.new is
+        kept for the next start. A body that is not JSON gets 400, and one over MAX_BODY_BYTES gets 413. Otherwise the
+        answer is 200 {"applied": true, "reloading": true}, and the reload is requested once the new file is saved.
         When the board runs a fallback, the file it failed to load does not replace the backup.
         """
-        candidate, errors, answer = _check_candidate(request, config, validate)
+        candidate, errors, answer = _check_candidate(request, config, validate, log_line)
         if answer is not None:
             return answer
         if errors:

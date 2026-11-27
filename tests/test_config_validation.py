@@ -384,3 +384,13 @@ def test_a_control_api_without_a_token_is_valid_since_the_api_is_then_simply_off
 @pytest.mark.parametrize("port", [True, "5000", 0, 70000, -1, 5.5, None])
 def test_a_control_port_that_is_not_a_port_number_is_an_error(port):
     assert validate_config(_config(control_api={"port": port})) == [("control_api.port", "must be a whole number from 1 to 65535")]
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_usb_edit_accepts_true_and_false(value):
+    assert validate_config(_config(usb_edit=value)) == []
+
+
+@pytest.mark.parametrize("value", ["yes", 1, None, []])
+def test_usb_edit_must_be_true_or_false(value):
+    assert ("usb_edit", "must be true or false") in validate_config(_config(usb_edit=value))

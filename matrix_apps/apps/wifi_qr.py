@@ -1,5 +1,6 @@
 from ..core.draw_commands import AppFrame, Grid
 from ..core.layout import MATRIX_HEIGHT, MATRIX_WIDTH, ROW1_Y, ROW2_Y
+from ..core.log import log
 from ..core.marquee import ScrollingRow
 from .base import App
 
@@ -16,6 +17,9 @@ _MIN_PASSWORD_CHARS = 8
 _MAX_PASSWORD_CHARS = 63
 _SECURITIES = ("WPA", "nopass")
 _SPECIAL_CHARS = '\\;,":'
+# What making the code can raise besides a bad payload: running out of memory or of the Python stack, or a failure
+# inside the library.
+_CODE_ERRORS = (MemoryError, RuntimeError, ValueError, TypeError, IndexError)
 
 
 def _too_long(length):
@@ -121,36 +125,38 @@ _LIGHT = "#ffffff"
 class WifiQrApp(App):
     """A QR code on the right of the panel that a phone camera reads to join a WiFi network.
 
-    Dark modules are left unlit and the light modules and a one-module border are white, one pixel per
-    module. Under the clock on the left it shows the network's name and its password as text, in the small font and
-    as configured, so a guest can type them if the camera cannot read the code; text too wide for that half scrolls. It needs no network and no key;
-    the code is made once, when the app is built, and is drawn unchanged on every frame.
+    Dark modules are left unlit and the light modules and a one-module border are white, one pixel per module.
+    On the left it shows the network's name and, for WPA, its password as text in the small font, so a guest can
+    type them if the camera cannot read the code. Text too wide for the left half scrolls. The app needs no network
+    and no key. The code is made once, on the first render, and drawn unchanged on every frame. If it cannot be
+    made, a failure is logged once and the code is left out; the name and password still show.
     """
 
     dot_color = "#3cff5a"
 
     def __init__(self, ssid, password, security="WPA", hidden=False):
-        """Build the code for a network: ssid (up to 32 UTF-8 bytes), password (8 to 63 characters, needed for
-        WPA and ignored for nopass), security ("WPA" or "nopass") and hidden (a bool).
+        """Set up the code for a network; the code itself is made on the first render.
+
+        ssid is up to 32 UTF-8 bytes, password is 8 to 63 characters (needed for WPA, ignored for nopass), security is
+        "WPA" or "nopass", and hidden is a bool.
 
         Raises ValueError for an invalid entry or one too long for the panel (see wifi_payload), and ImportError
         if the adafruit_miniqr library is not installed.
         """
         self.name = "wifi_qr"
-        rows = qr_rows(wifi_payload(ssid, password, security, hidden))
-        size = len(rows)
-        grid = Grid(
-            x=_HALF_WIDTH + (_HALF_WIDTH - size) // 2,
-            y=(MATRIX_HEIGHT - size) // 2,
-            rows=rows,
-            colors=[None, _LIGHT],
-        )
+        self._payload = wifi_payload(ssid, password, security, hidden)
+        # Fails here, as it would when the code is made, if the library is missing; the code itself is made on first
+        # use, since making it recurses deeper than the board's Python stack allows inside a request handler.
+        from adafruit_miniqr import QRCode  # noqa: F401
+
+        self._grid = None
+        # Set when the code could not be made, so that it is not tried, or logged, on every frame.
+        self._code_failed = False
         # The name, then (for WPA) the password, as typed. Each is a row that scrolls a character at a time
         # inside the left half when it is wider than that, so it never runs behind the code.
         self._rows = [(self._label_row(ROW1_Y + 1, "#3cff5a"), ssid)]
         if security == "WPA":
             self._rows.append((self._label_row(ROW2_Y + 1, "#a0a0a0"), password))
-        self._grid = grid
         self.scroll_rows = tuple(row for row, _ in self._rows)
 
     @staticmethod
@@ -163,13 +169,36 @@ class WifiQrApp(App):
     def update(self, now, session):
         """Nothing to fetch: the code is fixed by the configuration."""
 
+    def _code_grid(self):
+        """The Grid of the code, made on the first call and kept, or None when it could not be made.
+
+        A failure (see _CODE_ERRORS) is logged once, as `wifi_qr: the code could not be made (<error type>)`, and
+        the call then returns None without trying again, so the app still shows the name and password.
+        """
+        if self._grid is None and not self._code_failed:
+            try:
+                rows = qr_rows(self._payload)
+            except _CODE_ERRORS as error:
+                self._code_failed = True
+                log(f"wifi_qr: the code could not be made ({type(error).__name__})")
+                return None
+            size = len(rows)
+            self._grid = Grid(
+                x=_HALF_WIDTH + (_HALF_WIDTH - size) // 2,
+                y=(MATRIX_HEIGHT - size) // 2,
+                rows=rows,
+                colors=[None, _LIGHT],
+            )
+        return self._grid
+
     def render(self, now):
         """The name and (for WPA) the password on the left, the code on the right.
 
         Text that does not fit beside the code scrolls (see ScrollingRow); the code is the same Grid on every
-        call. now is not used.
+        call, and is left out when it could not be made (see _code_grid). now is not used.
         """
+        grid = self._code_grid()
         return AppFrame(
             icon=None,
-            rows=[row.render(text) for row, text in self._rows] + [self._grid],
+            rows=[row.render(text) for row, text in self._rows] + ([grid] if grid is not None else []),
         )

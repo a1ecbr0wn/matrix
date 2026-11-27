@@ -68,14 +68,16 @@ needed either.
 
 From a checkout of this repository, copy these onto `CIRCUITPY`:
 
-- `code.py`
+- `code.py` and `boot.py` (`boot.py` lets the board save its own configuration
+  and makes the drive read-only to your computer; see [Editing over
+  USB](README.md#editing-over-usb) before you copy it)
 - the `matrix_apps` folder: only the `core`, `apps` and `hardware` folders and
   `matrix_apps/__init__.py`. Leave out `simulator` (it needs pygame and does not
   run on the board), `tests` and every `__pycache__`.
 - the `fonts` folder (`3x5.bdf` and `5x7.bdf`).
 
 ```sh
-cp code.py /Volumes/CIRCUITPY/
+cp code.py boot.py /Volumes/CIRCUITPY/
 cp -R fonts /Volumes/CIRCUITPY/
 mkdir -p /Volumes/CIRCUITPY/matrix_apps
 cp matrix_apps/__init__.py /Volumes/CIRCUITPY/matrix_apps/
@@ -123,6 +125,10 @@ display options and the apps you want. Every key is described in
 so replace them with real values or delete those lines. Its `wifi_qr` entry is
 a placeholder too: put your guest network's name and password in it, or delete
 the entry, or the panel shows a code for a network that does not exist.
+
+`control_api.token` is the password for the remote control API (see
+[README.md](README.md#remote-control)): a random string of at least 16
+characters, for example `openssl rand -hex 24`. Without it the API stays off.
 
 Do not publish `config.json` or `settings.toml`: they hold your keys and Wi-Fi
 password.
@@ -201,6 +207,13 @@ If the board reports `Too many display busses`, press Reset once.
 Edit the file in the repository, copy it over the same path on `CIRCUITPY`, and
 watch the console. The board reloads when the copy finishes.
 
+Once `boot.py` is on the board, the drive is read-only to your computer and the
+copy fails. Make it writable first (set `usb_edit` to `true`, or hold UP at
+power-up, or the other ways in [Editing over
+USB](README.md#editing-over-usb)), power-cycle the board, copy, then set
+`usb_edit` back to `false` and power-cycle again. Change `config.json` itself
+over the network with `matrixctl` instead.
+
 ## Troubleshooting
 
 - Panel stays dark: Panel not powered (the USB port alone cannot drive it), or
@@ -211,6 +224,11 @@ watch the console. The board reloads when the copy finishes.
   `matrix_apps` folder was not copied
 - `NO ... DATA` on an app: The fetch is failing; the console line for that app
   says why
+- Copying to `CIRCUITPY` fails with a read-only error: `boot.py` has given the
+  flash to the board; see [Editing over USB](README.md#editing-over-usb)
+- `PUT /v1/config` answers `409`: the drive is set up for editing from a
+  computer (`usb_edit` is `true`, the button was held, or `config.json` could
+  not be read at power-up); fix that and power-cycle the board
 - Wi-Fi never connects: 5 GHz-only network, or a wrong SSID or password in
   `settings.toml`
 

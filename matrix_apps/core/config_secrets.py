@@ -1,3 +1,9 @@
+"""Masking of the secrets in the configuration, for the control API.
+
+The secrets are api_keys.<each> and control_api.token. A wifi_qr password is not a secret: the panel shows it as text,
+so anyone who can see the panel can read it, and it is not masked.
+"""
+
 # What the control API sends in place of a secret, and accepts back to mean "leave it as it is".
 HIDDEN = "<hidden>"
 
@@ -11,34 +17,19 @@ def _copy(value):
     return value
 
 
-def _entries(config):
-    """The app entries as (list key, list), reading "app" or else the old name "cycle", or (None, [])."""
-    for key in ("app", "cycle"):
-        if isinstance(config.get(key), list):
-            return key, config[key]
-    return None, []
-
-
 def _slots(config):
-    """Every place a secret can be: (container, key, path, kind, entry index) for each one that exists.
+    """Every place a secret can be: (container, key, path) for each one that exists.
 
-    The secrets are api_keys.<each>, control_api.token and the password of a wifi_qr entry. kind is "key" for the
-    first two and "entry" for a password; for an entry, the index is its position in the list, and the path names it
-    by its name when it has a valid text name and by its position otherwise.
+    The secrets are api_keys.<each> and control_api.token. A wifi_qr password is not one: the panel shows it to anyone
+    who can see the panel.
     """
     slots = []
     api_keys = config.get("api_keys")
     if isinstance(api_keys, dict):
-        slots.extend((api_keys, key, "api_keys." + key, "key", None) for key in list(api_keys))
+        slots.extend((api_keys, key, "api_keys." + key) for key in list(api_keys))
     control = config.get("control_api")
     if isinstance(control, dict) and "token" in control:
-        slots.append((control, "token", "control_api.token", "key", None))
-    list_key, entries = _entries(config)
-    for index, entry in enumerate(entries):
-        if isinstance(entry, dict) and entry.get("type") == "wifi_qr" and "password" in entry:
-            name = entry.get("name")
-            label = f"{list_key}.{name}" if isinstance(name, str) and name else f"{list_key}[{index}]"
-            slots.append((entry, "password", label + ".password", "entry", index))
+        slots.append((control, "token", "control_api.token"))
     return slots
 
 
@@ -51,34 +42,18 @@ def mask_config(config):
     if not isinstance(config, dict):
         return config
     masked = _copy(config)
-    for container, key, _path, _kind, _index in _slots(masked):
+    for container, key, _path in _slots(masked):
         if container[key] not in (None, ""):
             container[key] = HIDDEN
     return masked
 
 
-def _running_secret(running, slot_kind, key, path, entry, index):
-    """The value the running configuration holds for a secret, or None when it holds none.
-
-    A key secret is looked up by its path. A wifi_qr password is looked up in the running entry with the same name,
-    or, when the new entry has no name, in the running entry at the same position if that has no name and is also a
-    wifi_qr entry.
-    """
+def _running_secret(running, path):
+    """The value the running configuration holds for the secret at path, or None when it holds none."""
     if not isinstance(running, dict):
         return None
-    if slot_kind == "key":
-        section = running.get("api_keys" if path.startswith("api_keys.") else "control_api")
-        return section.get(key) if isinstance(section, dict) else None
-    _list_key, entries = _entries(running)
-    name = entry.get("name")
-    if isinstance(name, str) and name:
-        matches = [e for e in entries if isinstance(e, dict) and e.get("name") == name and e.get("type") == "wifi_qr"]
-        return matches[0].get("password") if matches else None
-    if index < len(entries):
-        same = entries[index]
-        if isinstance(same, dict) and not same.get("name") and same.get("type") == "wifi_qr":
-            return same.get("password")
-    return None
+    section = running.get("api_keys" if path.startswith("api_keys.") else "control_api")
+    return section.get(path.split(".", 1)[1]) if isinstance(section, dict) else None
 
 
 def restore_hidden(new, running):
@@ -92,10 +67,10 @@ def restore_hidden(new, running):
         return new, []
     restored = _copy(new)
     errors = []
-    for container, key, path, kind, index in _slots(restored):
+    for container, key, path in _slots(restored):
         if container[key] != HIDDEN:
             continue
-        value = _running_secret(running, kind, key, path, container, index)
+        value = _running_secret(running, path)
         if value in (None, ""):
             errors.append((path, "has no value to keep"))
         else:

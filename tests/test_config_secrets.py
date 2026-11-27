@@ -19,11 +19,11 @@ def _config():
     }
 
 
-def test_mask_hides_every_secret_that_is_set():
+def test_mask_hides_every_key_and_the_token_but_not_a_wifi_qr_password():
     masked = mask_config(_config())
     assert masked["api_keys"] == {"tfl": HIDDEN, "owm": HIDDEN}
     assert masked["control_api"] == {"token": HIDDEN, "port": 5000}
-    assert [entry.get("password") for entry in masked["app"]] == [HIDDEN, None, HIDDEN]
+    assert [entry.get("password") for entry in masked["app"]] == ["wifi-secret", None, "other-secret"]
 
 
 def test_mask_leaves_everything_else_as_it_was():
@@ -51,9 +51,9 @@ def test_mask_copes_with_a_configuration_that_is_not_the_usual_shape(config):
     assert mask_config(config) == config
 
 
-def test_mask_reads_the_old_list_name_too():
-    config = {"cycle": [{"type": "wifi_qr", "ssid": "G", "password": "secret-pw"}]}
-    assert mask_config(config)["cycle"][0]["password"] == HIDDEN
+def test_mask_does_not_hide_a_wifi_qr_password_because_the_panel_shows_it_anyway():
+    config = {"cycle": [{"type": "wifi_qr", "ssid": "G", "password": "guest-pw"}]}
+    assert mask_config(config) == config
 
 
 def test_mask_of_something_that_is_not_an_object_is_returned_unchanged():
@@ -72,49 +72,17 @@ def test_restore_takes_a_new_value_for_a_secret_that_is_changed():
     running = _config()
     new = mask_config(running)
     new["api_keys"]["tfl"] = "brand-new"
-    new["app"][0]["password"] = "new-wifi-pass"
     restored, errors = restore_hidden(new, running)
     assert errors == []
     assert restored["api_keys"] == {"tfl": "brand-new", "owm": "owm-secret"}
-    assert restored["app"][0]["password"] == "new-wifi-pass"
-
-
-def test_restore_finds_a_named_entry_after_it_has_moved():
-    running = _config()
-    new = mask_config(running)
-    new["app"][0], new["app"][1] = new["app"][1], new["app"][0]  # guest-wifi moves from first to second
-    restored, errors = restore_hidden(new, running)
-    assert errors == []
-    assert restored["app"][1]["password"] == "wifi-secret"
-    assert restored["app"][2]["password"] == "other-secret"
-
-
-def test_restore_cannot_match_an_entry_without_a_name_that_has_moved():
-    running = _config()
-    new = mask_config(running)
-    new["app"][0], new["app"][2] = new["app"][2], new["app"][0]  # the unnamed entry is now first
-    _, errors = restore_hidden(new, running)
-    assert errors == [("app[0].password", "has no value to keep")]
-
-
-def test_restore_matches_an_entry_without_a_name_by_its_position_when_it_is_the_same_kind():
-    running = _config()
-    restored, errors = restore_hidden(mask_config(running), running)
-    assert errors == [] and restored["app"][2]["password"] == "other-secret"
 
 
 def test_restore_refuses_a_placeholder_that_has_nothing_to_stand_for():
     running = _config()
     new = mask_config(running)
     new["api_keys"]["brand-new-key"] = HIDDEN
-    new["app"][1] = {"type": "wifi_qr", "ssid": "N", "password": HIDDEN}
-    new["app"].append({"name": "unknown", "type": "wifi_qr", "ssid": "U", "password": HIDDEN})
     _, errors = restore_hidden(new, running)
-    assert errors == [
-        ("api_keys.brand-new-key", "has no value to keep"),
-        ("app[1].password", "has no value to keep"),
-        ("app.unknown.password", "has no value to keep"),
-    ]
+    assert errors == [("api_keys.brand-new-key", "has no value to keep")]
 
 
 def test_restore_refuses_a_placeholder_for_the_token_when_there_is_no_token_running():
@@ -142,21 +110,3 @@ def test_restore_copes_with_input_that_is_not_the_usual_shape(new):
     assert errors == [] and restored == new
 
 
-def test_restore_paths_use_the_old_list_name_when_that_is_what_was_sent():
-    new = {"cycle": [{"name": "w", "type": "wifi_qr", "ssid": "S", "password": HIDDEN}]}
-    _, errors = restore_hidden(new, {})
-    assert errors == [("cycle.w.password", "has no value to keep")]
-
-
-def test_a_placeholder_for_an_entry_without_a_name_is_not_filled_from_a_different_kind_of_entry_at_that_position():
-    running = {"app": [{"type": "weather", "password": "not-a-wifi-password"}]}
-    new = {"app": [{"type": "wifi_qr", "ssid": "S", "password": HIDDEN}]}
-    _, errors = restore_hidden(new, running)
-    assert errors == [("app[0].password", "has no value to keep")]
-
-
-def test_a_placeholder_for_a_named_entry_is_not_filled_from_a_running_entry_of_another_kind_with_that_name():
-    running = {"app": [{"name": "w", "type": "weather", "password": "not-a-wifi-password"}]}
-    new = {"app": [{"name": "w", "type": "wifi_qr", "ssid": "S", "password": HIDDEN}]}
-    _, errors = restore_hidden(new, running)
-    assert errors == [("app.w.password", "has no value to keep")]

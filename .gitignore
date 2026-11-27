@@ -17,3 +17,21 @@ __pycache__/
 
 # OS cruft
 .DS_Store
+
+# matrixctl
+cli/target
+
+# Rust (matrixctl in cli/)
+Cargo.lock
+CHANGELOG.md
+/target
+
+# IDE
+.vscode/
+.idea/
+.zed/
+*.iml
+
+# Checksums
+*.sha
+*.md5

@@ -59,12 +59,13 @@ def validate_config(config):
     A path names the setting, such as "display.brightness", "app[2].station_id" or, for an app entry whose name is
     valid and not used by an earlier entry, "app.southfields". When the list is under the old key "cycle", the
     prefix is "cycle" instead, as in "cycle[2]" or "cycle.southfields". A configuration that is not an object gives
-    the single path "". Errors come in this order: non-object sections and a bad hostname, local_clock, display,
-    control_api (token and port, see _check_control_api), the app list (both keys present, or not a list), then each
-    entry in list order, with its name checked first, then its schedule keys, then its type and settings. Each entry is built through build_app, so the app's own checks run:
-    a ValueError message is returned unchanged, a missing setting gives "is required" at its path, a value of the wrong
-    type (TypeError, AttributeError, IndexError, OverflowError) gives "has a value of the wrong type", text that cannot
-    be encoded gives "has text that cannot be encoded", and a missing library gives "needs a library that is not
+    the single path "". Errors come in this order: non-object sections, a bad hostname, a usb_edit that is not true
+    or false, local_clock, display, control_api (token and port, see _check_control_api), the app list (both keys
+    present, or not a list), then each entry in list order, with its name checked first, then its schedule keys,
+    then its type and settings. Each entry is built through build_app, so the app's own checks run: a ValueError
+    message is returned unchanged, a missing setting gives "is required" at its path, a value of the wrong type
+    (TypeError, AttributeError, IndexError, OverflowError) gives "has a value of the wrong type", text that cannot be
+    encoded gives "has text that cannot be encoded", and a missing library gives "needs a library that is not
     installed".
     No exception text other than a ValueError's is returned, since it can quote a value. A host without
     adafruit_miniqr reports a wifi_qr entry as missing the library. The configuration is not changed.
@@ -80,6 +81,8 @@ def validate_config(config):
             errors.append(("hostname", "must be text"))
         elif config["hostname"] and not _valid_hostname(config["hostname"]):
             errors.append(("hostname", _HOSTNAME_RULE))
+    if "usb_edit" in config and not isinstance(config["usb_edit"], bool):
+        errors.append(("usb_edit", "must be true or false"))
     local_tz = _check_local_clock(config, errors)
     _check_display(config, errors)
     _check_control_api(config, errors)

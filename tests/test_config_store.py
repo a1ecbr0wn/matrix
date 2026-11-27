@@ -86,7 +86,7 @@ def test_a_flash_that_cannot_be_written_is_reported_and_leaves_the_files_as_they
     mocker.patch("builtins.open", refuse_writes)
     with pytest.raises(ConfigWriteError, match="read-only") as caught:
         save_config(OTHER, str(path))
-    assert "USB" in str(caught.value)
+    assert str(caught.value) == "the flash is read-only: the drive is set up for editing from a computer (usb_edit, or the button held at power-up)"
     mocker.stopall()
     assert _read(path) == GOOD
     assert sorted(os.listdir(tmp_path)) == ["config.json"]
