@@ -1,0 +1,216 @@
+---
+name: Release Binaries on Tag
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: cli
+
+jobs:
+  # Check the rust formatting
+  format:
+    name: Rust Format Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Rust Toolchain setup
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Format Check
+        run: cargo fmt --check
+
+  # Build the Linux release artifacts
+  release-tag-build-linux:
+    name: Build tag as a release - Linux
+    runs-on: ubuntu-latest
+    needs: format
+    strategy:
+      matrix:
+        RUST: [stable]
+        TARGET:
+          - x86_64-unknown-linux-gnu
+          - aarch64-unknown-linux-gnu
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Toolchain setup
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ matrix.RUST }}
+          target: ${{ matrix.TARGET }}
+
+      - name: Cross setup
+        run: cargo install cross
+
+      # The tests read the fixtures in ../tests/fixtures, which cross's container cannot see, so only the native
+      # target is tested.
+      - name: Test
+        if: matrix.TARGET == 'x86_64-unknown-linux-gnu'
+        run: cargo test
+
+      - name: Build
+        run: cross build --release --target=${{ matrix.TARGET }}
+
+      - name: Package Release
+        run: tar cvzf matrixctl-${{ matrix.TARGET }}.tar.gz --directory=target/${{ matrix.TARGET }}/release matrixctl
+
+      - name: Generate SHA checksum
+        run: shasum -a 256 -U matrixctl-${{ matrix.TARGET }}.tar.gz > matrixctl-${{ matrix.TARGET }}.sha
+
+      - name: Generate MD5 checksum
+        run: md5sum --tag matrixctl-${{ matrix.TARGET }}.tar.gz > matrixctl-${{ matrix.TARGET }}.md5
+
+      - name: Upload the artifact with the workflow run
+        uses: actions/upload-artifact@v4
+        with:
+          name: matrixctl-${{ matrix.TARGET }}-${{ github.ref_name }}
+          path: cli/matrixctl-${{ matrix.TARGET }}.*
+          retention-days: 1
+
+  # Build the MacOS release artifacts
+  release-tag-build-macos:
+    name: Build tag as a release - MacOS
+    runs-on: macos-latest
+    needs: format
+    strategy:
+      matrix:
+        RUST: [stable]
+        TARGET:
+          - x86_64-apple-darwin
+          - aarch64-apple-darwin
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Toolchain setup
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ matrix.RUST }}
+          target: ${{ matrix.TARGET }}
+
+      - name: Test
+        run: cargo test --target=${{ matrix.TARGET }}
+
+      - name: Build
+        run: cargo build --release --target=${{ matrix.TARGET }}
+
+      - name: Package Release
+        run: tar cvzf matrixctl-${{ matrix.TARGET }}.tar.gz --directory=target/${{ matrix.TARGET }}/release matrixctl
+
+      - name: Generate SHA checksum
+        run: shasum -a 256 -U matrixctl-${{ matrix.TARGET }}.tar.gz > matrixctl-${{ matrix.TARGET }}.sha
+
+      - name: Generate MD5 checksum
+        run: md5 matrixctl-${{ matrix.TARGET }}.tar.gz > matrixctl-${{ matrix.TARGET }}.md5
+
+      - name: Upload the artifact with the workflow run
+        uses: actions/upload-artifact@v4
+        with:
+          name: matrixctl-${{ matrix.TARGET }}-${{ github.ref_name }}
+          path: cli/matrixctl-${{ matrix.TARGET }}.*
+          retention-days: 1
+
+  # Build the Windows release artifacts
+  release-tag-build-windows:
+    name: Build tag as a release - Windows
+    runs-on: windows-latest
+    needs: format
+    strategy:
+      matrix:
+        RUST: [stable]
+        TARGET:
+          - x86_64-pc-windows-msvc
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Toolchain setup
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ matrix.RUST }}
+          target: ${{ matrix.TARGET }}
+
+      - name: Test
+        run: cargo test --target=${{ matrix.TARGET }}
+
+      - name: Build
+        run: cargo build --release --target=${{ matrix.TARGET }}
+
+      - name: Package Release
+        shell: pwsh
+        run: Compress-Archive -Path target/${{ matrix.TARGET }}/release/matrixctl.exe -DestinationPath matrixctl-${{ matrix.TARGET }}.zip
+
+      - name: Generate SHA checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash -Algorithm SHA256 matrixctl-${{ matrix.TARGET }}.zip).Hash.ToLower()
+          "$hash  matrixctl-${{ matrix.TARGET }}.zip" | Out-File -Encoding ascii matrixctl-${{ matrix.TARGET }}.sha
+
+      - name: Generate MD5 checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash -Algorithm MD5 matrixctl-${{ matrix.TARGET }}.zip).Hash.ToLower()
+          "MD5 (matrixctl-${{ matrix.TARGET }}.zip) = $hash" | Out-File -Encoding ascii matrixctl-${{ matrix.TARGET }}.md5
+
+      - name: Upload the artifact with the workflow run
+        uses: actions/upload-artifact@v4
+        with:
+          name: matrixctl-${{ matrix.TARGET }}-${{ github.ref_name }}
+          path: cli/matrixctl-${{ matrix.TARGET }}.*
+          retention-days: 1
+
+  # Package the artifacts as a release package
+  release-tag-package:
+    name: Package tag as a release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    needs:
+      - release-tag-build-linux
+      - release-tag-build-macos
+      - release-tag-build-windows
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Download all release artifacts from the workflow
+        uses: actions/download-artifact@v4
+
+      - name: Generate a changelog
+        uses: orhun/git-cliff-action@v4
+        id: git-cliff
+        with:
+          config: cliff.toml
+        env:
+          OUTPUT: CHANGELOG.md
+          GITHUB_REPO: ${{ github.repository }}
+
+      - name: Create CLI Release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: CHANGELOG.md
+          tag_name: "${{ github.ref_name }}"
+          name: "Release ${{ github.ref_name }}"
+          token: "${{ secrets.GITHUB_TOKEN }}"
+          files: |
+            LICENSE
+            **/matrixctl-*.*

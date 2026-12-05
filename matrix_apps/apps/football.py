@@ -67,7 +67,7 @@ class FootballApp(App):
     """Next fixture / live score for one configured team.
 
     Not tied to any specific team — any number of football instances, each with its
-    own team_id/team_label/team_name, may be configured (config.json's `cycle` list,
+    own team_id/team_label/team_name, may be configured (config.json's `app` list,
     see Matrix Specification.md §7).
 
     Polls TheSportsDB's free API, which needs no account or key header; team_id is the team's TheSportsDB id.

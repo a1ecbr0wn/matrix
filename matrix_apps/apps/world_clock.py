@@ -10,7 +10,7 @@ LABEL_COLOR = "#a0a0a0"
 
 
 class WorldClockApp(App):
-    """One world_clock cycle entry — any number of instances may be configured."""
+    """One world_clock app entry — any number of instances may be configured."""
 
     dot_color = "#3cff5a"
 

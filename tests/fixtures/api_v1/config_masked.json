@@ -1,0 +1,7 @@
+{
+  "hostname": "matrix-display",
+  "local_clock": {"tz": "Europe/London", "label": "LDN"},
+  "api_keys": {"tfl": "<hidden>"},
+  "control_api": {"token": "<hidden>", "port": 5000},
+  "app": [{"name": "london", "type": "weather", "location": "London,UK"}]
+}
