@@ -181,6 +181,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # git-cliff lists the closed pull requests; on a private repository that needs this permission, and without it
+      # git-cliff panics on the 403.
+      pull-requests: read
     needs:
       - release-tag-build-linux
       - release-tag-build-macos
