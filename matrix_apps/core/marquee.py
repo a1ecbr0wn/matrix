@@ -28,6 +28,8 @@ class ScrollingRow:
     ):
         """A row at y whose viewport is `width` pixels wide from the panel's left edge (the whole panel by default).
 
+        color is a "#rrggbb" string, size is "small" or "large", and clock is as for ScrollState.
+
         With windowed=True the row never draws outside its viewport: wide text scrolls a whole character at a
         time, and each frame draws only the characters that fit, so it can sit beside a picture without being
         clipped. width should then be a multiple of the size's character advance.
@@ -47,6 +49,12 @@ class ScrollingRow:
         self._end_drawn = None  # when the end of the text was first drawn
 
     def render(self, text):
+        """Return the Text command for text this frame, advancing the scroll by the clock.
+
+        A change of text starts a new scroll. The first frame that draws the end of the text records the time,
+        which finished() uses for the end hold. A windowed row that scrolls returns only the characters inside its
+        viewport, at x=0.
+        """
         if text != self._text:
             self._text = text
             self._scroll = ScrollState(text_pixel_width(text, self.size), self.width, clock=self._clock)
@@ -77,11 +85,14 @@ class NoDataMarquee:
     while data is missing pass it via the icon parameter."""
 
     def __init__(self, text, y=ROW1_Y, color="#a0a0a0", size="small", clock=time.monotonic_ns):
+        """Set up the placeholder `text` as a ScrollingRow at y, with the given color, size and clock."""
         self.text = text
         self.row = ScrollingRow(y, color, size, clock=clock)
 
     def render(self, icon=None):
+        """Return an AppFrame holding the placeholder row, and icon (None for no icon) in the icon area."""
         return AppFrame(icon=icon, rows=[self.row.render(self.text)])
 
     def finished(self):
+        """Whether the placeholder text has finished scrolling (see ScrollingRow.finished)."""
         return self.row.finished()

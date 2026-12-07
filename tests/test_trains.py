@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone as dt_timezone
 from matrix_apps.apps.trains import TrainsApp
 from matrix_apps.core.draw_commands import AppFrame, Icon, Text
 
+BOARD_URL = "https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS/api/20220120/GetDepartureBoard/%s"
 NOW = datetime(2024, 1, 1, 9, 0, 0, tzinfo=dt_timezone.utc)
 TRAIN_ICON = Icon(x=8, y=5, name="train", color="#a0a0a0")
 # "NO TRAIN DATA" is 52px in the small font — fits the 64px strip, renders
@@ -29,10 +30,12 @@ class FakeSession:
     def __init__(self, responses):
         self._responses = list(responses)
         self.calls = []
+        self.headers = []
 
     # Same signature as adafruit_requests.Session.get: no params argument.
-    def get(self, url):
+    def get(self, url, headers=None):
         self.calls.append(url)
+        self.headers.append(headers)
         response = self._responses.pop(0)
         if isinstance(response, Exception):
             raise response
@@ -59,14 +62,22 @@ def test_all_on_time_is_good():
     app = TrainsApp("key", "VIC", "BMS")
     app.update(NOW, session)
     assert app.status == "GOOD"
-    assert session.calls == ["https://huxley2.azurewebsites.net/departures/VIC/to/BMS?accessToken=key"]
+    assert session.calls == [BOARD_URL % "VIC" + "?filterCrs=BMS&filterType=to&numRows=5"]
 
 
-def test_update_without_api_key_omits_the_token_parameter():
+def test_the_api_key_is_sent_in_the_x_apikey_header_not_the_url():
+    session = FakeSession([_board("On time")])
+    app = TrainsApp("secret-key", "VIC", "BMS")
+    app.update(NOW, session)
+    assert session.headers == [{"x-apikey": "secret-key"}]
+    assert "secret-key" not in session.calls[0]
+
+
+def test_update_without_api_key_sends_no_header():
     session = FakeSession([_board("On time")])
     app = TrainsApp(None, "VIC", "BMS")
     app.update(NOW, session)
-    assert session.calls == ["https://huxley2.azurewebsites.net/departures/VIC/to/BMS"]
+    assert session.headers == [{}]
 
 
 def test_delayed_service_is_minor():

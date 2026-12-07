@@ -78,7 +78,7 @@ class FakeSession:
     def __init__(self, responses):
         self._responses = list(responses)
 
-    def get(self, url):
+    def get(self, url, headers=None):
         response = self._responses.pop(0)
         if isinstance(response, Exception):
             raise response

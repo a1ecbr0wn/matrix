@@ -114,9 +114,10 @@ display options and the apps you want. Every key is described in
 - TfL (bus, tube apps): `api_keys.tfl`, optional |
   [api-portal.tfl.gov.uk](https://api-portal.tfl.gov.uk/), the "500 Requests per
   min" product
-- National Rail (trains app): `api_keys.national_rail`, optional |
-  [raildata.org.uk](https://raildata.org.uk), only if the public Huxley2 service
-  rejects requests
+- National Rail (trains app): `api_keys.national_rail`, required for that app |
+  Free account at [raildata.org.uk](https://raildata.org.uk); subscribe to the
+  "Live Departure Board" product and use its consumer key (the secret is not
+  needed)
 - TheSportsDB (football app): none | uses the free public key
 - GitHub (github_grid app): none | reads the public contributions page
 

@@ -26,6 +26,10 @@ class ScrollState:
         end_hold=END_HOLD_SECONDS,
         clock=time.monotonic_ns,
     ):
+        """Start a scroll of a text_width-pixel label in a viewport_width-pixel viewport, beginning now.
+
+        speed is in pixels a second, and start_pause and end_hold are in seconds. clock is as for the class.
+        """
         self.text_width = text_width
         self.viewport_width = viewport_width
         self.speed = speed
@@ -35,6 +39,7 @@ class ScrollState:
         self._started = clock()
 
     def needs_scroll(self):
+        """Whether the text is wider than the viewport, so that it scrolls at all."""
         return self.text_width > self.viewport_width
 
     def restart(self):
@@ -42,9 +47,11 @@ class ScrollState:
         self._started = self._clock()
 
     def _elapsed(self):
+        """Seconds since the scroll started, from the difference of two clock readings in nanoseconds."""
         return (self._clock() - self._started) / 1e9
 
     def _travel(self):
+        """Pixels the text moves: text_width - viewport_width."""
         return self.text_width - self.viewport_width
 
     @property

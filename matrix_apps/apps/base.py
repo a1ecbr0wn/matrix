@@ -20,8 +20,8 @@ class App:
         raise NotImplementedError
 
     def scrolling_done(self):
-        """True when every scrolling row has shown its whole text (see core.marquee.ScrollingRow.finished),
-        so the cycler may move on once the app's slot time is up."""
+        """True when every scrolling row has shown its whole text (see core.marquee.ScrollingRow.finished), or there
+        are none. The cycler keeps the app on screen past its slot time until this is true."""
         return all(row.finished() for row in self.scroll_rows)
 
     def has_content(self, now):

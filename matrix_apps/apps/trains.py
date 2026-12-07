@@ -9,6 +9,10 @@ from ..core.status import status_color
 from .base import App
 
 REFRESH_INTERVAL = timedelta(seconds=30)
+# National Rail's Live Departure Board, through the Rail Data Marketplace gateway; the key goes in the x-apikey header.
+BOARD_URL = "https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS/api/20220120/GetDepartureBoard/"
+# The next few departures are enough to tell whether the route is running well.
+BOARD_ROWS = 5
 NO_DATA_TEXT = "NO TRAIN DATA"
 
 
@@ -28,8 +32,8 @@ def _bucket_from_services(services):
 
 class TrainsApp(App):
     """National Rail service status between two stations, bucketed to
-    GOOD/MINOR/SEVERE from the next scheduled departures (via the Huxley2
-    Darwin wrapper) — not verbatim disruption text."""
+    GOOD/MINOR/SEVERE from the next scheduled departures (from National Rail's
+    Live Departure Board on the Rail Data Marketplace) — not verbatim disruption text."""
 
     dot_color = "#3cff5a"
 
@@ -54,9 +58,10 @@ class TrainsApp(App):
         try:
             response = session.get(
                 build_url(
-                    "https://huxley2.azurewebsites.net/departures/%s/to/%s" % (self.from_station, self.to_station),
-                    {"accessToken": self.api_key},
-                )
+                    f"{BOARD_URL}{self.from_station}",
+                    {"filterCrs": self.to_station, "filterType": "to", "numRows": BOARD_ROWS},
+                ),
+                headers={"x-apikey": self.api_key} if self.api_key else {},
             )
             try:
                 status = response.status_code

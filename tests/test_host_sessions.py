@@ -4,9 +4,10 @@ import ssl
 import pytest
 
 from matrix_apps.core.http import HostSessions
-from matrix_apps.hardware.tls_roots import GTS_ROOT_R4, HOST_ROOTS
+from matrix_apps.hardware.tls_roots import GTS_ROOT_R1, GTS_ROOT_R4, HOST_ROOTS
 
 TFL = "api.tfl.gov.uk"
+RAIL_DATA = "api1.raildata.org.uk"
 
 
 class FakeSession:
@@ -90,9 +91,14 @@ def test_the_pinned_root_is_the_gts_root_r4_certificate():
     assert hashlib.sha256(der).hexdigest() == "349dfa4058c5e263123b398ae795573c4e1313c83fe68f93556cd5e8031b3c7d"
 
 
-def test_the_hosts_with_a_gts_chain_are_pinned_to_the_gts_root_r4_certificate():
-    # Both send a Google Trust Services chain cross-signed by GlobalSign, which the built-in bundle cannot verify.
-    assert HOST_ROOTS == {TFL: GTS_ROOT_R4, "www.thesportsdb.com": GTS_ROOT_R4}
+def test_the_gts_root_r1_certificate_is_the_one_google_publishes():
+    der = ssl.PEM_cert_to_DER_cert(GTS_ROOT_R1.strip())
+    assert hashlib.sha256(der).hexdigest() == "d947432abde7b7fa90fc2e6b59101b1280e0e1c7e4e40fa3c6887fff57a7f4cf"
+
+
+def test_the_hosts_with_a_gts_chain_are_pinned_to_the_root_their_chain_ends_in():
+    # Each sends a Google Trust Services chain cross-signed by GlobalSign, which the built-in bundle cannot verify.
+    assert HOST_ROOTS == {TFL: GTS_ROOT_R4, "www.thesportsdb.com": GTS_ROOT_R4, RAIL_DATA: GTS_ROOT_R1}
 
 
 def test_every_pinned_certificate_loads_into_an_ssl_context():

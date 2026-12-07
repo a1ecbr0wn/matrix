@@ -187,9 +187,9 @@ the next departures.
 {"type": "trains", "from_station": "VIC", "to_station": "BMS"}
 ```
 
-Both are three-letter station codes. Uses the public Huxley2 service for Darwin
-data, with no key needed; `api_keys.national_rail` is only for a Huxley2 that
-requires a token. Refreshes every 30 seconds.
+Both are three-letter station codes. Uses National Rail's Live Departure Board
+on the Rail Data Marketplace; `api_keys.national_rail` is required and is sent in
+the `x-apikey` header. Refreshes every 30 seconds.
 
 ### football
 

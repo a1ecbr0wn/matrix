@@ -162,7 +162,7 @@ def main():
         started = time.monotonic()
         renderer.render(now)
         busy["render"] += time.monotonic() - started
-        # Marquees move a fixed distance per frame, so the frame rate sets their speed.
+        # Marquees scroll by the clock, not per frame, so a low frame rate makes them jerky rather than slow.
         frames += 1
         if last_tick - frames_since >= 30:
             seconds = last_tick - frames_since

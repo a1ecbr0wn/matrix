@@ -139,7 +139,7 @@ FIXTURES = {
     "/Arrivals/": [BUS_ARRIVALS],
     "/Status": TUBE_STATUSES,
     "/StopPoint/": [STATION_ARRIVALS],
-    "huxley2.azurewebsites.net": TRAIN_BOARDS,
+    "raildata.org.uk": TRAIN_BOARDS,
     "thesportsdb.com": FOOTBALL_FIXTURES,
     "github.com": [CONTRIBUTIONS_PAGE],
 }

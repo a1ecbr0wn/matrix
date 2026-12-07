@@ -20,7 +20,7 @@
   "api_keys": {
     "tfl": "your_tfl_key_here",
     "openweather": "your_openweather_key_here",
-    "national_rail": "optional_if_using_partner"
+    "national_rail": "your_rail_data_marketplace_key_here"
   },
 
   "app": [
