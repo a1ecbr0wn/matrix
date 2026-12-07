@@ -70,6 +70,7 @@ def main():
     poll_safely, reloads the board if a request asked for it, updates and renders the apps, and every 30 s logs frame
     timing and memory use. Does not return.
     """
+    raise RuntimeError("deliberate failure to test the rollback of a broken release")
     # config.json, or config.json.bak when that cannot be used, or a clock-only configuration when neither can.
     config, config_state, config_error = load_startup_config(validate_config)
     # Checked first so a typo stops the board before it spends time on Wi-Fi and NTP.
