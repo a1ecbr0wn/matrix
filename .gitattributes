@@ -1,1 +1,2 @@
-tests/fixtures/** text eol=lf
+# Always check text out with LF, on every platform: the board and the release manifest hash the LF bytes.
+* text=auto eol=lf
