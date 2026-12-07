@@ -93,6 +93,7 @@ class Harness:
         self.config = _running() if config is None else config
         self.saved = []
         self.reloads = 0
+        self.reboots = 0
         self.update_requests = []
         self.update_state = update_state
         self.logged = []
@@ -105,6 +106,9 @@ class Harness:
 
         def request_reload():
             self.reloads += 1
+
+        def request_reboot():
+            self.reboots += 1
 
         def request_update(action):
             self.update_requests.append(action)
@@ -133,6 +137,7 @@ class Harness:
             object(),
             status=status,
             request_reload=request_reload,
+            request_reboot=request_reboot,
             request_update=request_update,
             save=save,
             **({"validate": validate} if validate else {}),
@@ -157,6 +162,7 @@ ROUTES = [
     ("PUT", "/v1/config"),
     ("POST", "/v1/config/validate"),
     ("POST", "/v1/reload"),
+    ("POST", "/v1/reboot"),
     ("POST", "/v1/update/check"),
     ("POST", "/v1/update/apply"),
     ("GET", "/v1/log"),
@@ -172,7 +178,7 @@ def test_a_request_without_the_right_token_is_refused_with_401_and_no_body(harne
     response = harness.call(method, path, token=token, body="{}")
     assert response.status[0] == 401
     assert response.body == ""
-    assert harness.saved == [] and harness.reloads == 0
+    assert harness.saved == [] and harness.reloads == 0 and harness.reboots == 0
 
 
 @pytest.mark.parametrize(
@@ -246,6 +252,7 @@ def test_the_served_paths_are_versions_and_those_under_v1_with_a_catch_all_last(
         "/v1/config",
         "/v1/config/validate",
         "/v1/reload",
+        "/v1/reboot",
         "/v1/update/check",
         "/v1/update/apply",
         "/v1/log",
@@ -579,7 +586,13 @@ def test_the_default_buffer_is_the_one_log_writes_to(module):
 
     log.log("written through log()")
     server = module.build_control_api(
-        _running(), TOKEN, object(), status=dict, request_reload=lambda: None, log_line=lambda line: None
+        _running(),
+        TOKEN,
+        object(),
+        status=dict,
+        request_reload=lambda: None,
+        request_reboot=lambda: None,
+        log_line=lambda line: None,
     )
     answer = server.routes[("/v1/log", "GET")](FakeRequest(token=TOKEN, query={"limit": "1"})).json()
     assert answer["lines"][-1]["text"] == "written through log()"
@@ -816,8 +829,31 @@ def test_the_reload_is_requested_before_the_outcome_is_logged_so_a_failing_log_c
             raise MemoryError
 
     harness.server = module.build_control_api(
-        harness.config, TOKEN, object(), status=lambda: {"config_state": "ok"}, request_reload=lambda: setattr(harness, "reloads", harness.reloads + 1), save=lambda config, backup=True: None, log_line=failing_log
+        harness.config, TOKEN, object(), status=lambda: {"config_state": "ok"}, request_reload=lambda: setattr(harness, "reloads", harness.reloads + 1), request_reboot=lambda: None, save=lambda config, backup=True: None, log_line=failing_log
     )
     harness.call("PUT", "/v1/config", body=_masked_change())
     assert harness.reloads == 1
     assert reloads_when_logged[0] == 1
+
+
+# --- reboot
+
+
+def test_a_reboot_request_is_answered_202_and_asks_for_one_reboot(harness):
+    response = harness.call("POST", "/v1/reboot")
+    assert response.status[0] == 202
+    assert response.json() == {"rebooting": True}
+    assert harness.reboots == 1 and harness.reloads == 0
+    assert harness.logged == ["control: reboot requested"]
+
+
+def test_reboot_takes_only_post(harness):
+    assert ("/v1/reboot", "GET") not in harness.server.routes
+
+
+def test_a_reboot_is_refused_while_an_installed_release_waits_to_confirm_itself(module):
+    harness = Harness(module, update_state="pending")
+    response = harness.call("POST", "/v1/reboot")
+    assert response.status[0] == 409
+    assert response.json() == {"error": "an installed release is waiting to confirm itself"}
+    assert harness.reboots == 0

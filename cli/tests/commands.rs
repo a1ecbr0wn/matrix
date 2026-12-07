@@ -126,6 +126,7 @@ fn board(extra: impl Fn(&Req) -> Option<(u16, String)> + Send + 'static) -> Hand
             ("POST", "/v1/config/validate") => fixture!("validate_ok"),
             ("PUT", "/v1/config") => fixture!("put_ok"),
             ("POST", "/v1/reload") => return (202, fixture!("reload").into()),
+            ("POST", "/v1/reboot") => return (202, fixture!("reboot").into()),
             ("POST", "/v1/update/check" | "/v1/update/apply") => {
                 return (202, fixture!("update_requested").into());
             }
@@ -252,6 +253,34 @@ fn a_newer_board_with_the_common_version_and_extra_fields_works() {
     let (code, out, _) = go(&stub, &deps(TOKEN_ENV), &["status"]);
     assert_eq!(code, 0, "{out}");
     assert!(stub.requests().contains(&"GET /v1/status".to_string()));
+}
+
+#[test]
+fn reboot_posts() {
+    let stub = Stub::start(board(|_| None));
+    let (code, out, _) = go(&stub, &deps(TOKEN_ENV), &["reboot"]);
+    assert_eq!(code, 0);
+    assert_eq!(out, "rebooting\n");
+    assert_eq!(stub.requests()[1], "POST /v1/reboot");
+}
+
+#[test]
+fn a_reboot_the_board_refuses_is_an_error_with_its_reason() {
+    let stub = Stub::start(board(|req| {
+        (req.path == "/v1/reboot").then(|| {
+            (
+                409,
+                r#"{"error":"an installed release is waiting to confirm itself"}"#.to_string(),
+            )
+        })
+    }));
+    let (code, out, err) = go(&stub, &deps(TOKEN_ENV), &["reboot"]);
+    assert_eq!(code, 1);
+    assert_eq!(out, "");
+    assert!(
+        err.contains("an installed release is waiting to confirm itself"),
+        "{err}"
+    );
 }
 
 #[test]

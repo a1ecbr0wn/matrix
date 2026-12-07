@@ -352,6 +352,7 @@ one path without a version.
 | `PUT /v1/config` | Replace the whole configuration: it is checked first, saved with the old one kept as `config.json.bak`, and the board reloads |
 | `GET /v1/log` | The last 100 log lines, with `since`, `limit` and `boot` to carry on from a point |
 | `POST /v1/reload` | Reload the board |
+| `POST /v1/reboot` | Reboot the board: a full reset that runs `boot.py` again, which a reload does not |
 | `POST /v1/update/check` | Ask the board to look for a newer release; answers `202`, or `409` with the reason |
 | `POST /v1/update/apply` | Ask the board to install the latest release now; answers `202`, or `409` with the reason |
 
@@ -397,6 +398,7 @@ matrixctl app list                 # apps are addressed by their `name`
 matrixctl log show
 matrixctl log follow               # carries on across reloads
 matrixctl reload
+matrixctl reboot                   # a full reset, so boot.py runs again
 matrixctl update check             # look for a newer release
 matrixctl update apply             # install the latest release now
 matrixctl version                  # this tool's version and the board's

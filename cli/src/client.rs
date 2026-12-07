@@ -433,6 +433,11 @@ impl<'a> Api<'a> {
         }
     }
 
+    /// `POST /reboot`: ask the board to reboot, a full reset that runs `boot.py` again, unlike a reload.
+    pub fn reboot(&self) -> Result<(), Error> {
+        self.ok("POST", "/reboot", None).map(|_| ())
+    }
+
     /// `POST /reload`: ask the board to reload.
     pub fn reload(&self) -> Result<(), Error> {
         self.ok("POST", "/reload", None).map(|_| ())
@@ -527,6 +532,16 @@ mod tests {
         let api = Api::connect(&fake).unwrap();
         assert_eq!(api.status().unwrap().uptime_s, Some(3));
         assert_eq!(fake.requests()[1], "GET /v1/status");
+    }
+
+    #[test]
+    fn a_reboot_is_a_post_to_reboot() {
+        let fake = Fake::new(vec![
+            reply(200, r#"{"versions":[1]}"#),
+            reply(202, r#"{"rebooting":true}"#),
+        ]);
+        Api::connect(&fake).unwrap().reboot().unwrap();
+        assert_eq!(fake.requests(), ["GET /versions", "POST /v1/reboot"]);
     }
 
     #[test]

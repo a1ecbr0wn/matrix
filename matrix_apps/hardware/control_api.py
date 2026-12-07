@@ -199,6 +199,7 @@ def build_control_api(
     *,
     status,
     request_reload,
+    request_reboot,
     request_update=lambda action: False,
     save=save_config,
     validate=validate_config,
@@ -215,14 +216,16 @@ def build_control_api(
     is logged (never the token) and None is returned. Otherwise the configured Server is returned, not started.
 
     The paths are /versions and, under /v1: GET /status, GET and PUT /config, POST /config/validate, POST /reload,
-    POST /update/check, POST /update/apply and GET /log. Any other path or method answers 404 with the versions
-    served, after the token check. `config` is the running configuration; it is never changed, and GET /config
-    returns it with its secrets masked.
+    POST /reboot, POST /update/check, POST /update/apply and GET /log. Any other path or method answers 404 with the
+    versions served, after the token check. `config` is the running configuration; it is never changed, and
+    GET /config returns it with its secrets masked.
     `status()` returns a dict with circuitpython, uptime_s, free_kb, current_app, config_state, config_error and update
     (the Updater's status), to which /status adds api_version and boot. `request_update(action)` is called with
     "check" or "apply" and returns whether the board took the request; it is acted on at the next pass of the main
     loop. `save(config, backup=True)` writes a configuration and raises ConfigWriteError when it cannot.
     `request_reload()` is called by the handler to ask for a reload; the board reloads once the answer has been sent.
+    `request_reboot()` is called by the handler to ask for a reboot, a full reset that runs boot.py again, made in the
+    same way.
     `validate(config)` returns a list of (path, message). `log_buffer` is what /log serves, `log_line` logs a line, and
     `clock` times the limit on repeated failure lines. `socket_pool` is the socketpool.SocketPool the server listens
     on.
@@ -330,6 +333,19 @@ def build_control_api(
             return JSONResponse(request, {"requested": action}, status=(202, "Accepted"))
         state = (status().get("update") or {}).get("state")
         return _json_error(request, (409, "Conflict"), _UPDATE_REFUSALS.get(state, _UPDATE_REFUSED))
+
+    @guarded("/v1/reboot", ["POST"])
+    def post_reboot(request):
+        """POST /v1/reboot: answer 202 and ask for a reboot, which runs boot.py again, unlike a reload.
+
+        Answers 409 while an installed release is waiting to confirm itself: every power-up counts towards the boots
+        it is given (see recovery.py), so two reboots in its first minute would roll back a release that works.
+        """
+        if (status().get("update") or {}).get("state") == "pending":
+            return _json_error(request, (409, "Conflict"), _UPDATE_REFUSALS["pending"])
+        log_line("control: reboot requested")
+        request_reboot()
+        return JSONResponse(request, {"rebooting": True}, status=(202, "Accepted"))
 
     @guarded("/v1/update/check", ["POST"])
     def post_update_check(request):

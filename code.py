@@ -135,6 +135,11 @@ def main():
 
     # Set by request_reload() and read by the loop, which reloads the board once it sees it set.
     reload_requested = {"now": False}
+    reboot_requested = {"now": False}
+
+    def request_reboot():
+        """Ask for a reboot, a full reset that runs boot.py again; the loop makes it after the answer has been sent."""
+        reboot_requested["now"] = True
 
     def request_reload():
         """Ask for a reload; the main loop makes it once the answer that asked for it has been sent."""
@@ -163,6 +168,7 @@ def main():
         get_socket_pool(),
         status=status,
         request_reload=request_reload,
+        request_reboot=request_reboot,
         request_update=updater.request,
     )
     _mdns_server = None
@@ -183,6 +189,9 @@ def main():
             if reload_requested["now"]:
                 log("control: reloading")
                 supervisor.reload()
+            if reboot_requested["now"]:
+                log("control: rebooting")
+                microcontroller.reset()
 
         updater.step(now)
         if confirm_at is not None and time.monotonic() >= confirm_at and update_io.can_write():

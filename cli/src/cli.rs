@@ -31,6 +31,8 @@ enum Command {
     Status,
     /// Reload the board
     Reload,
+    /// Reboot the board: a full reset that runs boot.py again, which a reload does not
+    Reboot,
     /// Show or change the configuration
     #[command(subcommand)]
     Config(ConfigCmd),
@@ -270,6 +272,10 @@ pub fn command(
         Command::Reload => {
             api.reload()?;
             writeln!(out, "reloading").map_err(io_error)
+        }
+        Command::Reboot => {
+            api.reboot()?;
+            writeln!(out, "rebooting").map_err(io_error)
         }
         Command::Discover => Ok(()),
         Command::Update(cmd) => {
