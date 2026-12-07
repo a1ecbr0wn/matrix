@@ -208,6 +208,8 @@ jobs:
           GITHUB_REPO: ${{ github.repository }}
 
       - name: Build the manifest of the board code
+        # The script and the board code are at the repository root, not in cli/.
+        working-directory: .
         env:
           TAG: ${{ github.ref_name }}
         run: python3 scripts/build_manifest.py "$TAG" --output manifest.json
