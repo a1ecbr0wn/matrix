@@ -24,7 +24,8 @@
   },
 
   "app": [
-    {"name": "vic-bms", "type": "trains", "from_station": "VIC", "to_station": "BMS"},
+    {"name": "vic-bms", "type": "train_status", "from_station": "VIC", "to_station": "BMS"},
+    {"name": "wimbledon-trains", "type": "train_station", "station": "WIM", "to_station": "WAT"},
     {"name": "new-york", "type": "world_clock", "tz": "America/New_York", "label": "NY"},
     {"name": "bus-94", "type": "bus", "stop_id": "490010xxx", "line": "94"},
     {"name": "london-weather", "type": "weather", "location": "London,UK"},

@@ -5,7 +5,8 @@ from matrix_apps.apps.base import apply_schedule
 from matrix_apps.apps.world_clock import WorldClockApp
 from matrix_apps.apps.bus import BusApp
 from matrix_apps.apps.weather import WeatherApp
-from matrix_apps.apps.trains import TrainsApp
+from matrix_apps.apps.train_station import TrainStationApp
+from matrix_apps.apps.train_status import TrainStatusApp
 from matrix_apps.apps.tube_station import TubeStationApp
 from matrix_apps.apps.tube_status import TubeStatusApp
 from matrix_apps.apps.countdown import CountdownApp
@@ -46,9 +47,9 @@ def test_build_weather():
     assert app.location == "London,UK"
 
 
-def test_build_trains():
-    app = build_app({"type": "trains", "from_station": "VIC", "to_station": "BMS"}, API_KEYS)
-    assert isinstance(app, TrainsApp)
+def test_build_train_status():
+    app = build_app({"type": "train_status", "from_station": "VIC", "to_station": "BMS"}, API_KEYS)
+    assert isinstance(app, TrainStatusApp)
     assert app.api_key == "nr-key"
     assert app.from_station == "VIC"
     assert app.to_station == "BMS"
@@ -118,6 +119,28 @@ def test_tube_station_requires_its_settings(missing):
 def test_the_old_tube_type_is_no_longer_accepted():
     with pytest.raises(ValueError, match="Unknown app type"):
         build_app({"type": "tube", "line_id": "district"}, API_KEYS)
+
+
+def test_the_old_trains_type_is_no_longer_accepted():
+    with pytest.raises(ValueError, match="Unknown app type"):
+        build_app({"type": "trains", "from_station": "VIC", "to_station": "BMS"}, API_KEYS)
+
+
+def test_build_train_station():
+    app = build_app({"type": "train_station", "station": "WIM"}, API_KEYS)
+    assert isinstance(app, TrainStationApp)
+    assert app.api_key == "nr-key"
+    assert (app.station, app.to_station) == ("WIM", None)
+
+
+def test_build_train_station_takes_a_destination():
+    app = build_app({"type": "train_station", "station": "WIM", "to_station": "WAT"}, API_KEYS)
+    assert app.to_station == "WAT"
+
+
+def test_train_station_requires_a_station():
+    with pytest.raises(KeyError):
+        build_app({"type": "train_station", "to_station": "WAT"}, API_KEYS)
 
 
 def test_unknown_type_raises_clearly():

@@ -5,7 +5,7 @@ import pytest
 
 from matrix_apps.apps.bus import BusApp
 from matrix_apps.apps.football import FootballApp
-from matrix_apps.apps.trains import TrainsApp
+from matrix_apps.apps.train_status import TrainStatusApp
 from matrix_apps.apps.tube_station import TubeStationApp
 from matrix_apps.apps.tube_status import TubeStatusApp
 from matrix_apps.apps.weather import WeatherApp
@@ -38,10 +38,10 @@ APPS = [
         "weather_London,UK",
     ),
     (
-        "trains",
-        lambda: TrainsApp(SECRET, "VIC", "BMS"),
+        "train_status",
+        lambda: TrainStatusApp(SECRET, "VIC", "BMS"),
         {"trainServices": [{"std": "14:32", "etd": "On time"}]},
-        "trains_VIC_BMS",
+        "train_status_VIC_BMS",
     ),
     (
         "tube_status",

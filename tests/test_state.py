@@ -230,31 +230,33 @@ def test_jump_to_and_a_live_override_reset_the_app_being_left():
     assert recorder.resets == 2
 
 
-def test_a_real_scrolling_row_holds_the_slot_until_the_whole_text_has_shown():
+def _seconds_on_screen(text, default_interval=10):
+    """How long a row of text keeps its app current, drawn twice a second as the main loop does."""
     clock = FakeClock()
     row = ScrollingRow(16, size="small", clock=clock)
-    app = RowApp("a", row, WIDE)
-    cycler = AppCycler([app, FakeApp("b")], default_interval=10)
-    seconds = 0.0
-    while cycler.current_app(NOW).name == "a" and seconds < 30:
-        row.render(WIDE)
-        cycler.tick(NOW, 0.5)
-        clock.advance(0.5)
-        seconds += 0.5
-    # 1 s pause + 2.8 s scroll + 1 s hold is shorter than the 10 s slot, so the slot time decides.
-    assert 10 <= seconds <= 11
-
-
-def test_a_row_longer_than_the_slot_extends_it():
-    clock = FakeClock()
-    row = ScrollingRow(16, size="small", clock=clock)
-    text = "X" * 120  # 480 px: 1 s + 20.8 s of scrolling + 1 s hold
     app = RowApp("a", row, text)
-    cycler = AppCycler([app, FakeApp("b")], default_interval=10)
+    cycler = AppCycler([app, FakeApp("b")], default_interval=default_interval)
     seconds = 0.0
     while cycler.current_app(NOW).name == "a" and seconds < 60:
         row.render(text)
         cycler.tick(NOW, 0.5)
         clock.advance(0.5)
         seconds += 0.5
-    assert 22.5 <= seconds <= 25
+    return seconds
+
+
+def test_a_scrolling_row_shorter_than_the_slot_leaves_the_slot_time_to_decide():
+    # 80 px: 1 s pause + 0.8 s to the end + 1 s hold + 0.8 s back + 1 s pause + 0.8 s + 1 s hold is 6.4 s, shorter
+    # than the 10 s slot.
+    assert 10 <= _seconds_on_screen("X" * 20) <= 11
+
+
+def test_a_real_scrolling_row_holds_the_slot_until_it_has_been_to_the_end_back_and_to_the_end_again():
+    # 120 px: 1 s pause + 2.8 s to the end + 1 s hold + 2.8 s back + 1 s pause + 2.8 s + 1 s hold is 12.4 s, longer
+    # than the 10 s slot.
+    assert 12.4 <= _seconds_on_screen(WIDE) <= 13.5
+
+
+def test_a_row_longer_than_the_slot_extends_it():
+    text = "X" * 40  # 160 px: 2 s of pauses + 3 legs of 4.8 s + 2 s of holds is 18.4 s
+    assert 18.4 <= _seconds_on_screen(text) <= 19.5

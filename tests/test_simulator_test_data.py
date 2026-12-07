@@ -2,6 +2,8 @@ from datetime import datetime, timedelta, timezone as dt_timezone
 
 import pytest
 
+from matrix_apps.apps.train_station import TrainStationApp
+from matrix_apps.apps.train_status import TrainStatusApp
 from matrix_apps.apps.tube_station import TubeStationApp
 from matrix_apps.apps.weather import WeatherApp
 from matrix_apps.simulator.test_data import FakeTestSession, WEATHER_CONDITIONS
@@ -69,6 +71,20 @@ def test_tube_station_app_renders_the_eastbound_trains_via_fake_session():
     now = datetime(2024, 1, 1, 9, 0, 0, tzinfo=dt_timezone.utc)
     app.update(now, FakeTestSession())
     assert [row.text for row in app.render(now).rows] == ["DIS", "3M 9M 21M"]
+
+
+def test_train_station_app_renders_the_next_trains_via_fake_session():
+    app = TrainStationApp("key", "WIM", "WAT")
+    now = datetime(2024, 1, 1, 9, 0, 0, tzinfo=dt_timezone.utc)
+    app.update(now, FakeTestSession())
+    assert [row.text for row in app.render(now).rows] == ["14:32 LONDON WATERLOO", "THEN 14:41,14:47"]
+
+
+def test_train_status_app_reads_its_own_boards_via_fake_session():
+    app = TrainStatusApp("key", "WIM", "WAT")
+    now = datetime(2024, 1, 1, 9, 0, 0, tzinfo=dt_timezone.utc)
+    app.update(now, FakeTestSession())
+    assert app.status == "GOOD"
 
 
 def test_github_grid_app_renders_the_canned_contributions_page():

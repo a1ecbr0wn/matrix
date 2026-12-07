@@ -7,6 +7,9 @@ from matrix_apps.core.scroll import END_HOLD_SECONDS, SCROLL_SPEED, START_PAUSE_
 LONG = "NO EXAMPLE DATA X"  # 17 chars * 4 px = 68 px, wider than the 64 px strip
 WIDE = "LEYTON ORIENT VS AFC WIMBLEDON"  # 30 chars * 4 px = 120 px
 TRAVEL_SECONDS = (120 - 64) / SCROLL_SPEED  # 2.8
+# The start pause, to the end, the end hold, back, the start pause, to the end, and the final end hold.
+DURATION = 2 * START_PAUSE_SECONDS + 3 * TRAVEL_SECONDS + 2 * END_HOLD_SECONDS
+SECOND_END = DURATION - END_HOLD_SECONDS
 
 
 class FakeClock:
@@ -56,16 +59,33 @@ def test_long_text_starts_at_the_left_edge_and_waits(clock):
 def test_long_text_scrolls_left_by_time_until_its_end_shows(clock):
     row = ScrollingRow(16, size="small", clock=clock)
     assert _show(row, clock, WIDE, START_PAUSE_SECONDS + 1).x == -SCROLL_SPEED
-    assert _show(row, clock, WIDE, 10).x == 64 - 120  # the last character at the right edge
+    assert _show(row, clock, WIDE, TRAVEL_SECONDS - 1).x == 64 - 120  # the last character at the right edge
 
 
-def test_a_row_is_finished_only_after_the_end_has_been_on_screen_for_the_hold(clock):
+def test_long_text_goes_back_to_its_start_and_then_to_its_end_again(clock):
+    row = ScrollingRow(16, size="small", clock=clock)
+    row.render(WIDE)
+    first_end = START_PAUSE_SECONDS + TRAVEL_SECONDS
+    clock.advance(first_end)
+    assert row.render(WIDE).x == 64 - 120  # at the end for the first time
+    clock.advance(END_HOLD_SECONDS + TRAVEL_SECONDS)
+    assert row.render(WIDE).x == 0  # back at the start
+    clock.advance(START_PAUSE_SECONDS + TRAVEL_SECONDS)
+    assert row.render(WIDE).x == 64 - 120  # and at the end for the second time
+
+
+def test_a_row_is_finished_only_after_the_end_has_been_on_screen_for_the_hold_the_second_time(clock):
     row = ScrollingRow(16, size="small", clock=clock)
     row.render(WIDE)
     assert row.finished() is False
-    _show(row, clock, WIDE, START_PAUSE_SECONDS + TRAVEL_SECONDS + END_HOLD_SECONDS - 0.5)
+    after_first_hold = START_PAUSE_SECONDS + TRAVEL_SECONDS + END_HOLD_SECONDS + 0.5
+    _show(row, clock, WIDE, after_first_hold)
     assert row.finished() is False
-    _show(row, clock, WIDE, 1.0)
+    _show(row, clock, WIDE, SECOND_END - 0.5 - after_first_hold)  # on the second pass, just before the end
+    assert row.finished() is False
+    _show(row, clock, WIDE, 1.0)  # at the end for the second time
+    assert row.finished() is False
+    _show(row, clock, WIDE, END_HOLD_SECONDS)
     assert row.finished() is True
 
 
@@ -74,9 +94,9 @@ def test_the_end_hold_counts_from_when_the_end_was_drawn_not_from_when_it_was_re
     # from the frame that draws it, and the row is not finished until it has been there for the hold.
     row = ScrollingRow(16, size="small", clock=clock)
     row.render(WIDE)
-    clock.advance(2.0)
+    clock.advance(SECOND_END - 1.0)  # on the second pass, one second before the end
     assert row.render(WIDE).x != 64 - 120
-    clock.advance(3.0)  # the end was reached 0.2 s into this gap
+    clock.advance(2.0)  # the end was reached one second into this gap
     assert row.render(WIDE).x == 64 - 120
     assert row.finished() is False
     clock.advance(END_HOLD_SECONDS - 0.1)
@@ -88,9 +108,9 @@ def test_the_end_hold_counts_from_when_the_end_was_drawn_not_from_when_it_was_re
 def test_a_long_stall_mid_scroll_does_not_end_the_scroll_early_or_restart_it(clock):
     row = ScrollingRow(16, size="small", clock=clock)
     _show(row, clock, WIDE, 2.0)
-    clock.advance(8.0)  # a blocking network fetch
+    clock.advance(8.0)  # a blocking network fetch, which ends partway along the second pass
     assert row.finished() is False
-    assert row.render(WIDE).x == 64 - 120  # carries on from where the clock has got to, not from the start
+    assert 64 - 120 < row.render(WIDE).x < 0  # carries on from where the clock has got to, not from the start
 
 
 def test_a_row_that_fits_is_finished(clock):
@@ -129,7 +149,7 @@ def test_the_no_data_marquee_exposes_its_rows_finished_state(clock):
     assert marquee.finished() is True  # never rendered
     marquee.render()
     assert marquee.finished() is False
-    for _ in range(8):
+    for _ in range(12):
         clock.advance(0.5)
         marquee.render()
     assert marquee.finished() is True
@@ -171,10 +191,11 @@ def test_a_windowed_row_scrolls_a_character_at_a_time_and_never_draws_outside_it
         clock.advance(0.1)
     assert seen[0] == "correct-"
     assert seen[-1] == PASSWORD[-8:]
-    # Every window is a slice of the text, so the characters come out in order and none is skipped.
+    # Every window is a slice of the text, and it goes to the end, back to the start and to the end again.
     assert all(window in PASSWORD for window in seen)
     starts = [PASSWORD.index(window) for window in seen]
-    assert starts == sorted(starts)
+    assert starts[0] == 0 and max(starts) == len(PASSWORD) - 8 and starts[-1] == len(PASSWORD) - 8
+    assert starts.index(max(starts)) < starts.index(0, 20)  # back at the start after the first arrival at the end
 
 
 def test_a_windowed_row_ends_on_the_last_characters_and_then_finishes(clock):
@@ -182,7 +203,7 @@ def test_a_windowed_row_ends_on_the_last_characters_and_then_finishes(clock):
     travel_seconds = (84 - 32) / SCROLL_SPEED
     row.render(PASSWORD)
     assert not row.finished()
-    _show(row, clock, PASSWORD, START_PAUSE_SECONDS + travel_seconds + 0.5)
+    _show(row, clock, PASSWORD, 2 * START_PAUSE_SECONDS + 3 * travel_seconds + END_HOLD_SECONDS + 0.5)
     assert row.render(PASSWORD).text == PASSWORD[-8:]
     assert not row.finished()
     _show(row, clock, PASSWORD, END_HOLD_SECONDS + 0.5)

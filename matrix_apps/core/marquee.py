@@ -8,14 +8,15 @@ from .scroll import END_HOLD_SECONDS, ScrollState
 class ScrollingRow:
     """One bottom-strip row (see core.layout): text narrow enough to fit is
     drawn centered, anything wider starts at the left edge, pauses, scrolls
-    until its end is in view and holds there (see core.scroll).
+    until its end is in view, holds, scrolls back to the start, pauses, scrolls
+    to the end again and holds there (see core.scroll).
 
     Keeps its own scroll between frames, starting again whenever the text
     changes or reset() is called (the cycler calls it when the row's app
     leaves the screen) — so callers can just hand it the current string each
-    render(). finished() says whether the whole text has been shown: it
-    counts the end hold from when the end was first drawn, so a slow frame
-    rate cannot skip it. clock returns integer nanoseconds, as for ScrollState."""
+    render(). finished() says whether the whole sequence has been shown: it
+    counts the final end hold from when the end was first drawn the second
+    time, so a slow frame rate cannot skip it. clock returns integer nanoseconds, as for ScrollState."""
 
     def __init__(
         self,
@@ -46,14 +47,14 @@ class ScrollingRow:
         """Forget the scroll: the next render starts from the beginning, and the row counts as finished."""
         self._text = None
         self._scroll = None
-        self._end_drawn = None  # when the end of the text was first drawn
+        self._end_drawn = None  # when the end of the text was first drawn the second time
 
     def render(self, text):
         """Return the Text command for text this frame, advancing the scroll by the clock.
 
-        A change of text starts a new scroll. The first frame that draws the end of the text records the time,
-        which finished() uses for the end hold. A windowed row that scrolls returns only the characters inside its
-        viewport, at x=0.
+        A change of text starts a new scroll. The first frame that draws the end of the text for the second time
+        records the time, which finished() uses for the end hold. A windowed row that scrolls returns only the
+        characters inside its viewport, at x=0.
         """
         if text != self._text:
             self._text = text

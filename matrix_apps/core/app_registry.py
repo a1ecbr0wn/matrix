@@ -2,7 +2,8 @@ from .clock import check_timezone
 from ..apps.world_clock import WorldClockApp
 from ..apps.bus import BusApp
 from ..apps.weather import WeatherApp
-from ..apps.trains import TrainsApp
+from ..apps.train_station import TrainStationApp
+from ..apps.train_status import TrainStatusApp
 from ..apps.tube_station import TubeStationApp
 from ..apps.tube_status import TubeStatusApp
 from ..apps.football import FootballApp
@@ -28,8 +29,14 @@ def _build_weather(instance_config, api_keys, local_tz):
     return WeatherApp(api_keys.get("openweather"), instance_config["location"])
 
 
-def _build_trains(instance_config, api_keys, local_tz):
-    return TrainsApp(api_keys.get("national_rail"), instance_config["from_station"], instance_config["to_station"])
+def _build_train_status(instance_config, api_keys, local_tz):
+    """Build a TrainStatusApp for the entry's from_station and to_station."""
+    return TrainStatusApp(api_keys.get("national_rail"), instance_config["from_station"], instance_config["to_station"])
+
+
+def _build_train_station(instance_config, api_keys, local_tz):
+    """Build a TrainStationApp for the entry's station, and its to_station if it has one."""
+    return TrainStationApp(api_keys.get("national_rail"), instance_config["station"], instance_config.get("to_station"))
 
 
 def _build_tube_status(instance_config, api_keys, local_tz):
@@ -101,7 +108,8 @@ FACTORIES = {
     "world_clock": _build_world_clock,
     "bus": _build_bus,
     "weather": _build_weather,
-    "trains": _build_trains,
+    "train_status": _build_train_status,
+    "train_station": _build_train_station,
     "tube_status": _build_tube_status,
     "tube_station": _build_tube_station,
     "football": _build_football,

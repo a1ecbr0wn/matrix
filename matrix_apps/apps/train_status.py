@@ -16,10 +16,24 @@ BOARD_ROWS = 5
 NO_DATA_TEXT = "NO TRAIN DATA"
 
 
+def board_request(api_key, station, to_station=None, rows=BOARD_ROWS):
+    """The URL and the headers to fetch the next `rows` departures from `station`.
+
+    With `to_station`, only trains calling there are listed. The key goes in the x-apikey header, never in the URL;
+    without a key the headers are empty and the service answers 401.
+    """
+    params = {"filterCrs": to_station, "filterType": "to"} if to_station else {}
+    params["numRows"] = rows
+    return build_url(f"{BOARD_URL}{station}", params), ({"x-apikey": api_key} if api_key else {})
+
+
 def _bucket_from_services(services):
     """Derive a GOOD/MINOR/SEVERE bucket for the route from its next scheduled
     departures — no services scheduled is treated as "no data" (None) rather
-    than a severity, since it usually just means end of service, not disruption."""
+    than a severity, since it usually just means end of service, not disruption.
+
+    Any cancelled departure makes the bucket SEVERE. Otherwise an estimate other than "On time" makes it MINOR,
+    and a missing estimate does not count as a delay."""
     if not services:
         return None
     etds = [service.get("etd") for service in services]
@@ -30,7 +44,7 @@ def _bucket_from_services(services):
     return "GOOD"
 
 
-class TrainsApp(App):
+class TrainStatusApp(App):
     """National Rail service status between two stations, bucketed to
     GOOD/MINOR/SEVERE from the next scheduled departures (from National Rail's
     Live Departure Board on the Rail Data Marketplace) — not verbatim disruption text."""
@@ -38,7 +52,11 @@ class TrainsApp(App):
     dot_color = "#3cff5a"
 
     def __init__(self, api_key, from_station, to_station):
-        self.name = "trains_%s_%s" % (from_station, to_station)
+        """Create the status app for trains from `from_station` to `to_station`, both three-letter station codes.
+
+        `api_key` is the Rail Data Marketplace key for the Live Departure Board.
+        """
+        self.name = f"train_status_{from_station}_{to_station}"
         self.api_key = api_key
         self.from_station = from_station
         self.to_station = to_station
@@ -49,20 +67,19 @@ class TrainsApp(App):
         self.scroll_rows = (self._no_data.row,)
 
     def update(self, now, session):
-        """Fetch the service status at most once per REFRESH_INTERVAL. A non-200 response keeps the previous status."""
+        """Fetch the service status at most once per REFRESH_INTERVAL. Does nothing when `session` is None.
+
+        A non-200 response or a failed request keeps the previous status, and the attempt still counts towards
+        REFRESH_INTERVAL.
+        """
         if session is None:
             return
         if self._last_fetch is not None and now - self._last_fetch < REFRESH_INTERVAL:
             return
         self._last_fetch = now
         try:
-            response = session.get(
-                build_url(
-                    f"{BOARD_URL}{self.from_station}",
-                    {"filterCrs": self.to_station, "filterType": "to", "numRows": BOARD_ROWS},
-                ),
-                headers={"x-apikey": self.api_key} if self.api_key else {},
-            )
+            url, headers = board_request(self.api_key, self.from_station, self.to_station)
+            response = session.get(url, headers=headers)
             try:
                 status = response.status_code
                 data = response.json() if status == 200 else None
@@ -80,6 +97,8 @@ class TrainsApp(App):
             self._report.report_error(error)
 
     def render(self, now):
+        """Build the frame: the route as FROM-TO in small text on the first row, and the bucket in large text on the
+        second, coloured by its status. Shows the no-data marquee until a status is known."""
         icon = centered_icon("train", "#a0a0a0")
         if self.status is None:
             return self._no_data.render(icon=icon)

@@ -88,8 +88,9 @@ they have nothing to show (a football team with no match to show, for example).
 
 When an app has no data yet, for example while a key is still activating, it
 shows a grey `NO ... DATA` message. Text wider than the panel starts at its left
-edge, pauses a second, scrolls left until its end shows, holds for a second, and
-then the display moves on.
+edge, pauses a second, scrolls left until its end shows, holds for a second,
+scrolls back to its start, pauses, scrolls to its end again and holds there for
+a second, and then the display moves on.
 
 ## Apps
 
@@ -177,19 +178,35 @@ the start of the platform name (`eastbound`, `westbound`, `northbound`,
 row (default: the first three letters of the line). Uses TfL; `api_keys.tfl`
 optional. Refreshes every 30 seconds.
 
-### trains
+### train_status
 
 Whether National Rail services between two stations are running well, shown as
 GOOD, MINOR or SEVERE (a cancelled service is SEVERE, a delayed one MINOR), from
 the next departures.
 
 ```json
-{"type": "trains", "from_station": "VIC", "to_station": "BMS"}
+{"type": "train_status", "from_station": "VIC", "to_station": "BMS"}
 ```
 
 Both are three-letter station codes. Uses National Rail's Live Departure Board
 on the Rail Data Marketplace; `api_keys.national_rail` is required and is sent in
-the `x-apikey` header. Refreshes every 30 seconds.
+the `x-apikey` header. Refreshes every 30 seconds. (This app was called `trains`.)
+
+### train_station
+
+The next trains leaving one station: the soonest large on the first row as its
+time and destination (`17:40 LONDON WATERLOO`, which scrolls), and under it,
+small, the times of the next two (`THEN 17:46,17:47`). The time is the
+expected one: it is white when the train is on time, amber when it differs from
+the timetable, and a cancelled train shows `CANC` in red.
+
+```json
+{"type": "train_station", "station": "WIM", "to_station": "WAT"}
+```
+
+`station` is a three-letter station code, and `to_station`, optional, keeps only
+trains calling at that station. Uses the same service and key as `train_status`.
+Refreshes every 30 seconds.
 
 ### football
 

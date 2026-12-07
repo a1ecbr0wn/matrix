@@ -77,6 +77,25 @@ TRAIN_BOARDS = [
     {"trainServices": [{"std": "14:32", "etd": "Cancelled"}]},
 ]
 
+
+def _departure(std, etd, destination="London Waterloo", cancelled=False):
+    """One departure of National Rail's Live Departure Board, with the fields the apps read."""
+    return {
+        "std": std,
+        "etd": etd,
+        "isCancelled": cancelled,
+        "destination": [{"locationName": destination, "crs": "WAT"}],
+    }
+
+
+# What the train station app asks for (three rows), one board a fetch: on time, then late, then cancelled.
+STATION_BOARDS = [
+    {"trainServices": [_departure("14:32", "On time"), _departure("14:41", "On time"), _departure("14:47", "On time")]},
+    {"trainServices": [_departure("14:32", "14:38", "Richmond"), _departure("14:41", "On time"), _departure("14:47", "On time")]},
+    {"trainServices": [_departure("14:32", "Cancelled", cancelled=True), _departure("14:41", "On time"), _departure("14:47", "On time")]},
+]
+
+
 def _football_fixture(status, home_goals, away_goals, kickoff):
     """A TheSportsDB event list with one event: timestamps in UTC with no offset, scores as strings."""
     return {
@@ -139,7 +158,8 @@ FIXTURES = {
     "/Arrivals/": [BUS_ARRIVALS],
     "/Status": TUBE_STATUSES,
     "/StopPoint/": [STATION_ARRIVALS],
-    "raildata.org.uk": TRAIN_BOARDS,
+    "numRows=5": TRAIN_BOARDS,
+    "numRows=3": STATION_BOARDS,
     "thesportsdb.com": FOOTBALL_FIXTURES,
     "github.com": [CONTRIBUTIONS_PAGE],
 }
