@@ -213,7 +213,7 @@ jobs:
         run: python3 scripts/build_manifest.py "$TAG" --output manifest.json
 
       - name: Create CLI Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           body_path: CHANGELOG.md
           tag_name: "${{ github.ref_name }}"
