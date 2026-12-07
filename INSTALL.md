@@ -74,10 +74,14 @@ From a checkout of this repository, copy these onto `CIRCUITPY`:
 - the `matrix_apps` folder: only the `core`, `apps` and `hardware` folders and
   `matrix_apps/__init__.py`. Leave out `simulator` (it needs pygame and does not
   run on the board), `tests` and every `__pycache__`.
+- `recovery.py`: `boot.py` imports it to count the boots of a new release and
+  to put the old one back if the new one does not start. No update installs it,
+  so it must be copied by hand. Without it the board still starts, but a bad
+  release cannot be rolled back.
 - the `fonts` folder (`3x5.bdf` and `5x7.bdf`).
 
 ```sh
-cp code.py boot.py /Volumes/CIRCUITPY/
+cp code.py boot.py recovery.py /Volumes/CIRCUITPY/
 cp -R fonts /Volumes/CIRCUITPY/
 mkdir -p /Volumes/CIRCUITPY/matrix_apps
 cp matrix_apps/__init__.py /Volumes/CIRCUITPY/matrix_apps/
@@ -206,8 +210,14 @@ If the board reports `Too many display busses`, press Reset once.
 
 ## Updating later
 
-Edit the file in the repository, copy it over the same path on `CIRCUITPY`, and
-watch the console. The board reloads when the copy finishes.
+A board that was installed from a release updates itself; see [Updating the
+board](README.md#updating-the-board). To get that started, write the release
+you copied to `VERSION` in the root of `CIRCUITPY` (a file holding just the tag,
+such as `v0.2.0`), or run `matrixctl update apply` once. A board without a
+`VERSION` file is treated as a development board and never updates itself.
+
+To change a file by hand, edit it in the repository, copy it over the same path
+on `CIRCUITPY`, and watch the console. The board reloads when the copy finishes.
 
 Once `boot.py` is on the board, the drive is read-only to your computer and the
 copy fails. Make it writable first (set `usb_edit` to `true`, or hold UP at

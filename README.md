@@ -352,6 +352,11 @@ one path without a version.
 | `PUT /v1/config` | Replace the whole configuration: it is checked first, saved with the old one kept as `config.json.bak`, and the board reloads |
 | `GET /v1/log` | The last 100 log lines, with `since`, `limit` and `boot` to carry on from a point |
 | `POST /v1/reload` | Reload the board |
+| `POST /v1/update/check` | Ask the board to look for a newer release; answers `202`, or `409` with the reason |
+| `POST /v1/update/apply` | Ask the board to install the latest release now; answers `202`, or `409` with the reason |
+
+`GET /v1/status` also carries an `update` block: `state` (`idle`, `disabled`,
+`usb` or `pending`), `version`, `latest`, `checked`, `result` and `ok`.
 
 The secrets are `api_keys.*` and `control_api.token`. They are never returned.
 Send `"<hidden>"` back in a `PUT` to keep the stored value, or a new value to
@@ -392,6 +397,9 @@ matrixctl app list                 # apps are addressed by their `name`
 matrixctl log show
 matrixctl log follow               # carries on across reloads
 matrixctl reload
+matrixctl update check             # look for a newer release
+matrixctl update apply             # install the latest release now
+matrixctl version                  # this tool's version and the board's
 ```
 
 Every command takes `--json` for scripts. `config set`, `edit`, `push` and the
@@ -399,6 +407,48 @@ Every command takes `--json` for scripts. `config set`, `edit`, `push` and the
 wait for the board to come back, so a bad value is refused and nothing changes.
 Give each app entry a `name` (letters, digits and `-`) so that commands refer to
 it by name; `matrixctl app name <index> <name>` names an existing one.
+
+### Updating the board
+
+The board looks for a new release of this repository on GitHub once a day and
+installs it by itself, but only inside the night window (`display.night`; with
+no night window, at any time). It reads `https://api.github.com` for the latest
+release, then the release's `manifest.json`, then downloads only the files that
+changed from `raw.githubusercontent.com` at the release's tag. Each file is
+checked against the SHA-256 in the manifest as it arrives, and nothing is
+installed unless all of them match. `config.json`, `settings.toml`, `lib/` and
+`fonts/` are never touched. The only protection is HTTPS: the files are not
+signed.
+
+```json
+"update": {"enabled": true, "repo": "a1ecbr0wn/matrix"}
+```
+
+Set `enabled` to `false` to stop it, or `repo` to follow a fork. The board shows
+which release it runs in `matrixctl status` and `matrixctl version`.
+
+An install replaces the changed files, keeping the old ones under `/previous`,
+writes the new tag to `VERSION` and restarts. The new release then has to run:
+if it fails to start twice, the third power-up puts the old release back and
+that tag is never tried again. A release that is still running after a minute
+with Wi-Fi up confirms itself. If the board is stopped part-way through an
+install, the next power-up puts the old files back.
+
+No update happens, and `matrixctl update` answers `409`, while:
+
+- `update.enabled` is `false`;
+- the drive is writable from a computer (`usb_edit`; see below), because the
+  board cannot write then;
+- a release has been installed but has not confirmed itself yet;
+- the board has no `VERSION` file (a development board), except through
+  `matrixctl update apply`.
+
+`matrixctl update check` makes the board look now and report what it found.
+`matrixctl update apply` installs the latest release now, whatever the time.
+
+If a release breaks the board so badly that rollback does not help, make the
+drive writable (below) and copy the files of an earlier release over it, as in
+INSTALL.md.
 
 ### Editing over USB
 
