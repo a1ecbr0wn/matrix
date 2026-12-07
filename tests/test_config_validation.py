@@ -56,7 +56,7 @@ def test_a_configuration_that_is_not_an_object_has_one_error_at_the_root():
     assert validate_config([]) == [("", "the configuration must be an object")]
 
 
-@pytest.mark.parametrize("section", ["local_clock", "display", "api_keys", "control_api"])
+@pytest.mark.parametrize("section", ["local_clock", "display", "api_keys", "control_api", "update"])
 def test_a_section_that_is_not_an_object_is_an_error(section):
     errors = validate_config(_config(**{section: []}))
     assert (section, "must be an object") in errors
@@ -394,3 +394,24 @@ def test_usb_edit_accepts_true_and_false(value):
 @pytest.mark.parametrize("value", ["yes", 1, None, []])
 def test_usb_edit_must_be_true_or_false(value):
     assert ("usb_edit", "must be true or false") in validate_config(_config(usb_edit=value))
+
+
+@pytest.mark.parametrize(
+    "update",
+    [{}, {"enabled": False}, {"enabled": True, "repo": "a1ecbr0wn/matrix"}, {"repo": "my-fork/matrix.board_2"}],
+)
+def test_a_valid_update_section_is_accepted(update):
+    assert validate_config(_config(update=update)) == []
+
+
+@pytest.mark.parametrize("enabled", ["yes", 1, None, "true"])
+def test_update_enabled_must_be_true_or_false(enabled):
+    assert validate_config(_config(update={"enabled": enabled})) == [("update.enabled", "must be true or false")]
+
+
+@pytest.mark.parametrize(
+    "repo", ["matrix", "a/b/c", "/matrix", "owner/", "own er/matrix", "owner/ma?trix", 5, None, ""]
+)
+def test_update_repo_must_be_owner_slash_name(repo):
+    errors = validate_config(_config(update={"repo": repo}))
+    assert errors == [("update.repo", "must be a GitHub repository as owner/name")]

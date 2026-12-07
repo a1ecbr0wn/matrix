@@ -6,12 +6,13 @@ from .color_order import check_brightness, check_color_mode
 from .config import APP_KEY, OLD_APP_KEY
 from .schedule import DAY_NAMES, check_night
 
-_SECTIONS = ("local_clock", "display", "api_keys", "control_api")
+_SECTIONS = ("local_clock", "display", "api_keys", "control_api", "update")
 _NAME_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789-"
 # The shortest control_api.token the board will start the API with.
 MIN_TOKEN_CHARS = 16
 _HOSTNAME_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"
 _HOSTNAME_RULE = "must be 1 to 63 letters, digits and hyphens, and not start or end with a hyphen"
+_REPO_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._"
 _NAME_RULE = "must be lowercase letters, digits and hyphens, starting with a letter or digit"
 
 
@@ -28,6 +29,13 @@ def _valid_hostname(name):
         and name[-1] != "-"
         and all(char in _HOSTNAME_CHARS for char in name)
     )
+
+
+def _valid_repo(repo):
+    """True for "owner/name": one slash, with non-empty letters, digits, hyphens, dots and underscores on each side."""
+    if not isinstance(repo, str) or repo.count("/") != 1:
+        return False
+    return all(part and all(char in _REPO_CHARS for char in part) for part in repo.split("/"))
 
 
 def _is_number(value):
@@ -60,7 +68,7 @@ def validate_config(config):
     valid and not used by an earlier entry, "app.southfields". When the list is under the old key "cycle", the
     prefix is "cycle" instead, as in "cycle[2]" or "cycle.southfields". A configuration that is not an object gives
     the single path "". Errors come in this order: non-object sections, a bad hostname, a usb_edit that is not true
-    or false, local_clock, display, control_api (token and port, see _check_control_api), the app list (both keys
+    or false, local_clock, display, control_api (token and port, see _check_control_api), update (enabled and repo), the app list (both keys
     present, or not a list), then each entry in list order, with its name checked first, then its schedule keys,
     then its type and settings. Each entry is built through build_app, so the app's own checks run: a ValueError
     message is returned unchanged, a missing setting gives "is required" at its path, a value of the wrong type
@@ -86,6 +94,7 @@ def validate_config(config):
     local_tz = _check_local_clock(config, errors)
     _check_display(config, errors)
     _check_control_api(config, errors)
+    _check_update(config, errors)
     api_keys = config["api_keys"] if isinstance(config.get("api_keys"), dict) else {}
     _check_apps(config, api_keys, local_tz, errors)
     return errors
@@ -133,6 +142,17 @@ def _check_control_api(config, errors):
         port = control["port"]
         if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535:
             errors.append(("control_api.port", "must be a whole number from 1 to 65535"))
+
+
+def _check_update(config, errors):
+    """Add the problems with update.enabled (true or false) and update.repo (a GitHub "owner/name") to errors."""
+    update = config.get("update")
+    if not isinstance(update, dict):
+        return
+    if "enabled" in update and not isinstance(update["enabled"], bool):
+        errors.append(("update.enabled", "must be true or false"))
+    if "repo" in update and not _valid_repo(update["repo"]):
+        errors.append(("update.repo", "must be a GitHub repository as owner/name"))
 
 
 def _check_display(config, errors):

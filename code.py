@@ -3,6 +3,8 @@ import os
 import sys
 import time
 
+import microcontroller
+import storage
 import supervisor
 import wifi
 from adafruit_bitmap_font import bitmap_font
@@ -19,15 +21,21 @@ from matrix_apps.apps.base import apply_schedule
 from matrix_apps.core.color_order import check_brightness, check_color_mode
 from matrix_apps.core.display_settings import settings_lines
 from matrix_apps.core.schedule import check_night
+from matrix_apps.core import update_files
+from matrix_apps.core.updater import DEFAULT_REPO, Updater
 from matrix_apps.hardware.display_setup import build_display
 from matrix_apps.hardware.network import connect_wifi, get_requests_session, get_socket_pool, sync_ntp
 from matrix_apps.hardware.renderer import Renderer
+from matrix_apps.hardware.updater_io import BoardUpdateIO
 from matrix_apps.hardware.control_api import build_control_api, poll_safely, start_api
 from matrix_apps.hardware.discovery import start_mdns
 from matrix_apps.apps.local_clock import LocalClockApp
 
 # The control API port when control_api.port is not set.
 DEFAULT_CONTROL_PORT = 5000
+# How long after start-up, with Wi-Fi up and the apps built, a newly installed release is confirmed as working. The
+# confirmation clears the pending mark, so the release is kept; until then each restart counts a boot against it.
+CONFIRM_AFTER_SECONDS = 60
 
 
 def build_app_list(config):
@@ -53,7 +61,12 @@ def main():
 
     Display settings are checked before Wi-Fi is started, so a bad one raises ValueError at start-up. The control API
     is served on its port and advertised over mDNS only when build_control_api returns a server and start_api succeeds;
-    otherwise it stays off and the board runs without it. Each pass of the loop serves pending requests with
+    otherwise it stays off and the board runs without it.
+
+    The Updater (matrix_apps.core.updater) is stepped on every pass of the loop. It installs a newer release when one
+    is due, and the board then restarts. A release installed by an earlier run is confirmed once the board has run
+    for CONFIRM_AFTER_SECONDS (60 s) with Wi-Fi up and its apps built, which clears its pending mark; the confirmation
+    waits while the flash belongs to a computer over USB. Each pass of the loop serves pending requests with
     poll_safely, reloads the board if a request asked for it, updates and renders the apps, and every 30 s logs frame
     timing and memory use. Does not return.
     """
@@ -102,6 +115,24 @@ def main():
 
     session = get_requests_session()
 
+    update_config = config.get("update", {})
+    update_io = BoardUpdateIO(
+        session,
+        update_config.get("repo", DEFAULT_REPO),
+        writable=lambda: not storage.getmount("/").readonly,
+        reset=microcontroller.reset,
+    )
+    updater = Updater(
+        update_io,
+        enabled=update_config.get("enabled", True),
+        night=night,
+        tz_name=local_clock_config.tz,
+        running=tuple(sys.implementation.version[:3]),
+    )
+    log(f"update: running {update_io.current_version() or 'an unreleased version'}")
+    # The time at which a release that was just installed counts as working; None when none is waiting.
+    confirm_at = time.monotonic() + CONFIRM_AFTER_SECONDS if update_files.is_pending("") else None
+
     # Set by request_reload() and read by the loop, which reloads the board once it sees it set.
     reload_requested = {"now": False}
 
@@ -121,12 +152,18 @@ def main():
             "current_app": getattr(shown, "config_name", None),
             "config_state": config_state,
             "config_error": config_error,
+            "update": updater.status(),
         }
 
     control_api_config = config.get("control_api", {})
     port = control_api_config.get("port", DEFAULT_CONTROL_PORT)
     server = build_control_api(
-        config, control_api_config.get("token"), get_socket_pool(), status=status, request_reload=request_reload
+        config,
+        control_api_config.get("token"),
+        get_socket_pool(),
+        status=status,
+        request_reload=request_reload,
+        request_update=updater.request,
     )
     _mdns_server = None
     if server is not None and start_api(server, str(os_getenv_ip()), port):
@@ -146,6 +183,17 @@ def main():
             if reload_requested["now"]:
                 log("control: reloading")
                 supervisor.reload()
+
+        updater.step(now)
+        if confirm_at is not None and time.monotonic() >= confirm_at and update_io.can_write():
+            try:
+                confirmed = update_files.confirm("")
+            except OSError as error:
+                confirmed = False
+                log(f"update: could not confirm the new release: {error}")
+            if confirmed:
+                log("update: the new release is working")
+            confirm_at = None
 
         started = time.monotonic()
         if not renderer.root_group.hidden:

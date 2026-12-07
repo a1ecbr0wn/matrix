@@ -17,6 +17,8 @@
 
   "control_api": {"token": "your_shared_secret_here"},
 
+  "update": {"enabled": true, "repo": "a1ecbr0wn/matrix"},
+
   "api_keys": {
     "tfl": "your_tfl_key_here",
     "openweather": "your_openweather_key_here",
