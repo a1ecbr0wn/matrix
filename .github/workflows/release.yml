@@ -69,7 +69,7 @@ jobs:
         run: tar cvzf matrixctl-${{ matrix.TARGET }}.tar.gz --directory=target/${{ matrix.TARGET }}/release matrixctl
 
       - name: Generate SHA checksum
-        run: shasum -a 256 -U matrixctl-${{ matrix.TARGET }}.tar.gz > matrixctl-${{ matrix.TARGET }}.sha
+        run: shasum -a 256 matrixctl-${{ matrix.TARGET }}.tar.gz > matrixctl-${{ matrix.TARGET }}.sha
 
       - name: Generate MD5 checksum
         run: md5sum --tag matrixctl-${{ matrix.TARGET }}.tar.gz > matrixctl-${{ matrix.TARGET }}.md5
@@ -113,7 +113,7 @@ jobs:
         run: tar cvzf matrixctl-${{ matrix.TARGET }}.tar.gz --directory=target/${{ matrix.TARGET }}/release matrixctl
 
       - name: Generate SHA checksum
-        run: shasum -a 256 -U matrixctl-${{ matrix.TARGET }}.tar.gz > matrixctl-${{ matrix.TARGET }}.sha
+        run: shasum -a 256 matrixctl-${{ matrix.TARGET }}.tar.gz > matrixctl-${{ matrix.TARGET }}.sha
 
       - name: Generate MD5 checksum
         run: md5 matrixctl-${{ matrix.TARGET }}.tar.gz > matrixctl-${{ matrix.TARGET }}.md5
