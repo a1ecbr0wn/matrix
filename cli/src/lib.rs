@@ -9,6 +9,7 @@ pub mod log_follow;
 pub mod output;
 pub mod path;
 pub mod settings;
+pub mod update_cmds;
 pub mod versions;
 
 #[cfg(test)]

@@ -32,7 +32,8 @@ pub fn pretty(out: &mut dyn Write, value: &Value) -> io::Result<()> {
     writeln!(out, "{text}")
 }
 
-/// Write the board's status as labelled text, or as JSON with `api_version` added.
+/// Write the board's status as labelled text, with the release and update state when the board reports them, or as
+/// JSON with `api_version` added.
 pub fn status(out: &mut dyn Write, status: &Status, version: u32, json: bool) -> io::Result<()> {
     if json {
         let mut value = to_value(status)?;
@@ -60,6 +61,10 @@ pub fn status(out: &mut dyn Write, status: &Status, version: u32, json: bool) ->
         }
     )?;
     writeln!(out, "config:         {}", text(&status.config_state))?;
+    if let Some(update) = &status.update {
+        writeln!(out, "release:        {}", text(&update.version))?;
+        writeln!(out, "updates:        {}", text(&update.state))?;
+    }
     if let Some(error) = &status.config_error {
         writeln!(out, "config error:   {}", printable(error))?;
     }

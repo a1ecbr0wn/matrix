@@ -126,6 +126,9 @@ fn board(extra: impl Fn(&Req) -> Option<(u16, String)> + Send + 'static) -> Hand
             ("POST", "/v1/config/validate") => fixture!("validate_ok"),
             ("PUT", "/v1/config") => fixture!("put_ok"),
             ("POST", "/v1/reload") => return (202, fixture!("reload").into()),
+            ("POST", "/v1/update/check" | "/v1/update/apply") => {
+                return (202, fixture!("update_requested").into());
+            }
             ("GET", "/v1/log") => fixture!("log"),
             _ => return (404, fixture!("not_found_404").into()),
         };
@@ -258,6 +261,81 @@ fn reload_posts() {
     assert_eq!(code, 0);
     assert!(out.contains("reloading"));
     assert_eq!(stub.requests()[1], "POST /v1/reload");
+}
+
+#[test]
+fn status_shows_the_release_and_whether_updating_is_on() {
+    let stub = Stub::start(board(|_| None));
+    let (_, out, _) = go(&stub, &deps(TOKEN_ENV), &["status"]);
+    assert!(out.contains("release:        v0.1.3"), "{out}");
+    assert!(out.contains("updates:        idle"), "{out}");
+}
+
+#[test]
+fn version_shows_the_tool_and_the_board() {
+    let stub = Stub::start(board(|_| None));
+    let (code, out, _) = go(&stub, &deps(TOKEN_ENV), &["version"]);
+    assert_eq!(code, 0);
+    assert_eq!(
+        out,
+        format!(
+            "matrixctl  v{}\nboard      v0.1.3\n",
+            env!("CARGO_PKG_VERSION")
+        )
+    );
+}
+
+/// A board whose update status changes once it has been asked to check, as the real one does at its next step.
+fn board_that_checks() -> Handler {
+    let asked = Arc::new(Mutex::new(false));
+    board(move |req| {
+        let mut asked = asked.lock().unwrap();
+        match (req.method.as_str(), req.path.as_str()) {
+            ("POST", "/v1/update/check") => {
+                *asked = true;
+                None
+            }
+            ("GET", "/v1/status") if *asked => Some((
+                200,
+                fixture!("status").replace(
+                    r#""checked": null, "result": null"#,
+                    r#""checked": "2026-12-07T03:00:00", "result": "v0.2.0 available""#,
+                ),
+            )),
+            _ => None,
+        }
+    })
+}
+
+#[test]
+fn update_check_posts_and_prints_what_the_board_found() {
+    let stub = Stub::start(board_that_checks());
+    let (code, out, _) = go(&stub, &deps(TOKEN_ENV), &["update", "check"]);
+    assert_eq!(code, 0);
+    assert!(out.contains("update:   v0.2.0 available"), "{out}");
+    assert_eq!(
+        stub.requests(),
+        [
+            "GET /versions",
+            "GET /v1/status",
+            "POST /v1/update/check",
+            "GET /v1/status"
+        ]
+    );
+}
+
+#[test]
+fn an_update_the_board_refuses_is_an_error_with_its_reason() {
+    let stub = Stub::start(board(|req| {
+        (req.path == "/v1/update/apply").then(|| (409, fixture!("update_refused_409").to_string()))
+    }));
+    let (code, out, err) = go(&stub, &deps(TOKEN_ENV), &["update", "apply"]);
+    assert_eq!(code, 1);
+    assert_eq!(out, "");
+    assert!(
+        err.contains("the board will not update: updating is switched off"),
+        "{err}"
+    );
 }
 
 #[test]

@@ -28,6 +28,9 @@ pub enum Error {
     Invalid(Vec<ApiError>),
     /// The board cannot save now (409). The string is the board's own reason, such as a read-only flash.
     ReadOnly(String),
+    /// The board will not update, and says why (409): updating is off, the flash is a computer's, or a release is
+    /// waiting to confirm itself.
+    UpdateRefused(String),
     /// No API version in common.
     Incompatible(String),
     /// The board's answer could not be read.
@@ -64,6 +67,7 @@ impl fmt::Display for Error {
             Error::ReadOnly(why) => {
                 write!(f, "the board cannot save now, nothing was changed: {why}")
             }
+            Error::UpdateRefused(why) => write!(f, "the board will not update: {why}"),
             Error::Incompatible(m) | Error::BadResponse(m) | Error::User(m) => write!(f, "{m}"),
             Error::Fallback(why) => write!(
                 f,
@@ -214,7 +218,42 @@ pub struct Status {
     pub current_app: Option<String>,
     pub config_state: Option<String>,
     pub config_error: Option<String>,
+    pub update: Option<UpdateStatus>,
     pub boot: Option<String>,
+}
+
+/// What the board says about updating itself, inside its status: `state` is `idle`, `disabled`, `usb` or
+/// `pending`; `version` the release it runs; `latest` the newest it has seen; `checked` when it last looked (ISO
+/// text); `result` what that came to, in words; `ok` whether that went well. Every field is optional.
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct UpdateStatus {
+    pub state: Option<String>,
+    pub version: Option<String>,
+    pub latest: Option<String>,
+    pub checked: Option<String>,
+    pub result: Option<String>,
+    /// Whether the last attempt was a success: `false` for a failure or a rejected release, `None` before any.
+    pub ok: Option<bool>,
+}
+
+/// What to ask a board's updater to do.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum UpdateAction {
+    /// Look for a newer release, and install nothing.
+    Check,
+    /// Install the latest release now, whatever the time of day.
+    Apply,
+}
+
+impl UpdateAction {
+    /// The word the control API uses for the action, as in `POST /update/check`.
+    pub fn name(self) -> &'static str {
+        match self {
+            UpdateAction::Check => "check",
+            UpdateAction::Apply => "apply",
+        }
+    }
 }
 
 /// One line of the board's log: its sequence number, its time in seconds since boot and its text.
@@ -399,6 +438,17 @@ impl<'a> Api<'a> {
         self.ok("POST", "/reload", None).map(|_| ())
     }
 
+    /// `POST /update/check` or `POST /update/apply`: ask the board's updater to act at its next step. A 409 gives
+    /// `UpdateRefused` with the board's reason.
+    pub fn update(&self, action: UpdateAction) -> Result<(), Error> {
+        let reply = self.call("POST", &format!("/update/{}", action.name()), None)?;
+        match reply.status {
+            202 => Ok(()),
+            409 => Err(Error::UpdateRefused(error_text(&reply.body))),
+            _ => Err(http_error(&reply)),
+        }
+    }
+
     /// `GET /log`: the lines after `since` and at most `limit`; both are optional.
     pub fn log(&self, since: Option<u64>, limit: Option<u64>) -> Result<LogPage, Error> {
         let mut query = Vec::new();
@@ -477,6 +527,76 @@ mod tests {
         let api = Api::connect(&fake).unwrap();
         assert_eq!(api.status().unwrap().uptime_s, Some(3));
         assert_eq!(fake.requests()[1], "GET /v1/status");
+    }
+
+    #[test]
+    fn an_update_request_is_a_post_that_the_board_accepts_with_202() {
+        let fake = Fake::new(vec![
+            reply(200, r#"{"versions":[1]}"#),
+            reply(202, r#"{"requested":"check"}"#),
+            reply(202, r#"{"requested":"apply"}"#),
+        ]);
+        let api = Api::connect(&fake).unwrap();
+        api.update(UpdateAction::Check).unwrap();
+        api.update(UpdateAction::Apply).unwrap();
+        assert_eq!(
+            fake.requests(),
+            [
+                "GET /versions",
+                "POST /v1/update/check",
+                "POST /v1/update/apply"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_refused_update_carries_the_boards_reason() {
+        let fake = Fake::new(vec![
+            reply(200, r#"{"versions":[1]}"#),
+            reply(409, r#"{"error":"updating is switched off"}"#),
+            reply(500, r#"{"error":"the request failed"}"#),
+        ]);
+        let api = Api::connect(&fake).unwrap();
+        assert!(
+            matches!(api.update(UpdateAction::Apply), Err(Error::UpdateRefused(m)) if m == "updating is switched off")
+        );
+        assert!(matches!(
+            api.update(UpdateAction::Check),
+            Err(Error::Http { status: 500, .. })
+        ));
+    }
+
+    #[test]
+    fn a_refused_update_is_reported_in_words() {
+        assert_eq!(
+            Error::UpdateRefused("updating is switched off".into()).to_string(),
+            "the board will not update: updating is switched off"
+        );
+    }
+
+    #[test]
+    fn the_update_part_of_status_is_read_and_may_be_missing() {
+        let fake = Fake::new(vec![
+            reply(200, r#"{"versions":[1]}"#),
+            reply(
+                200,
+                r#"{"update":{"state":"idle","version":"v0.1.3","latest":null,"checked":null,"result":"up to date at v0.1.3"}}"#,
+            ),
+            reply(200, r#"{"uptime_s":3}"#),
+        ]);
+        let api = Api::connect(&fake).unwrap();
+        assert_eq!(
+            api.status().unwrap().update,
+            Some(UpdateStatus {
+                state: Some("idle".into()),
+                version: Some("v0.1.3".into()),
+                latest: None,
+                checked: None,
+                result: Some("up to date at v0.1.3".into()),
+                ok: None,
+            })
+        );
+        assert_eq!(api.status().unwrap().update, None);
     }
 
     #[test]

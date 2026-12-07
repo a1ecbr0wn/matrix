@@ -7,10 +7,10 @@ use std::process::Command as Process;
 use clap::{Parser, Subcommand};
 use serde_json::Value;
 
-use crate::client::{Api, Error, Transport, UreqTransport};
+use crate::client::{Api, Error, Transport, UpdateAction, UreqTransport};
 use crate::config_edit::{self, Editor, EnvEditor, Sleeper, ThreadSleeper};
 use crate::discover::{self, Board};
-use crate::{app_cmds, log_follow, output, path, settings};
+use crate::{app_cmds, log_follow, output, path, settings, update_cmds};
 
 #[derive(Parser)]
 #[command(name = "matrixctl", version, about = "Administer a Matrix display")]
@@ -40,8 +40,21 @@ enum Command {
     /// Show or follow the log
     #[command(subcommand)]
     Log(LogCmd),
+    /// Check for, or install, a new release of the board's software
+    #[command(subcommand)]
+    Update(UpdateCmd),
+    /// Show the version of this tool and of the software on the board
+    Version,
     /// List the boards on the local network
     Discover,
+}
+
+#[derive(Subcommand)]
+enum UpdateCmd {
+    /// Look for a newer release and say what was found; nothing is installed
+    Check,
+    /// Install the latest release now, whatever the time of day, and restart the board
+    Apply,
 }
 
 #[derive(Subcommand)]
@@ -259,6 +272,14 @@ pub fn command(
             writeln!(out, "reloading").map_err(io_error)
         }
         Command::Discover => Ok(()),
+        Command::Update(cmd) => {
+            let action = match cmd {
+                UpdateCmd::Check => UpdateAction::Check,
+                UpdateCmd::Apply => UpdateAction::Apply,
+            };
+            update_cmds::run(&api, sleeper, action, json, out)
+        }
+        Command::Version => update_cmds::version(&api, json, out),
         Command::Config(cmd) => match cmd {
             ConfigCmd::Show => output::pretty(out, &api.config()?).map_err(io_error),
             ConfigCmd::Get { path: p } => {
