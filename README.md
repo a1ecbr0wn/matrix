@@ -432,7 +432,9 @@ which release it runs in `matrixctl status` and `matrixctl version`.
 An install replaces the changed files, keeping the old ones under `/previous`,
 writes the new tag to `VERSION` and restarts. The new release then has to run:
 if it fails to start twice, the third power-up puts the old release back and
-that tag is never tried again. A release that is still running after a minute
+that tag is never tried again. A release that crashes leaves the board blank
+and not answering, and it does not restart itself, so you have to unplug and
+replug it twice to get the old release back. A release that is still running after a minute
 with Wi-Fi up confirms itself. If the board is stopped part-way through an
 install, the next power-up puts the old files back.
 
