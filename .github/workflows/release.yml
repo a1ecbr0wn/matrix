@@ -207,6 +207,11 @@ jobs:
           OUTPUT: CHANGELOG.md
           GITHUB_REPO: ${{ github.repository }}
 
+      - name: Build the manifest of the board code
+        env:
+          TAG: ${{ github.ref_name }}
+        run: python3 scripts/build_manifest.py "$TAG" --output manifest.json
+
       - name: Create CLI Release
         uses: softprops/action-gh-release@v2
         with:
@@ -216,4 +221,5 @@ jobs:
           token: "${{ secrets.GITHUB_TOKEN }}"
           files: |
             LICENSE
+            manifest.json
             **/matrixctl-*.*
