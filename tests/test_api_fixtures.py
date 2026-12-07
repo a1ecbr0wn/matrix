@@ -77,6 +77,17 @@ def test_reload(module):
     assert response.status[0] == 202 and response.json() == fixture("reload")
 
 
+def test_update_requested(module):
+    response = Harness(module).call("POST", "/v1/update/check")
+    assert response.status[0] == 202 and response.json() == fixture("update_requested")
+
+
+def test_update_refused_409(module):
+    harness = Harness(module, update_state="disabled", accept_updates=False)
+    response = harness.call("POST", "/v1/update/check")
+    assert response.status[0] == 409 and response.json() == fixture("update_refused_409")
+
+
 def test_not_found(module):
     response = Harness(module).call("GET", "/v2/status")
     assert response.status[0] == 404 and response.json() == fixture("not_found_404")

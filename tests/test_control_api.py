@@ -78,12 +78,23 @@ class Harness:
     """A control API built on fakes, with what it saved, reloaded and logged recorded."""
 
     def __init__(
-        self, module, config=None, token=TOKEN, config_state="ok", save_error=None, log_buffer=None, validate=None
+        self,
+        module,
+        config=None,
+        token=TOKEN,
+        config_state="ok",
+        save_error=None,
+        log_buffer=None,
+        validate=None,
+        update_state="idle",
+        accept_updates=True,
     ):
         self.module = module
         self.config = _running() if config is None else config
         self.saved = []
         self.reloads = 0
+        self.update_requests = []
+        self.update_state = update_state
         self.logged = []
         self.state = {"config_state": config_state, "config_error": None if config_state == "ok" else "why"}
 
@@ -95,12 +106,24 @@ class Harness:
         def request_reload():
             self.reloads += 1
 
+        def request_update(action):
+            self.update_requests.append(action)
+            return accept_updates
+
         def status():
             return {
                 "circuitpython": "10.3.1",
                 "uptime_s": 42,
                 "free_kb": 1690,
                 "current_app": "london",
+                "update": {
+                    "state": self.update_state,
+                    "version": "v0.1.3",
+                    "latest": None,
+                    "checked": None,
+                    "result": None,
+                    "ok": None,
+                },
                 **self.state,
             }
 
@@ -110,6 +133,7 @@ class Harness:
             object(),
             status=status,
             request_reload=request_reload,
+            request_update=request_update,
             save=save,
             **({"validate": validate} if validate else {}),
             log_buffer=log_buffer or LogBuffer(),
@@ -133,6 +157,8 @@ ROUTES = [
     ("PUT", "/v1/config"),
     ("POST", "/v1/config/validate"),
     ("POST", "/v1/reload"),
+    ("POST", "/v1/update/check"),
+    ("POST", "/v1/update/apply"),
     ("GET", "/v1/log"),
 ]
 
@@ -220,6 +246,8 @@ def test_the_served_paths_are_versions_and_those_under_v1_with_a_catch_all_last(
         "/v1/config",
         "/v1/config/validate",
         "/v1/reload",
+        "/v1/update/check",
+        "/v1/update/apply",
         "/v1/log",
         "/....",
     }
@@ -237,6 +265,14 @@ def test_status_carries_the_version_the_state_of_the_board_and_the_boot_id(modul
         "uptime_s": 42,
         "free_kb": 1690,
         "current_app": "london",
+        "update": {
+            "state": "idle",
+            "version": "v0.1.3",
+            "latest": None,
+            "checked": None,
+            "result": None,
+            "ok": None,
+        },
         "config_state": "ok",
         "config_error": None,
         "boot": buffer.boot,
@@ -416,6 +452,58 @@ def test_reload_is_202_and_asks_for_one_reload(harness):
     assert response.json() == {"reloading": True}
     assert harness.reloads == 1
     assert harness.logged == ["control: reload requested"]
+
+
+# --- update
+
+
+@pytest.mark.parametrize("action", ["check", "apply"])
+def test_an_update_request_is_202_and_asks_for_that_action(harness, action):
+    response = harness.call("POST", f"/v1/update/{action}")
+    assert response.status[0] == 202
+    assert response.json() == {"requested": action}
+    assert harness.update_requests == [action]
+    assert harness.logged == [f"control: update {action} requested"]
+
+
+@pytest.mark.parametrize(
+    ("state", "reason"),
+    [
+        ("disabled", "updating is switched off"),
+        ("usb", "the flash belongs to a computer over USB"),
+        ("pending", "an installed release is waiting to confirm itself"),
+    ],
+)
+def test_an_update_request_the_board_refuses_is_409_with_the_reason(module, state, reason):
+    harness = Harness(module, update_state=state, accept_updates=False)
+    response = harness.call("POST", "/v1/update/apply")
+    assert response.status[0] == 409
+    assert response.json() == {"error": reason}
+
+
+def test_a_refusal_for_no_known_state_still_gets_a_reason(module):
+    harness = Harness(module, update_state="idle", accept_updates=False)
+    response = harness.call("POST", "/v1/update/check")
+    assert response.status[0] == 409
+    assert response.json() == {"error": "the board did not accept the request"}
+
+
+def test_a_refusal_when_the_status_has_no_update_block_still_gets_a_reason(module):
+    harness = Harness(module, accept_updates=False)
+    original = harness.server.routes
+    harness.state["update"] = None  # a status whose update is null, as a bug elsewhere might make it
+    response = harness.call("POST", "/v1/update/check")
+    assert original is harness.server.routes
+    assert response.status[0] == 409
+
+
+def test_the_update_paths_take_only_post(harness):
+    assert harness.call("GET", "/v1/update/check").status[0] == 404
+    assert harness.call("GET", "/v1/update/apply").status[0] == 404
+
+
+def test_status_carries_the_update_state(harness):
+    assert harness.call("GET", "/v1/status").json()["update"]["version"] == "v0.1.3"
 
 
 # --- the log (see tests/test_log_buffer.py for the buffer itself)

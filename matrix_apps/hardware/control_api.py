@@ -24,6 +24,13 @@ FAILURE_LOG_INTERVAL_S = 10
 _BEARER = "Bearer "
 # (prefix, error type) -> [time last logged, number skipped since]; at most a handful of entries.
 _failures = {}
+# Why an update request is refused, by the Updater's state; the state "idle" or an unknown one gets _UPDATE_REFUSED.
+_UPDATE_REFUSALS = {
+    "disabled": "updating is switched off",
+    "usb": "the flash belongs to a computer over USB",
+    "pending": "an installed release is waiting to confirm itself",
+}
+_UPDATE_REFUSED = "the board did not accept the request"
 _ANY_METHOD = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
 
 
@@ -192,6 +199,7 @@ def build_control_api(
     *,
     status,
     request_reload,
+    request_update=lambda action: False,
     save=save_config,
     validate=validate_config,
     log_buffer=BUFFER,
@@ -206,15 +214,18 @@ def build_control_api(
     check. When `token` is not text of at least MIN_TOKEN_CHARS characters the API does not start: one line saying why
     is logged (never the token) and None is returned. Otherwise the configured Server is returned, not started.
 
-    The paths are /versions and, under /v1: GET /status, GET and PUT /config, POST /config/validate, POST /reload
-    and GET /log. Any other path or method answers 404 with the versions served, after the token check. `config` is
-    the running configuration; it is never changed, and GET /config returns it with its secrets masked.
-    `status()` returns a dict with circuitpython, uptime_s, free_kb, current_app, config_state and config_error,
-    to which /status adds api_version and boot. `save(config, backup=True)` writes a configuration and raises
-    ConfigWriteError when it cannot. `request_reload()` is called by the handler to ask for a reload; the board
-    reloads once the answer has been sent. `validate(config)` returns a list of (path, message). `log_buffer` is what /log serves,
-    `log_line` logs a line, and `clock` times the limit on repeated failure lines. `socket_pool` is the
-    socketpool.SocketPool the server listens on.
+    The paths are /versions and, under /v1: GET /status, GET and PUT /config, POST /config/validate, POST /reload,
+    POST /update/check, POST /update/apply and GET /log. Any other path or method answers 404 with the versions
+    served, after the token check. `config` is the running configuration; it is never changed, and GET /config
+    returns it with its secrets masked.
+    `status()` returns a dict with circuitpython, uptime_s, free_kb, current_app, config_state, config_error and update
+    (the Updater's status), to which /status adds api_version and boot. `request_update(action)` is called with
+    "check" or "apply" and returns whether the board took the request; it is acted on at the next pass of the main
+    loop. `save(config, backup=True)` writes a configuration and raises ConfigWriteError when it cannot.
+    `request_reload()` is called by the handler to ask for a reload; the board reloads once the answer has been sent.
+    `validate(config)` returns a list of (path, message). `log_buffer` is what /log serves, `log_line` logs a line, and
+    `clock` times the limit on repeated failure lines. `socket_pool` is the socketpool.SocketPool the server listens
+    on.
 
     A handler that raises OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError or MemoryError is
     answered 500 {"error": "the request failed"}, and its type is logged through the same rate limit as poll_safely.
@@ -311,6 +322,25 @@ def build_control_api(
         log_line("control: reload requested")
         request_reload()
         return JSONResponse(request, {"reloading": True}, status=(202, "Accepted"))
+
+    def update_request(request, action):
+        """The answer to a request to check for, or install, an update: 202, or 409 with the reason it was refused."""
+        if request_update(action):
+            log_line(f"control: update {action} requested")
+            return JSONResponse(request, {"requested": action}, status=(202, "Accepted"))
+        state = (status().get("update") or {}).get("state")
+        return _json_error(request, (409, "Conflict"), _UPDATE_REFUSALS.get(state, _UPDATE_REFUSED))
+
+    @guarded("/v1/update/check", ["POST"])
+    def post_update_check(request):
+        """POST /v1/update/check: ask the board to look for a newer release; 202, or 409 when it cannot update."""
+        return update_request(request, "check")
+
+    @guarded("/v1/update/apply", ["POST"])
+    def post_update_apply(request):
+        """POST /v1/update/apply: ask the board to install the latest release now, whatever the time of day; 202, or
+        409 when it cannot update."""
+        return update_request(request, "apply")
 
     @guarded("/v1/log", ["GET"])
     def get_log(request):
