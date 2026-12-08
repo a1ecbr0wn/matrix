@@ -194,11 +194,13 @@ the `x-apikey` header. Refreshes every 30 seconds. (This app was called `trains`
 
 ### train_station
 
-The next trains leaving one station: the soonest large on the first row as its
-time and destination (`17:40 LONDON WATERLOO`, which scrolls), and under it,
-small, the times of the next two (`THEN 17:46,17:47`). The time is the
-expected one: it is white when the train is on time, amber when it differs from
-the timetable, and a cancelled train shows `CANC` in red.
+The next trains leaving one station, counted down like the bus and Underground
+apps: the soonest large on the first row as the minutes to it and its
+destination (`7M LONDON WATERLOO`, which scrolls), and under it, small, the
+minutes to the next two (`THEN 13M,14M`). The minutes count to the expected
+time, on UK time, and fall as the minutes pass between fetches. The row is
+white when the train is on time, amber when it differs from the timetable, and
+a cancelled train shows `CANC` in red.
 
 ```json
 {"type": "train_station", "station": "WIM", "to_station": "WAT"}

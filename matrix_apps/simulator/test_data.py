@@ -8,7 +8,7 @@ the exact same update()/render() code path used on real hardware runs here too.
 """
 
 
-from ..core.clock import timedelta as _timedelta, now_utc
+from ..core.clock import timedelta as _timedelta, now_utc, to_local
 
 
 class _FakePage:
@@ -88,11 +88,40 @@ def _departure(std, etd, destination="London Waterloo", cancelled=False):
     }
 
 
-# What the train station app asks for (three rows), one board a fetch: on time, then late, then cancelled.
+# The simulator's start, which the football fixtures and the train station boards are anchored to.
+_TODAY = now_utc()
+
+
+def _station_time(minutes):
+    """The time of day on the station's clock, as the board writes it, `minutes` after the simulator started."""
+    local = to_local(_TODAY + _timedelta(minutes=minutes), "Europe/London")
+    return f"{local.hour:02d}:{local.minute:02d}"
+
+
+# What the train station app asks for (three services), one board a fetch: on time, then late, then cancelled. The times
+# are 5, 14 and 20 minutes after the simulator started, so the countdown has something to count.
 STATION_BOARDS = [
-    {"trainServices": [_departure("14:32", "On time"), _departure("14:41", "On time"), _departure("14:47", "On time")]},
-    {"trainServices": [_departure("14:32", "14:38", "Richmond"), _departure("14:41", "On time"), _departure("14:47", "On time")]},
-    {"trainServices": [_departure("14:32", "Cancelled", cancelled=True), _departure("14:41", "On time"), _departure("14:47", "On time")]},
+    {
+        "trainServices": [
+            _departure(_station_time(5), "On time"),
+            _departure(_station_time(14), "On time"),
+            _departure(_station_time(20), "On time"),
+        ]
+    },
+    {
+        "trainServices": [
+            _departure(_station_time(5), _station_time(11), "Richmond"),
+            _departure(_station_time(14), "On time"),
+            _departure(_station_time(20), "On time"),
+        ]
+    },
+    {
+        "trainServices": [
+            _departure(_station_time(5), "Cancelled", cancelled=True),
+            _departure(_station_time(14), "On time"),
+            _departure(_station_time(20), "On time"),
+        ]
+    },
 ]
 
 
@@ -116,7 +145,6 @@ def _football_fixture(status, home_goals, away_goals, kickoff):
 # Kickoffs are anchored to today so the simulator keeps showing a plausible
 # upcoming fixture and a still-fresh result — FootballApp blanks results older
 # than its RESULT_LINGER window, which a hardcoded past date would soon trip.
-_TODAY = now_utc()
 _UPCOMING_KICKOFF = (_TODAY + _timedelta(days=3)).replace(hour=15, minute=0, second=0).isoformat()
 _RECENT_KICKOFF = (_TODAY - _timedelta(hours=3)).replace(minute=0, second=0).isoformat()
 
