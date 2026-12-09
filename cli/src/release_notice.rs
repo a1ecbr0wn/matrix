@@ -23,15 +23,16 @@ pub(crate) fn tag((major, minor, patch): (u64, u64, u64)) -> String {
 }
 
 /// The one-line note for a user whose tool is release `tool` (such as `0.3.5`) and whose board says it runs `board`
-/// (such as `v0.4.0`): `note: board v0.4.0; matrixctl v0.3.5; run matrixctl update cli`. `None` when the board's
-/// release is not newer, or when either is not a release number. The release is printed from its parsed numbers, so
-/// nothing the board sent is copied into the terminal as it came.
+/// (such as `v0.4.0`):
+/// ``note: board v0.4.0; matrixctl v0.3.5; run `matrixctl update cli` to update to the latest version``.
+/// `None` when the board's release is not newer, or when either is not a release number. The release is printed from
+/// its parsed numbers, so nothing the board sent is copied into the terminal as it came.
 pub fn newer_board(tool: &str, board: &str) -> Option<String> {
     let tool = parse(tool)?;
     let board = parse(board)?;
     (board > tool).then(|| {
         format!(
-            "note: board v{}.{}.{}; matrixctl v{}.{}.{}; run matrixctl update cli",
+            "note: board v{}.{}.{}; matrixctl v{}.{}.{}; run `matrixctl update cli` to update to the latest version",
             board.0, board.1, board.2, tool.0, tool.1, tool.2
         )
     })
@@ -45,7 +46,9 @@ mod tests {
     fn a_newer_board_gets_the_note() {
         assert_eq!(
             newer_board("0.3.5", "v0.4.0").as_deref(),
-            Some("note: board v0.4.0; matrixctl v0.3.5; run matrixctl update cli")
+            Some(
+                "note: board v0.4.0; matrixctl v0.3.5; run `matrixctl update cli` to update to the latest version"
+            )
         );
     }
 

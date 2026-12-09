@@ -456,7 +456,7 @@ When that release is newer than `matrixctl`, the command prints one line on
 stderr after its own output, so scripts and `--json` output are unchanged:
 
 ```
-note: board v0.4.0; matrixctl v0.3.5; run matrixctl update cli
+note: board v0.4.0; matrixctl v0.3.5; run `matrixctl update cli` to update to the latest version
 ```
 
 `matrixctl update cli` replaces the running `matrixctl` with a release from this

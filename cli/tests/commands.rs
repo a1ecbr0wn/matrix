@@ -338,7 +338,7 @@ fn a_newer_board_adds_a_note_on_stderr_and_leaves_stdout_alone() {
     assert_eq!(
         err,
         format!(
-            "{NOTE}{}; run matrixctl update cli\n",
+            "{NOTE}{}; run `matrixctl update cli` to update to the latest version\n",
             env!("CARGO_PKG_VERSION")
         )
     );
