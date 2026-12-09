@@ -58,21 +58,9 @@ jobs:
         with:
           components: cargo, clippy
 
-      - name: clippy-sarif setup
-        run: cargo install clippy-sarif sarif-fmt
-
+      # Every warning fails the job, and the build jobs wait for it.
       - name: Run rust-clippy
-        run: cargo clippy --all-features --message-format=json | clippy-sarif | tee rust-clippy-results.sarif | sarif-fmt
-        continue-on-error: true
-
-    # CodeQL analysis can only be used when the repository is public, or has GitHub Advanced Security. To use it, give
-    # this job `security-events: write` (and `actions: read` on a private repository) and uncomment the step below.
-    #
-    #   - name: Upload analysis results to GitHub
-    #     uses: github/codeql-action/upload-sarif@v4
-    #     with:
-    #       sarif_file: cli/rust-clippy-results.sarif
-    #       wait-for-processing: true
+        run: cargo clippy --all-targets --all-features -- -D warnings
 
   build-linux:
     name: CI Build - Linux
