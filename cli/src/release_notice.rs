@@ -4,7 +4,7 @@
 pub const RELEASE_HEADER: &str = "X-Matrix-Release";
 
 /// The (major, minor, patch) of a release such as `v0.4.0` or `0.4.0`, or `None` for any other text.
-fn parse(text: &str) -> Option<(u64, u64, u64)> {
+pub(crate) fn parse(text: &str) -> Option<(u64, u64, u64)> {
     let mut parts = text.strip_prefix('v').unwrap_or(text).split('.');
     let mut number = || {
         let part = parts.next()?;
@@ -17,16 +17,21 @@ fn parse(text: &str) -> Option<(u64, u64, u64)> {
     parts.next().is_none().then_some(release)
 }
 
+/// The release `(major, minor, patch)` written as a tag, such as `v0.4.0`.
+pub(crate) fn tag((major, minor, patch): (u64, u64, u64)) -> String {
+    format!("v{major}.{minor}.{patch}")
+}
+
 /// The one-line note for a user whose tool is release `tool` (such as `0.3.5`) and whose board says it runs `board`
-/// (such as `v0.4.0`): `note: board v0.4.0; matrixctl v0.3.5; update matrixctl`. `None` when the board's release is not
-/// newer, or when either is not a release number. The release is printed from its parsed numbers, so nothing the
-/// board sent is copied into the terminal as it came.
+/// (such as `v0.4.0`): `note: board v0.4.0; matrixctl v0.3.5; run matrixctl update cli`. `None` when the board's
+/// release is not newer, or when either is not a release number. The release is printed from its parsed numbers, so
+/// nothing the board sent is copied into the terminal as it came.
 pub fn newer_board(tool: &str, board: &str) -> Option<String> {
     let tool = parse(tool)?;
     let board = parse(board)?;
     (board > tool).then(|| {
         format!(
-            "note: board v{}.{}.{}; matrixctl v{}.{}.{}; update matrixctl",
+            "note: board v{}.{}.{}; matrixctl v{}.{}.{}; run matrixctl update cli",
             board.0, board.1, board.2, tool.0, tool.1, tool.2
         )
     })
@@ -40,8 +45,14 @@ mod tests {
     fn a_newer_board_gets_the_note() {
         assert_eq!(
             newer_board("0.3.5", "v0.4.0").as_deref(),
-            Some("note: board v0.4.0; matrixctl v0.3.5; update matrixctl")
+            Some("note: board v0.4.0; matrixctl v0.3.5; run matrixctl update cli")
         );
+    }
+
+    #[test]
+    fn a_release_is_written_as_a_tag() {
+        assert_eq!(tag((0, 5, 12)), "v0.5.12");
+        assert_eq!(parse("0.5.12").map(tag).as_deref(), Some("v0.5.12"));
     }
 
     #[test]

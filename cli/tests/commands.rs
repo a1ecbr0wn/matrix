@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use matrixctl::cli::{Deps, run};
+use matrixctl::cli_update::GithubInstaller;
 use matrixctl::config_edit::{Editor, Sleeper};
 use matrixctl::discover::Board;
 
@@ -175,6 +176,7 @@ fn deps(vars: &'static [(&'static str, &'static str)]) -> Deps {
         editor: Box::new(ScriptedEditor(String::new())),
         browse: Box::new(Vec::new),
         keep_going: Box::new(|| false),
+        installer: Box::new(GithubInstaller::new(None, None)),
     }
 }
 
@@ -335,7 +337,10 @@ fn a_newer_board_adds_a_note_on_stderr_and_leaves_stdout_alone() {
     assert!(!out.contains("note:"), "{out}");
     assert_eq!(
         err,
-        format!("{NOTE}{}; update matrixctl\n", env!("CARGO_PKG_VERSION"))
+        format!(
+            "{NOTE}{}; run matrixctl update cli\n",
+            env!("CARGO_PKG_VERSION")
+        )
     );
 }
 

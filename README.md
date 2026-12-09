@@ -403,6 +403,8 @@ matrixctl reload
 matrixctl reboot                   # a full reset, so boot.py runs again
 matrixctl update check             # look for a newer release
 matrixctl update apply             # install the latest release now
+matrixctl update cli               # update matrixctl itself to the latest release
+matrixctl update cli v0.5.0        # install exactly that release, newer or older
 matrixctl version                  # this tool's version and the board's
 ```
 
@@ -437,8 +439,19 @@ When that release is newer than `matrixctl`, the command prints one line on
 stderr after its own output, so scripts and `--json` output are unchanged:
 
 ```
-note: board v0.4.0; matrixctl v0.3.5; update matrixctl
+note: board v0.4.0; matrixctl v0.3.5; run matrixctl update cli
 ```
+
+`matrixctl update cli` replaces the running `matrixctl` with a release from this
+repository's GitHub releases, and needs no board, URL or token. With no release
+it installs the latest, and only when that is newer than the tool; with one
+(`v0.5.0` or `0.5.0`) it installs exactly that release, so it can also go back
+to an older one. It downloads the archive for the platform and checks its
+SHA-256 against the digest GitHub records for it, which catches a damaged
+download but not a changed release, since GitHub recomputes the digest when an
+asset is replaced. A release whose archive has no recorded digest (GitHub began
+recording them in mid-2025) is refused. The archives are not signed. The directory of the running
+tool must be writable by the user; the command does not use `sudo`.
 
 While a release downloads and installs, the panel shows `UPDATING` (at the night
 brightness inside the night window, and not at all while the display is off). Every

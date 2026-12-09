@@ -2,6 +2,7 @@
 
 pub mod app_cmds;
 pub mod cli;
+pub mod cli_update;
 pub mod client;
 pub mod config_edit;
 pub mod discover;

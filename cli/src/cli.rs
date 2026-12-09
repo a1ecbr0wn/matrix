@@ -7,6 +7,7 @@ use std::process::Command as Process;
 use clap::{Parser, Subcommand};
 use serde_json::Value;
 
+use crate::cli_update::{self, GithubInstaller, Installer};
 use crate::client::{Api, Error, Transport, UpdateAction, UreqTransport};
 use crate::config_edit::{self, Editor, EnvEditor, Sleeper, ThreadSleeper};
 use crate::discover::{self, Board};
@@ -57,6 +58,11 @@ enum UpdateCmd {
     Check,
     /// Install the latest release now, whatever the time of day, and restart the board
     Apply,
+    /// Update this tool from the GitHub releases: to the latest release, or to the release named, such as v0.5.0
+    Cli {
+        /// The release to install, newer or older than this one, such as v0.5.0
+        version: Option<String>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -142,6 +148,8 @@ pub struct Deps {
     pub editor: Box<dyn Editor>,
     pub browse: Box<dyn Fn() -> Vec<Board>>,
     pub keep_going: Box<dyn Fn() -> bool>,
+    /// Finds releases of this tool and replaces it with one, for `update cli`.
+    pub installer: Box<dyn Installer>,
 }
 
 impl Deps {
@@ -176,6 +184,7 @@ impl Deps {
             editor: Box::new(EnvEditor),
             browse: Box::new(|| discover::browse(discover::BROWSE_TIME)),
             keep_going: Box::new(|| true),
+            installer: Box::new(GithubInstaller::new(None, None)),
         }
     }
 }
@@ -235,6 +244,24 @@ fn io_error(e: std::io::Error) -> Error {
     Error::User(format!("cannot write output: {e}"))
 }
 
+/// Run `update cli` for this build: install the latest release of this tool, or the release `version` names, in place
+/// of this tool, through `deps.installer`. `version` is `None` for the latest, and `json` and `out` are as for
+/// `cli_update::run`, whose result this returns.
+fn update_this_tool(
+    deps: &Deps,
+    version: Option<&str>,
+    json: bool,
+    out: &mut dyn Write,
+) -> Result<(), Error> {
+    cli_update::run(
+        &*deps.installer,
+        env!("CARGO_PKG_VERSION"),
+        version,
+        json,
+        out,
+    )
+}
+
 /// Connect to the board and run the command. `board_release` is set to the release named by the latest answer that
 /// named one (a later answer without it does not clear it), whether or not the command succeeded.
 fn execute(
@@ -247,6 +274,10 @@ fn execute(
     let json = cli.json;
     if let Command::Discover = cli.command {
         return output::boards(out, &(deps.browse)(), json).map_err(io_error);
+    }
+    // Updating this tool does not involve a board, so it needs no settings, token or address.
+    if let Command::Update(UpdateCmd::Cli { version }) = &cli.command {
+        return update_this_tool(deps, version.as_deref(), json, out);
     }
     let file = deps
         .settings_file
@@ -297,12 +328,15 @@ pub fn command(
             writeln!(out, "rebooting").map_err(io_error)
         }
         Command::Discover => Ok(()),
-        Command::Update(cmd) => {
-            let action = match cmd {
-                UpdateCmd::Check => UpdateAction::Check,
-                UpdateCmd::Apply => UpdateAction::Apply,
-            };
-            update_cmds::run(&api, sleeper, action, json, out)
+        Command::Update(UpdateCmd::Check) => {
+            update_cmds::run(&api, sleeper, UpdateAction::Check, json, out)
+        }
+        Command::Update(UpdateCmd::Apply) => {
+            update_cmds::run(&api, sleeper, UpdateAction::Apply, json, out)
+        }
+        // `execute` answers this before a board is contacted; the arm is here for a call made to `command` directly.
+        Command::Update(UpdateCmd::Cli { version }) => {
+            update_this_tool(deps, version.as_deref(), json, out)
         }
         Command::Version => update_cmds::version(&api, json, out),
         Command::Config(cmd) => match cmd {
