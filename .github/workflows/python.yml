@@ -1,0 +1,62 @@
+---
+name: Python Checks
+
+# The lint, format and test checks of the board code, the simulator and the scripts. Also called by the release
+# workflow, so a release is only built from code that passes them.
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "**/*.py"
+      - "fonts/**"
+      - "config.json.example"
+      - "pyproject.toml"
+      - "requirements-dev.txt"
+      - ".github/workflows/python.yml"
+  pull_request:
+    branches:
+      - "**"
+    paths:
+      - "**/*.py"
+      - "fonts/**"
+      - "config.json.example"
+      - "pyproject.toml"
+      - "requirements-dev.txt"
+      - ".github/workflows/python.yml"
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Ruff and pytest
+    runs-on: ubuntu-latest
+    env:
+      # The simulator's tests need pygame, which has no display here.
+      SDL_VIDEODRIVER: dummy
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Python setup
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install the development requirements
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Format check
+        run: ruff format --check .
+
+      # Run as `pytest`, not `python -m pytest`: the repository's code.py would shadow the standard library's `code`.
+      - name: Test
+        run: pytest -q
