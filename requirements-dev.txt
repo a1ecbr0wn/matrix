@@ -1,5 +1,5 @@
 pytest
-ruff>=0.17,<0.18
+ruff>=0.17.6,<0.18
 pytest-mock
 pygame
 adafruit-circuitpython-datetime
