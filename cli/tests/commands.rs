@@ -37,6 +37,12 @@ struct Stub {
 
 impl Stub {
     fn start(handler: Handler) -> Stub {
+        Stub::start_as(None, handler)
+    }
+
+    /// A board that names the release it runs, `release`, on every answer except a 401 (as the real one does).
+    fn start_as(release: Option<&str>, handler: Handler) -> Stub {
+        let release = release.map(str::to_string);
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         let requests = Arc::new(Mutex::new(Vec::new()));
@@ -46,10 +52,14 @@ impl Stub {
                 if let Some(req) = read_request(&stream) {
                     let (status, body) = handler(&req);
                     log.lock().unwrap().push(req);
+                    let header = match &release {
+                        Some(tag) if status != 401 => format!("X-Matrix-Release: {tag}\r\n"),
+                        _ => String::new(),
+                    };
                     let mut stream = stream;
                     let _ = write!(
                         stream,
-                        "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\n{header}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
                         body.len()
                     );
                 }
@@ -312,6 +322,69 @@ fn version_shows_the_tool_and_the_board() {
             env!("CARGO_PKG_VERSION")
         )
     );
+}
+
+const NOTE: &str = "note: board v999.0.0; matrixctl v";
+
+#[test]
+fn a_newer_board_adds_a_note_on_stderr_and_leaves_stdout_alone() {
+    let stub = Stub::start_as(Some("v999.0.0"), board(|_| None));
+    let (code, out, err) = go(&stub, &deps(TOKEN_ENV), &["status"]);
+    assert_eq!(code, 0);
+    assert!(out.contains("release:        v0.1.3"), "{out}");
+    assert!(!out.contains("note:"), "{out}");
+    assert_eq!(
+        err,
+        format!("{NOTE}{}; update matrixctl\n", env!("CARGO_PKG_VERSION"))
+    );
+}
+
+#[test]
+fn the_note_is_printed_once_however_many_requests_the_command_makes() {
+    let stub = Stub::start_as(Some("v999.0.0"), board_that_checks());
+    let (_, _, err) = go(&stub, &deps(TOKEN_ENV), &["update", "check"]);
+    assert!(stub.requests().len() > 2, "{:?}", stub.requests());
+    assert_eq!(err.matches("note:").count(), 1, "{err}");
+}
+
+#[test]
+fn the_note_follows_a_json_answer_without_changing_it() {
+    let stub = Stub::start_as(Some("v999.0.0"), board(|_| None));
+    let (_, plain, _) = go(
+        &Stub::start(board(|_| None)),
+        &deps(TOKEN_ENV),
+        &["--json", "status"],
+    );
+    let (_, out, err) = go(&stub, &deps(TOKEN_ENV), &["--json", "status"]);
+    assert_eq!(out, plain);
+    assert!(err.starts_with(NOTE), "{err}");
+}
+
+#[test]
+fn the_note_comes_after_an_error_message() {
+    let stub = Stub::start_as(
+        Some("v999.0.0"),
+        board(|req| (req.path == "/v1/status").then(|| (500, "{}".to_string()))),
+    );
+    let (code, _, err) = go(&stub, &deps(TOKEN_ENV), &["status"]);
+    assert_eq!(code, 1);
+    let lines: Vec<&str> = err.lines().collect();
+    assert!(lines.len() >= 2, "{err}");
+    assert!(
+        lines.last().is_some_and(|line| line.starts_with(NOTE)),
+        "{err}"
+    );
+}
+
+#[test]
+fn no_note_when_the_board_is_not_newer_or_names_no_release() {
+    let same = format!("v{}", env!("CARGO_PKG_VERSION"));
+    for release in [Some(same.as_str()), Some("v0.0.1"), Some("latest"), None] {
+        let stub = Stub::start_as(release, board(|_| None));
+        let (code, _, err) = go(&stub, &deps(TOKEN_ENV), &["status"]);
+        assert_eq!(code, 0);
+        assert_eq!(err, "", "{release:?}");
+    }
 }
 
 /// A board whose update status changes once it has been asked to check, as the real one does at its next step.

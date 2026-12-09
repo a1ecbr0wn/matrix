@@ -32,18 +32,21 @@ class FakeServer:
 
 
 class FakeResponse:
-    def __init__(self, request, body="", *, status=(200, "OK")):
+    """Like the library's Response: the headers are what the constructor was given, and are not changed afterwards."""
+
+    def __init__(self, request, body="", *, status=(200, "OK"), headers=None):
         self.request = request
         self.body = body
         self.status = status
+        self.headers = dict(headers or {})
 
     def json(self):
         return json.loads(self.body)
 
 
 class FakeJSONResponse(FakeResponse):
-    def __init__(self, request, data, *, status=(200, "OK")):
-        super().__init__(request, json.dumps(data), status=status)
+    def __init__(self, request, data, *, status=(200, "OK"), headers=None):
+        super().__init__(request, json.dumps(data), status=status, headers=headers)
 
 
 class FakeRequest:
@@ -88,8 +91,10 @@ class Harness:
         validate=None,
         update_state="idle",
         accept_updates=True,
+        release="v0.1.3",
     ):
         self.module = module
+        self.release = release
         self.config = _running() if config is None else config
         self.saved = []
         self.reloads = 0
@@ -139,6 +144,7 @@ class Harness:
             request_reload=request_reload,
             request_reboot=request_reboot,
             request_update=request_update,
+            release=release,
             save=save,
             **({"validate": validate} if validate else {}),
             log_buffer=log_buffer or LogBuffer(),
@@ -845,6 +851,82 @@ def test_a_reboot_request_is_answered_202_and_asks_for_one_reboot(harness):
     assert response.json() == {"rebooting": True}
     assert harness.reboots == 1 and harness.reloads == 0
     assert harness.logged == ["control: reboot requested"]
+
+
+@pytest.mark.parametrize(("method", "path"), ROUTES)
+def test_every_authenticated_answer_carries_the_release(harness, method, path):
+    response = harness.call(method, path)
+    assert response.headers == {"X-Matrix-Release": "v0.1.3"}
+
+
+def test_a_refusal_carries_the_release_too(module):
+    harness = Harness(module, update_state="disabled", accept_updates=False)
+    response = harness.call("POST", "/v1/update/apply")
+    assert response.status[0] == 409
+    assert response.headers == {"X-Matrix-Release": "v0.1.3"}
+
+
+def test_an_unauthorized_answer_does_not_carry_the_release(harness):
+    response = harness.call("GET", "/v1/status", token="wrong-token-wrong-token")
+    assert response.status[0] == 401
+    assert response.headers == {}
+
+
+def test_a_board_with_no_release_sends_no_header(module):
+    harness = Harness(module, release=None)
+    assert harness.call("GET", "/v1/status").headers == {}
+
+
+@pytest.mark.parametrize("tag", ["latest", "v1.2", "v1.2.3\r\nX-Evil: 1", "", "v1.2.x"])
+def test_text_that_is_not_a_release_tag_is_never_sent(module, tag):
+    harness = Harness(module, release=tag)
+    assert harness.call("GET", "/v1/status").headers == {}
+
+
+def test_a_failed_handler_still_carries_the_release(module):
+    def broken():
+        raise OSError("flash")
+
+    api = module.build_control_api(
+        _running(),
+        TOKEN,
+        object(),
+        status=broken,
+        request_reload=lambda: None,
+        request_reboot=lambda: None,
+        release="v0.1.3",
+        log_line=lambda line: None,
+    )
+    response = api.routes[("/v1/status", "GET")](FakeRequest(token=TOKEN))
+    assert response.status[0] == 500
+    assert response.headers == {"X-Matrix-Release": "v0.1.3"}
+
+
+RELEASE_HEADERS = {"X-Matrix-Release": "v0.1.3"}
+
+
+def test_the_release_is_on_the_answers_the_helpers_build(module):
+    """The 413, 400, 422 and "too complex" answers are built outside the route handlers, from the same headers."""
+
+    def too_complex(config):
+        raise RuntimeError
+
+    harness = Harness(module)
+    oversized = harness.call("PUT", "/v1/config", body="x" * (module.MAX_BODY_BYTES + 1))
+    not_json = harness.call("PUT", "/v1/config", body="not json")
+    invalid = json.loads(_masked_change())
+    invalid["display"] = {"brightness": 7}
+    refused = harness.call("PUT", "/v1/config", body=json.dumps(invalid))
+    complex_ = Harness(module, validate=too_complex).call("PUT", "/v1/config", body=_masked_change())
+    assert [r.status[0] for r in (oversized, not_json, refused, complex_)] == [413, 400, 422, 400]
+    for response in (oversized, not_json, refused, complex_):
+        assert response.headers == RELEASE_HEADERS
+
+
+def test_one_answers_headers_are_not_shared_with_the_next(harness):
+    first = harness.call("GET", "/v1/status")
+    first.headers["X-Other"] = "changed"
+    assert harness.call("GET", "/v1/status").headers == RELEASE_HEADERS
 
 
 def test_reboot_takes_only_post(harness):

@@ -431,6 +431,15 @@ signed.
 Set `enabled` to `false` to stop it, or `repo` to follow a fork. The board shows
 which release it runs in `matrixctl status` and `matrixctl version`.
 
+Every answer the board gives to an authenticated request carries the release it
+runs in an `X-Matrix-Release` header (none on a board with no `VERSION` file).
+When that release is newer than `matrixctl`, the command prints one line on
+stderr after its own output, so scripts and `--json` output are unchanged:
+
+```
+note: board v0.4.0; matrixctl v0.3.5; update matrixctl
+```
+
 An install replaces the changed files, keeping the old ones under `/previous`,
 writes the new tag to `VERSION` and restarts. The new release then has to run:
 if it fails to start twice, the third power-up puts the old release back and

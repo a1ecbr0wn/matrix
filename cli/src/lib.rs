@@ -8,6 +8,7 @@ pub mod discover;
 pub mod log_follow;
 pub mod output;
 pub mod path;
+pub mod release_notice;
 pub mod settings;
 pub mod update_cmds;
 pub mod versions;

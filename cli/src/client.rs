@@ -1,11 +1,13 @@
 //! The control API client: a `Transport` that moves bytes, and `Api` that speaks the versioned endpoints.
 
+use std::cell::RefCell;
 use std::fmt;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::release_notice::RELEASE_HEADER;
 use crate::versions::{SUPPORTED, negotiate};
 
 /// One problem the board found in a configuration.
@@ -126,6 +128,7 @@ pub struct UreqTransport {
     agent: ureq::Agent,
     base: String,
     token: String,
+    release: RefCell<Option<String>>,
 }
 
 impl UreqTransport {
@@ -140,11 +143,21 @@ impl UreqTransport {
             agent,
             base: base.trim_end_matches('/').to_string(),
             token: token.to_string(),
+            release: RefCell::new(None),
         }
+    }
+
+    /// The release the board named in its latest answer that named one, or `None` if no answer has named one. An answer
+    /// without the `X-Matrix-Release` header leaves the earlier value in place.
+    pub fn release(&self) -> Option<String> {
+        self.release.borrow().clone()
     }
 }
 
 impl UreqTransport {
+    /// Sends one request to `base` + `path` with the bearer token and returns its status and body. A release named in
+    /// the answer's `X-Matrix-Release` header is stored for `release`. A method other than GET, POST or PUT gives
+    /// `User`, and a failure to connect or read gives `Network`.
     fn request(
         &self,
         method: &str,
@@ -183,6 +196,13 @@ impl UreqTransport {
         };
         let mut response = result.map_err(|e| Error::Network(e.to_string()))?;
         let status = response.status().as_u16();
+        if let Some(tag) = response
+            .headers()
+            .get(RELEASE_HEADER)
+            .and_then(|value| value.to_str().ok())
+        {
+            *self.release.borrow_mut() = Some(tag.to_string());
+        }
         let body = response
             .body_mut()
             .read_to_string()

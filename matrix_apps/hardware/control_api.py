@@ -7,6 +7,7 @@ from ..core.config_secrets import mask_config, restore_hidden
 from ..core.config_store import ConfigWriteError, save_config
 from ..core.config_validation import MIN_TOKEN_CHARS, validate_config
 from ..core.log import BUFFER, log
+from ..core.updater import parse_version
 
 # The API versions this board serves, oldest first. Every path but /versions sits under /v<version>.
 API_VERSIONS = [1]
@@ -22,6 +23,8 @@ SOCKET_TIMEOUT_S = 0.5
 # requests cannot push every other line out of the 100-line log.
 FAILURE_LOG_INTERVAL_S = 10
 _BEARER = "Bearer "
+# The header that tells a client which release the board runs, so that an older client can say a newer one exists.
+RELEASE_HEADER = "X-Matrix-Release"
 # (prefix, error type) -> [time last logged, number skipped since]; at most a handful of entries.
 _failures = {}
 # Why an update request is refused, by the Updater's state; the state "idle" or an unknown one gets _UPDATE_REFUSED.
@@ -83,37 +86,49 @@ def _int_param(request, name, minimum):
     return value
 
 
-def _json_error(request, status, message):
-    """A JSON answer {"error": message} with the given (code, reason) status."""
-    return JSONResponse(request, {"error": message}, status=status)
+def _is_release(tag):
+    """Whether `tag` is a release tag such as "v0.4.0", the only text sent in the release header."""
+    try:
+        parse_version(tag)
+    except ValueError:
+        return False
+    return True
 
 
-def _read_json(request):
+def _json_error(request, status, message, headers=None):
+    """A JSON answer {"error": message} with the given (code, reason) status and an optional `headers` dict."""
+    return JSONResponse(request, {"error": message}, status=status, headers=headers)
+
+
+def _read_json(request, headers=None):
     """The request body parsed as JSON: (value, None), or (None, the 400 or 413 answer to send instead).
 
-    A body over MAX_BODY_BYTES gets 413. A body that cannot be parsed, including one nested too deeply or too large
-    for the heap, gets 400 with the fixed message "the body must be JSON", which never quotes the body.
+    The answer carries `headers` (a dict or None). A body over MAX_BODY_BYTES gets 413. A body that cannot be parsed,
+    including one nested too deeply or too large for the heap, gets 400 with the fixed message "the body must be JSON",
+    which never quotes the body.
     """
     raw = request.body if request.body is not None else ""
     if len(raw) > MAX_BODY_BYTES:
-        return None, _json_error(request, (413, "Payload Too Large"), f"the body is larger than {MAX_BODY_BYTES} bytes")
+        return None, _json_error(
+            request, (413, "Payload Too Large"), f"the body is larger than {MAX_BODY_BYTES} bytes", headers
+        )
     try:
         text = raw.decode("utf-8") if isinstance(raw, (bytes, bytearray)) else raw
         return json.loads(text), None
     except (ValueError, RuntimeError, MemoryError):  # includes UnicodeError and nesting too deep; the message is fixed
-        return None, _json_error(request, (400, "Bad Request"), "the body must be JSON")
+        return None, _json_error(request, (400, "Bad Request"), "the body must be JSON", headers)
 
 
-def _check_candidate(request, running, validate, log_line):
+def _check_candidate(request, running, validate, log_line, headers=None):
     """Read a configuration from the body, put the unchanged secrets back and check it.
 
     Returns (config, errors, answer). answer is the 400 or 413 to send when the body cannot be read, or the 400 with
     "the configuration is too complex to check" when restoring or checking it raises RuntimeError or MemoryError (the
     error type is logged); otherwise None, and config and errors are None when answer is set. errors is the list of
     (path, message) problems, empty when the configuration is acceptable. A missing or short control_api.token is
-    reported as well, since the API could not start without one.
+    reported as well, since the API could not start without one. `headers` is put on every answer built here.
     """
-    body, answer = _read_json(request)
+    body, answer = _read_json(request, headers)
     if answer is not None:
         return None, None, answer
     try:
@@ -123,7 +138,11 @@ def _check_candidate(request, running, validate, log_line):
         errors = errors + [error for error in validate(config) if error[0] not in restore_paths]
     except (RuntimeError, MemoryError) as error:  # a configuration nested too deeply, or too large for the heap
         log_line(f"control: config check failed ({type(error).__name__})")
-        return None, None, _json_error(request, (400, "Bad Request"), "the configuration is too complex to check")
+        return (
+            None,
+            None,
+            _json_error(request, (400, "Bad Request"), "the configuration is too complex to check", headers),
+        )
     if isinstance(config, dict) and not any(path == "control_api.token" for path, _message in errors):
         control = config.get("control_api")
         if not _usable(control.get("token") if isinstance(control, dict) else None):
@@ -132,12 +151,13 @@ def _check_candidate(request, running, validate, log_line):
     return config, errors, None
 
 
-def _errors_answer(request, errors):
-    """The 422 answer listing each problem as {"path", "message"}."""
+def _errors_answer(request, errors, headers=None):
+    """The 422 answer listing each problem as {"path", "message"}, with the optional `headers` dict."""
     return JSONResponse(
         request,
         {"errors": [{"path": path, "message": message} for path, message in errors]},
         status=(422, "Unprocessable Entity"),
+        headers=headers,
     )
 
 
@@ -201,6 +221,7 @@ def build_control_api(
     request_reload,
     request_reboot,
     request_update=lambda action: False,
+    release=None,
     save=save_config,
     validate=validate_config,
     log_buffer=BUFFER,
@@ -222,7 +243,10 @@ def build_control_api(
     `status()` returns a dict with circuitpython, uptime_s, free_kb, current_app, config_state, config_error and update
     (the Updater's status), to which /status adds api_version and boot. `request_update(action)` is called with
     "check" or "apply" and returns whether the board took the request; it is acted on at the next pass of the main
-    loop. `save(config, backup=True)` writes a configuration and raises ConfigWriteError when it cannot.
+    loop. `release` is the release tag the board runs, such as "v0.4.0", or None. It is read once, as it only changes
+    with a restart. When it is a release tag, every answer to a request that had the token carries it in the
+    RELEASE_HEADER header; otherwise no answer has that header, so only a release tag is ever sent in one.
+    `save(config, backup=True)` writes a configuration and raises ConfigWriteError when it cannot.
     `request_reload()` is called by the handler to ask for a reload; the board reloads once the answer has been sent.
     `request_reboot()` is called by the handler to ask for a reboot, a full reset that runs boot.py again, made in the
     same way.
@@ -241,6 +265,16 @@ def build_control_api(
     # would hand out settings.toml (the WiFi password) and config.json (the API keys) to the network.
     server = Server(socket_pool, debug=False)
     server.socket_timeout = SOCKET_TIMEOUT_S
+    # Sent with every answer to a request that had the token: the release the board runs, when it is a release tag.
+    headers = {RELEASE_HEADER: release} if _is_release(release) else None
+
+    def reply(request, data, status=(200, "OK")):
+        """A JSON answer, with the release header when the board has a release tag."""
+        return JSONResponse(request, data, status=status, headers=headers)
+
+    def fail(request, status, message):
+        """A JSON answer {"error": message}, with the release header when the board has a release tag."""
+        return _json_error(request, status, message, headers)
 
     def guarded(path, methods):
         """Register a handler for path that runs only for a request with the token."""
@@ -254,7 +288,7 @@ def build_control_api(
                 except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError, MemoryError) as error:
                     # The library re-raises a handler's exception out of poll(); answer it here instead, by type.
                     _log_failure(f"control: handler failed on {path}", error, log_line, clock())
-                    return _json_error(request, (500, "Internal Server Error"), "the request failed")
+                    return fail(request, (500, "Internal Server Error"), "the request failed")
 
             server.route(path, methods)(checked)
             return handler
@@ -264,7 +298,7 @@ def build_control_api(
     @guarded("/versions", ["GET"])
     def get_versions(request):
         """GET /versions: the API versions this board serves."""
-        return JSONResponse(request, {"versions": API_VERSIONS, "latest": _LATEST})
+        return reply(request, {"versions": API_VERSIONS, "latest": _LATEST})
 
     @guarded("/v1/status", ["GET"])
     def get_status(request):
@@ -272,12 +306,12 @@ def build_control_api(
         answer = {"api_version": _LATEST}
         answer.update(status())
         answer["boot"] = log_buffer.boot
-        return JSONResponse(request, answer)
+        return reply(request, answer)
 
     @guarded("/v1/config", ["GET"])
     def get_config(request):
         """GET /v1/config: the running configuration with every secret replaced by "<hidden>"."""
-        return JSONResponse(request, mask_config(config))
+        return reply(request, mask_config(config))
 
     @guarded("/v1/config/validate", ["POST"])
     def post_validate(request):
@@ -285,12 +319,12 @@ def build_control_api(
 
         A body that is not JSON gets 400, and one over MAX_BODY_BYTES gets 413.
         """
-        _candidate, errors, answer = _check_candidate(request, config, validate, log_line)
+        _candidate, errors, answer = _check_candidate(request, config, validate, log_line, headers)
         if answer is not None:
             return answer
         if errors:
-            return _errors_answer(request, errors)
-        return JSONResponse(request, {"valid": True})
+            return _errors_answer(request, errors, headers)
+        return reply(request, {"valid": True})
 
     @guarded("/v1/config", ["PUT"])
     def put_config(request):
@@ -303,36 +337,36 @@ def build_control_api(
         answer is 200 {"applied": true, "reloading": true}, and the reload is requested once the new file is saved.
         When the board runs a fallback, the file it failed to load does not replace the backup.
         """
-        candidate, errors, answer = _check_candidate(request, config, validate, log_line)
+        candidate, errors, answer = _check_candidate(request, config, validate, log_line, headers)
         if answer is not None:
             return answer
         if errors:
             plural = "" if len(errors) == 1 else "s"
             log_line(f"control: config rejected, {len(errors)} error{plural}")
-            return _errors_answer(request, errors)
+            return _errors_answer(request, errors, headers)
         try:
             save(candidate, backup=status().get("config_state") == "ok")
         except ConfigWriteError as error:
             log_line(f"control: config not saved, {error}")
-            return _json_error(request, (409, "Conflict"), str(error))
+            return fail(request, (409, "Conflict"), str(error))
         request_reload()  # before the log line, so that nothing that fails there can lose the reload
         log_line("control: config applied")
-        return JSONResponse(request, {"applied": True, "reloading": True})
+        return reply(request, {"applied": True, "reloading": True})
 
     @guarded("/v1/reload", ["POST"])
     def post_reload(request):
         """POST /v1/reload: answer 202 and ask for a reload."""
         log_line("control: reload requested")
         request_reload()
-        return JSONResponse(request, {"reloading": True}, status=(202, "Accepted"))
+        return reply(request, {"reloading": True}, status=(202, "Accepted"))
 
     def update_request(request, action):
         """The answer to a request to check for, or install, an update: 202, or 409 with the reason it was refused."""
         if request_update(action):
             log_line(f"control: update {action} requested")
-            return JSONResponse(request, {"requested": action}, status=(202, "Accepted"))
+            return reply(request, {"requested": action}, status=(202, "Accepted"))
         state = (status().get("update") or {}).get("state")
-        return _json_error(request, (409, "Conflict"), _UPDATE_REFUSALS.get(state, _UPDATE_REFUSED))
+        return fail(request, (409, "Conflict"), _UPDATE_REFUSALS.get(state, _UPDATE_REFUSED))
 
     @guarded("/v1/reboot", ["POST"])
     def post_reboot(request):
@@ -342,10 +376,10 @@ def build_control_api(
         it is given (see recovery.py), so two reboots in its first minute would roll back a release that works.
         """
         if (status().get("update") or {}).get("state") == "pending":
-            return _json_error(request, (409, "Conflict"), _UPDATE_REFUSALS["pending"])
+            return fail(request, (409, "Conflict"), _UPDATE_REFUSALS["pending"])
         log_line("control: reboot requested")
         request_reboot()
-        return JSONResponse(request, {"rebooting": True}, status=(202, "Accepted"))
+        return reply(request, {"rebooting": True}, status=(202, "Accepted"))
 
     @guarded("/v1/update/check", ["POST"])
     def post_update_check(request):
@@ -371,13 +405,13 @@ def build_control_api(
             since = _int_param(request, "since", 0)
             limit = _int_param(request, "limit", 1)
         except ValueError as error:
-            return _json_error(request, (400, "Bad Request"), str(error))
-        return JSONResponse(request, log_buffer.read(since, limit))
+            return fail(request, (400, "Bad Request"), str(error))
+        return reply(request, log_buffer.read(since, limit))
 
     # Registered last: the server uses the first route that matches, so this takes only what no route above does.
     @guarded("/....", _ANY_METHOD)
     def not_found(request):
         """Any other path or method: 404 with the versions served, so that a client can see what to ask for."""
-        return JSONResponse(request, {"error": "not found", "versions": API_VERSIONS}, status=(404, "Not Found"))
+        return reply(request, {"error": "not found", "versions": API_VERSIONS}, status=(404, "Not Found"))
 
     return server

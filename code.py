@@ -129,7 +129,8 @@ def main():
         tz_name=local_clock_config.tz,
         running=tuple(sys.implementation.version[:3]),
     )
-    log(f"update: running {update_io.current_version() or 'an unreleased version'}")
+    running_release = update_io.current_version()
+    log(f"update: running {running_release or 'an unreleased version'}")
     # The time at which a release that was just installed counts as working; None when none is waiting.
     confirm_at = time.monotonic() + CONFIRM_AFTER_SECONDS if update_files.is_pending("") else None
 
@@ -170,6 +171,7 @@ def main():
         request_reload=request_reload,
         request_reboot=request_reboot,
         request_update=updater.request,
+        release=running_release,
     )
     _mdns_server = None
     if server is not None and start_api(server, str(os_getenv_ip()), port):

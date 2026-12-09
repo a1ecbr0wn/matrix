@@ -10,7 +10,7 @@ use serde_json::Value;
 use crate::client::{Api, Error, Transport, UpdateAction, UreqTransport};
 use crate::config_edit::{self, Editor, EnvEditor, Sleeper, ThreadSleeper};
 use crate::discover::{self, Board};
-use crate::{app_cmds, log_follow, output, path, settings, update_cmds};
+use crate::{app_cmds, log_follow, output, path, release_notice, settings, update_cmds};
 
 #[derive(Parser)]
 #[command(name = "matrixctl", version, about = "Administer a Matrix display")]
@@ -199,7 +199,8 @@ fn shell_process(command: &str) -> Process {
     }
 }
 
-/// Run the tool; the result is the exit code (0 on success).
+/// Run the tool; the result is the exit code (0 on success). After the command's output or error, a note goes to `err`
+/// when the board runs a newer release than this tool (see `release_notice::newer_board`).
 pub fn run<I, S>(args: I, deps: &Deps, out: &mut dyn Write, err: &mut dyn Write) -> u8
 where
     I: IntoIterator<Item = S>,
@@ -213,20 +214,36 @@ where
         }
     };
     let json = cli.json;
-    match execute(&cli, deps, out, err) {
+    let mut board_release = None;
+    let code = match execute(&cli, deps, out, err, &mut board_release) {
         Ok(()) => 0,
         Err(e) => {
             let _ = output::error(err, &e, json);
             1
         }
+    };
+    // After the command's own output or error, on stderr so that stdout and `--json` are as they were.
+    if let Some(note) = board_release
+        .and_then(|board| release_notice::newer_board(env!("CARGO_PKG_VERSION"), &board))
+    {
+        let _ = writeln!(err, "{note}");
     }
+    code
 }
 
 fn io_error(e: std::io::Error) -> Error {
     Error::User(format!("cannot write output: {e}"))
 }
 
-fn execute(cli: &Cli, deps: &Deps, out: &mut dyn Write, err: &mut dyn Write) -> Result<(), Error> {
+/// Connect to the board and run the command. `board_release` is set to the release named by the latest answer that
+/// named one (a later answer without it does not clear it), whether or not the command succeeded.
+fn execute(
+    cli: &Cli,
+    deps: &Deps,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+    board_release: &mut Option<String>,
+) -> Result<(), Error> {
     let json = cli.json;
     if let Command::Discover = cli.command {
         return output::boards(out, &(deps.browse)(), json).map_err(io_error);
@@ -250,7 +267,9 @@ fn execute(cli: &Cli, deps: &Deps, out: &mut dyn Write, err: &mut dyn Write) -> 
         .map_err(io_error)?;
     }
     let transport = UreqTransport::new(&url, &token);
-    command(cli, deps, &transport, out)
+    let result = command(cli, deps, &transport, out);
+    *board_release = transport.release();
+    result
 }
 
 /// Run a command against a transport, after connecting to the board to agree on the API version.
