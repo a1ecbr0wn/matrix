@@ -7,10 +7,10 @@ Volatile fields (uptime, free memory, the boot identifier) are compared by type 
 import json
 from pathlib import Path
 
+from test_control_api import TOKEN, Harness, module  # noqa: F401
+
 from matrix_apps.core.config_store import ConfigWriteError
 from matrix_apps.core.log import LogBuffer
-
-from test_control_api import TOKEN, Harness, module  # noqa: F401
 
 FIXTURES = Path(__file__).parent / "fixtures" / "api_v1"
 VOLATILE = {"uptime_s", "free_kb", "boot"}
@@ -67,7 +67,10 @@ def test_put_ok(module):
 
 
 def test_put_409(module):
-    error = ConfigWriteError("the flash is read-only: the drive is set up for editing from a computer (usb_edit, or the button held at power-up)")
+    error = ConfigWriteError(
+        "the flash is read-only: the drive is set up for editing from a computer "
+        "(usb_edit, or the button held at power-up)"
+    )
     response = Harness(module, save_error=error).call("PUT", "/v1/config", body=json.dumps(fixture("config_masked")))
     assert response.status[0] == 409 and response.json() == fixture("put_409")
 

@@ -1,16 +1,16 @@
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
+from itertools import pairwise
 
 import pytest
 
-from matrix_apps.apps.github_grid import GithubGridApp, SHADES
+from matrix_apps.apps.github_grid import SHADES, GithubGridApp
 from matrix_apps.core.draw_commands import AppFrame, Grid, Icon, Text
 
 NOW = datetime(2025, 11, 17, 9, 0, 0, tzinfo=dt_timezone.utc)
 URL = "https://github.com/users/octocat/contributions"
 GITHUB_ICON = Icon(x=8, y=0, name="github", color="#e6edf3")
-NO_DATA_FRAME = AppFrame(
-    icon=GITHUB_ICON, rows=[Text(x=4, y=16, text="NO GITHUB DATA", color="#a0a0a0", size="small")]
-)
+NO_DATA_FRAME = AppFrame(icon=GITHUB_ICON, rows=[Text(x=4, y=16, text="NO GITHUB DATA", color="#a0a0a0", size="small")])
 
 
 def _level(row, col):
@@ -19,7 +19,8 @@ def _level(row, col):
 
 def _page(level=_level):
     cells = [
-        '<td data-date="2025-01-01" id="contribution-day-component-%d-%d" data-level="%d"></td>' % (row, col, level(row, col))
+        '<td data-date="2025-01-01" id="contribution-day-component-%d-%d" data-level="%d"></td>'
+        % (row, col, level(row, col))
         for row in range(7)
         for col in range(53)
     ]
@@ -251,4 +252,4 @@ def test_each_shade_is_clearly_brighter_than_the_one_before():
     greens = [int(shade[3:5], 16) for shade in SHADES[1:]]
     assert greens[0] <= 16  # no contributions is barely lit
     assert greens[-1] == 255  # the most is full brightness
-    assert all(later >= earlier * 1.5 for earlier, later in zip(greens, greens[1:]))
+    assert all(later >= earlier * 1.5 for earlier, later in pairwise(greens))

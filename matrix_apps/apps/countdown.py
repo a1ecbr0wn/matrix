@@ -28,7 +28,9 @@ def _parse_event(index, event):
     MM-DD (yearly) or YYYY-MM-DD (once), or a date that does not exist, such as 02-30 or 2027-02-29.
     """
     if not isinstance(event, dict):
-        raise ValueError("countdown event %d is not an object: %r" % (index + 1, event))
+        raise ValueError(  # noqa: TRY004 - callers catch ValueError
+            "countdown event %d is not an object: %r" % (index + 1, event)
+        )
     name = event.get("name")
     date = event.get("date")
     label = "countdown event %d (%s)" % (
@@ -38,7 +40,9 @@ def _parse_event(index, event):
     if not isinstance(name, str) or not name.strip():
         raise ValueError("%s needs a name" % label)
     if not isinstance(date, str):
-        raise ValueError("%s needs a date such as '12-25' or '2027-07-10'" % label)
+        raise ValueError(  # noqa: TRY004 - callers catch ValueError
+            "%s needs a date such as '12-25' or '2027-07-10'" % label
+        )
     parts = date.split("-")
     if len(parts) == 2:
         year, month, day = None, _digits(parts[0], 2), _digits(parts[1], 2)
@@ -54,8 +58,7 @@ def _parse_event(index, event):
         month = day = None
     if month is None or day is None:
         raise ValueError(
-            "%s has date %r; use MM-DD for a yearly event or YYYY-MM-DD for one that happens once"
-            % (label, date)
+            "%s has date %r; use MM-DD for a yearly event or YYYY-MM-DD for one that happens once" % (label, date)
         )
     try:
         datetime(_LEAP_YEAR if year is None else year, month, day)

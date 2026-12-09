@@ -87,7 +87,10 @@ def test_a_title_is_logged_as_a_status_line_only_when_it_changes():
 
 def test_the_safe_mode_notice_is_kept_whole():
     log, out = _log()
-    log.feed(b"You are in safe mode because:\r\nCircuitPython core code crashed hard. Crikey!\r\nHard fault: memory access or instruction error.\r\n")
+    log.feed(
+        b"You are in safe mode because:\r\nCircuitPython core code crashed hard. Crikey!\r\n"
+        b"Hard fault: memory access or instruction error.\r\n"
+    )
     assert out == [
         "You are in safe mode because:",
         "CircuitPython core code crashed hard. Crikey!",
@@ -251,7 +254,9 @@ def test_main_appends_to_the_given_file_and_keeps_the_days_asked_for(tmp_path, m
         return real_make_logger(path, keep)
 
     monkeypatch.setattr(console_log, "make_logger", spy)
-    monkeypatch.setattr(console_log, "run", lambda log, port=None, baud=0: log.note("ran with %s at %d" % (port, baud)) or 0)
+    monkeypatch.setattr(
+        console_log, "run", lambda log, port=None, baud=0: log.note("ran with %s at %d" % (port, baud)) or 0
+    )
     assert console_log.main([str(target), "--port", "/dev/fake", "--baud", "9600", "--keep", "3"]) == 0
     assert kept == [3]
     text = target.read_text()
@@ -262,7 +267,9 @@ def test_main_appends_to_the_given_file_and_keeps_the_days_asked_for(tmp_path, m
 def test_main_keeps_five_days_by_default(tmp_path, monkeypatch):
     kept = []
     real_make_logger = console_log.make_logger
-    monkeypatch.setattr(console_log, "make_logger", lambda path, keep: kept.append(keep) or real_make_logger(path, keep))
+    monkeypatch.setattr(
+        console_log, "make_logger", lambda path, keep: kept.append(keep) or real_make_logger(path, keep)
+    )
     monkeypatch.setattr(console_log, "run", lambda log, port=None, baud=0: 0)
     assert console_log.main([str(tmp_path / "console.log")]) == 0
     assert kept == [5]
@@ -328,7 +335,9 @@ def test_sigterm_is_a_clean_exit_like_ctrl_c(tmp_path, monkeypatch):
     with pytest.raises(KeyboardInterrupt):
         _stop(signal.SIGTERM, None)
     before = signal.getsignal(signal.SIGTERM)
-    monkeypatch.setattr(console_log, "run", lambda log, port=None, baud=0: signal.getsignal(signal.SIGTERM) is _stop and 0)
+    monkeypatch.setattr(
+        console_log, "run", lambda log, port=None, baud=0: signal.getsignal(signal.SIGTERM) is _stop and 0
+    )
     assert console_log.main([str(tmp_path / "console.log")]) == 0
     assert signal.getsignal(signal.SIGTERM) == before
 

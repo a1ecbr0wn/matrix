@@ -1,4 +1,4 @@
-from matrix_apps.core.draw_commands import AppFrame, EMPTY_FRAME, Grid, Icon, Text
+from matrix_apps.core.draw_commands import EMPTY_FRAME, AppFrame, Grid, Icon, Text
 from matrix_apps.core.pixel_icons import ICONS, icon_palette_colors, icon_pixels
 
 TEXT = Text(x=0, y=16, text="HI", color="#ffffff", size="small")

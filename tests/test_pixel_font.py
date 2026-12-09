@@ -3,7 +3,14 @@ import string
 
 import pytest
 
-from matrix_apps.core.pixel_font import FONT_FILES, FONTS_DIR, glyph_advance, glyph_dimensions, glyph_pixels, load_bdf
+from matrix_apps.simulator.pixel_font import (
+    FONT_FILES,
+    FONTS_DIR,
+    glyph_advance,
+    glyph_dimensions,
+    glyph_pixels,
+    load_bdf,
+)
 
 TINY_BDF = """STARTFONT 2.1
 FONT tiny

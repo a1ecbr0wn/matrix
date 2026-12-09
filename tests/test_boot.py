@@ -1,4 +1,5 @@
-"""Tests for boot.py: which way it leaves the flash at power-up, run against fake board, digitalio and storage modules."""
+"""Tests for boot.py: which way it leaves the flash at power-up, run against fake board, digitalio and storage
+modules."""
 
 import runpy
 import sys
@@ -38,9 +39,7 @@ def run_boot(mocker, tmp_path):
         run.begin_boot = begin_boot
         pin = Pin(value=not held, fail=pin_fails)
         remount = mocker.Mock(side_effect=OSError("no") if remount_fails else None)
-        digitalio = types.SimpleNamespace(
-            DigitalInOut=lambda _pin: pin, Pull=types.SimpleNamespace(UP="up")
-        )
+        digitalio = types.SimpleNamespace(DigitalInOut=lambda _pin: pin, Pull=types.SimpleNamespace(UP="up"))
         mocker.patch.dict(
             sys.modules,
             {
@@ -55,7 +54,9 @@ def run_boot(mocker, tmp_path):
         if config_text is not None:
             config.write_text(config_text)
         real_open = open
-        mocker.patch("builtins.open", lambda path, *a, **k: real_open(config if path == "/config.json" else path, *a, **k))
+        mocker.patch(
+            "builtins.open", lambda path, *a, **k: real_open(config if path == "/config.json" else path, *a, **k)
+        )
         runpy.run_path(BOOT)
         return remount, pin
 
@@ -69,7 +70,9 @@ def test_the_board_takes_the_flash_when_nothing_asks_for_usb_editing(run_boot):
 
 
 @pytest.mark.parametrize("config_text", ['{"usb_edit": true}', None, "{not json"])
-def test_the_flash_stays_with_the_computer_when_usb_editing_is_asked_for_or_the_config_is_unusable(run_boot, config_text):
+def test_the_flash_stays_with_the_computer_when_usb_editing_is_asked_for_or_the_config_is_unusable(
+    run_boot, config_text
+):
     remount, _ = run_boot(config_text)
     remount.assert_not_called()
 

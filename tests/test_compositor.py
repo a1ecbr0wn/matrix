@@ -1,4 +1,5 @@
 """Tests for the simulator's compositor, which needs pygame (skipped where it is not installed)."""
+
 import os
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -8,9 +9,9 @@ import pytest
 pygame = pytest.importorskip("pygame")
 
 from matrix_apps.core.draw_commands import AppFrame, Grid, Icon, Text
-from matrix_apps.core.pixel_font import glyph_pixels
 from matrix_apps.core.pixel_icons import icon_pixels
 from matrix_apps.simulator.compositor import LED_OFF, SimulatorCompositor
+from matrix_apps.simulator.pixel_font import glyph_pixels
 
 SCALE = 4
 CLOCK = Text(x=0, y=0, text="A", color="#ff0000", size="large")

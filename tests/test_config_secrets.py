@@ -108,5 +108,3 @@ def test_restore_leaves_the_placeholder_text_alone_outside_a_secret_place():
 def test_restore_copes_with_input_that_is_not_the_usual_shape(new):
     restored, errors = restore_hidden(new, _config())
     assert errors == [] and restored == new
-
-

@@ -23,12 +23,7 @@ def _valid_name(name):
 
 def _valid_hostname(name):
     """True for 1 to 63 letters, digits and hyphens that neither start nor end with a hyphen."""
-    return (
-        0 < len(name) <= 63
-        and name[0] != "-"
-        and name[-1] != "-"
-        and all(char in _HOSTNAME_CHARS for char in name)
-    )
+    return 0 < len(name) <= 63 and name[0] != "-" and name[-1] != "-" and all(char in _HOSTNAME_CHARS for char in name)
 
 
 def _valid_repo(repo):
@@ -68,13 +63,13 @@ def validate_config(config):
     valid and not used by an earlier entry, "app.southfields". When the list is under the old key "cycle", the
     prefix is "cycle" instead, as in "cycle[2]" or "cycle.southfields". A configuration that is not an object gives
     the single path "". Errors come in this order: non-object sections, a bad hostname, a usb_edit that is not true
-    or false, local_clock, display, control_api (token and port, see _check_control_api), update (enabled and repo), the app list (both keys
-    present, or not a list), then each entry in list order, with its name checked first, then its schedule keys,
-    then its type and settings. Each entry is built through build_app, so the app's own checks run: a ValueError
-    message is returned unchanged, a missing setting gives "is required" at its path, a value of the wrong type
-    (TypeError, AttributeError, IndexError, OverflowError) gives "has a value of the wrong type", text that cannot be
-    encoded gives "has text that cannot be encoded", and a missing library gives "needs a library that is not
-    installed".
+    or false, local_clock, display, control_api (token and port, see _check_control_api), update (enabled and repo),
+    the app list (both keys present, or not a list), then each entry in list order, with its name checked first, then
+    its schedule keys, then its type and settings. Each entry is built through build_app, so the app's own checks
+    run: a ValueError message is returned unchanged, a missing setting gives "is required" at its path, a value of the
+    wrong type (TypeError, AttributeError, IndexError, OverflowError) gives "has a value of the wrong type", text that
+    cannot be encoded gives "has text that cannot be encoded", and a missing library gives "needs a library that is
+    not installed".
     No exception text other than a ValueError's is returned, since it can quote a value. A host without
     adafruit_miniqr reports a wifi_qr entry as missing the library. The configuration is not changed.
     """
@@ -240,7 +235,9 @@ def _check_schedule(entry, label, errors):
     if seconds is not None and not (_is_number(seconds) and seconds > 0):
         errors.append((label + ".cycle_seconds", "must be a number of seconds above 0"))
     if not _valid_days(entry.get("active_days")):
-        errors.append((label + ".active_days", "must be day names from MON to SUN, as a list or a comma-separated string"))
+        errors.append(
+            (label + ".active_days", "must be day names from MON to SUN, as a list or a comma-separated string")
+        )
     for key in ("active_start_hour", "active_end_hour"):
         if entry.get(key) is not None and not _is_hour(entry[key]):
             errors.append((label + "." + key, "must be a whole number of hours from 0 to 23, or null"))

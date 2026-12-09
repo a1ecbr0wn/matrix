@@ -1,4 +1,5 @@
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
 
 import pytest
 
@@ -166,7 +167,9 @@ def test_both_rows_use_the_line_colour_from_the_line_status_app():
 
 def test_the_northern_line_is_white_in_both_apps():
     assert LINE_COLORS["northern"] == "#ffffff"
-    app = _updated([_train(3, line="northern", platform="Northbound - Platform 1")], line_id="northern", direction="northbound")
+    app = _updated(
+        [_train(3, line="northern", platform="Northbound - Platform 1")], line_id="northern", direction="northbound"
+    )
     assert [row.color for row in app.render(NOW).rows] == ["#ffffff", "#ffffff"]
 
 

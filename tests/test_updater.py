@@ -155,7 +155,7 @@ def test_nothing_is_fetched_when_every_file_matches():
 
 
 def _utc(hour, minute=0):
-    return datetime(2026, 12, 7, hour, minute, tzinfo=timezone.utc)  # noqa: UP017 - adafruit_datetime has no datetime.UTC
+    return datetime(2026, 12, 7, hour, minute, tzinfo=timezone.utc)  # adafruit_datetime has no datetime.UTC
 
 
 def test_with_no_night_window_any_time_is_in_the_window():

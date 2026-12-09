@@ -1,17 +1,17 @@
 import pytest
 
-from matrix_apps.core.app_registry import build_app
 from matrix_apps.apps.base import apply_schedule
-from matrix_apps.apps.world_clock import WorldClockApp
 from matrix_apps.apps.bus import BusApp
-from matrix_apps.apps.weather import WeatherApp
+from matrix_apps.apps.countdown import CountdownApp
+from matrix_apps.apps.football import FootballApp
 from matrix_apps.apps.train_station import TrainStationApp
 from matrix_apps.apps.train_status import TrainStatusApp
 from matrix_apps.apps.tube_station import TubeStationApp
 from matrix_apps.apps.tube_status import TubeStatusApp
-from matrix_apps.apps.countdown import CountdownApp
+from matrix_apps.apps.weather import WeatherApp
 from matrix_apps.apps.wifi_qr import WifiQrApp
-from matrix_apps.apps.football import FootballApp
+from matrix_apps.apps.world_clock import WorldClockApp
+from matrix_apps.core.app_registry import build_app
 
 API_KEYS = {
     "tfl": "tfl-key",
@@ -286,7 +286,9 @@ def test_build_wifi_qr_passes_security_and_hidden_to_the_payload():
     base = {"type": "wifi_qr", "ssid": "Guest", "password": "secret123"}
     plain = build_app(base, API_KEYS).render(None).rows[-1].rows
     hidden = build_app({**base, "hidden": True}, API_KEYS).render(None).rows[-1].rows
-    open_network = build_app({"type": "wifi_qr", "ssid": "Guest", "security": "nopass"}, API_KEYS).render(None).rows[-1].rows
+    open_network = (
+        build_app({"type": "wifi_qr", "ssid": "Guest", "security": "nopass"}, API_KEYS).render(None).rows[-1].rows
+    )
     assert hidden != plain
     assert open_network != plain
 

@@ -1,4 +1,5 @@
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
 
 import pytest
 
@@ -41,8 +42,15 @@ class FakeSession:
         return FakeResponse(response)
 
 
-def _fixture(fixture_id, status, home_name="AFC Wimbledon", away_name="Bristol Rovers",
-             home_goals=None, away_goals=None, date=KICKOFF):
+def _fixture(
+    fixture_id,
+    status,
+    home_name="AFC Wimbledon",
+    away_name="Bristol Rovers",
+    home_goals=None,
+    away_goals=None,
+    date=KICKOFF,
+):
     """A TheSportsDB event list with one event. Scores are strings, or None before kickoff."""
     return {
         "events": [

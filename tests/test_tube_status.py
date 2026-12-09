@@ -1,4 +1,5 @@
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
 
 from matrix_apps.apps.tube_status import TubeStatusApp
 from matrix_apps.core.draw_commands import AppFrame, Icon, Text
@@ -9,9 +10,7 @@ NOW = datetime(2024, 1, 1, 9, 0, 0, tzinfo=dt_timezone.utc)
 TUBE_ICON = Icon(x=8, y=2, name="tfl_roundel", color="#dc241f")
 # "NO TUBE DATA" is 48px in the small font — fits the 64px strip, renders
 # statically centered; the roundel stays visible while data is missing.
-NO_DATA_FRAME = AppFrame(
-    icon=TUBE_ICON, rows=[Text(x=8, y=16, text="NO TUBE DATA", color="#a0a0a0", size="small")]
-)
+NO_DATA_FRAME = AppFrame(icon=TUBE_ICON, rows=[Text(x=8, y=16, text="NO TUBE DATA", color="#a0a0a0", size="small")])
 
 
 class FakeResponse:

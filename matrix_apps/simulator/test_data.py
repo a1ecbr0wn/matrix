@@ -7,8 +7,8 @@ the `None` session apps get by default for one that returns fixture data, so
 the exact same update()/render() code path used on real hardware runs here too.
 """
 
-
-from ..core.clock import timedelta as _timedelta, now_utc, to_local
+from ..core.clock import now_utc, to_local
+from ..core.clock import timedelta as _timedelta
 
 
 class _FakePage:

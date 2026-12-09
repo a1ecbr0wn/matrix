@@ -86,7 +86,10 @@ def test_a_flash_that_cannot_be_written_is_reported_and_leaves_the_files_as_they
     mocker.patch("builtins.open", refuse_writes)
     with pytest.raises(ConfigWriteError, match="read-only") as caught:
         save_config(OTHER, str(path))
-    assert str(caught.value) == "the flash is read-only: the drive is set up for editing from a computer (usb_edit, or the button held at power-up)"
+    assert (
+        str(caught.value) == "the flash is read-only: the drive is set up for editing from a computer "
+        "(usb_edit, or the button held at power-up)"
+    )
     mocker.stopall()
     assert _read(path) == GOOD
     assert sorted(os.listdir(tmp_path)) == ["config.json"]
@@ -183,7 +186,11 @@ def test_a_file_that_cannot_be_read_falls_back(tmp_path, mocker):
         return real_open(file, *args, **kwargs)
 
     mocker.patch("builtins.open", fail_for_the_main_file)
-    assert load_startup_config(_no_errors, str(tmp_path / "config.json")) == (OTHER, "fallback", "config.json cannot be read")
+    assert load_startup_config(_no_errors, str(tmp_path / "config.json")) == (
+        OTHER,
+        "fallback",
+        "config.json cannot be read",
+    )
 
 
 def test_a_file_that_fails_validation_falls_back_naming_the_first_problem_and_how_many_more(tmp_path):
@@ -287,7 +294,9 @@ def test_the_backup_is_validated_too(tmp_path):
 def test_a_file_that_holds_json_that_is_not_an_object_is_passed_to_validation(tmp_path):
     _write(tmp_path / "config.json", "[1, 2]")
     seen = []
-    load_startup_config(lambda c: seen.append(c) or [("", "the configuration must be an object")], str(tmp_path / "config.json"))
+    load_startup_config(
+        lambda c: seen.append(c) or [("", "the configuration must be an object")], str(tmp_path / "config.json")
+    )
     assert seen[0] == [1, 2]
 
 
@@ -318,10 +327,16 @@ def test_a_new_file_that_is_not_usable_falls_through_to_the_backup(tmp_path):
 def test_a_file_that_is_not_text_falls_back(tmp_path):
     (tmp_path / "config.json").write_bytes(b"\xff\xfe\x00garbage")
     _write(tmp_path / "config.json.bak", OTHER)
-    assert load_startup_config(_no_errors, str(tmp_path / "config.json")) == (OTHER, "fallback", "config.json cannot be read")
+    assert load_startup_config(_no_errors, str(tmp_path / "config.json")) == (
+        OTHER,
+        "fallback",
+        "config.json cannot be read",
+    )
 
 
-@pytest.mark.parametrize("error", [ValueError("x"), TypeError("x"), KeyError("x"), AttributeError("x"), RuntimeError("x"), MemoryError()])
+@pytest.mark.parametrize(
+    "error", [ValueError("x"), TypeError("x"), KeyError("x"), AttributeError("x"), RuntimeError("x"), MemoryError()]
+)
 def test_a_check_that_fails_outright_is_a_reason_naming_only_the_error_type_and_falls_back(tmp_path, error):
     _write(tmp_path / "config.json", GOOD)
     _write(tmp_path / "config.json.bak", OTHER)
@@ -340,13 +355,19 @@ def test_a_file_too_deeply_nested_to_parse_falls_back(tmp_path, mocker):
     _write(tmp_path / "config.json", GOOD)
     _write(tmp_path / "config.json.bak", OTHER)
     real_loads = json.loads
-    mocker.patch.object(config_store.json, "loads", lambda text: (_ for _ in ()).throw(RuntimeError()) if "UTC" in text else real_loads(text))
+    mocker.patch.object(
+        config_store.json,
+        "loads",
+        lambda text: (_ for _ in ()).throw(RuntimeError()) if "UTC" in text else real_loads(text),
+    )
     config, state, reason = load_startup_config(_no_errors, str(tmp_path / "config.json"))
     assert (config, state, reason) == (OTHER, "fallback", "config.json is not valid JSON")
 
 
 @pytest.mark.parametrize("error", [MemoryError(), RuntimeError("deep"), TypeError("x")])
-def test_a_failure_that_is_not_an_os_error_while_writing_is_a_write_error_and_leaves_no_partial_file(tmp_path, mocker, error):
+def test_a_failure_that_is_not_an_os_error_while_writing_is_a_write_error_and_leaves_no_partial_file(
+    tmp_path, mocker, error
+):
     path = tmp_path / "config.json"
     _write(path, GOOD)
     mocker.patch.object(config_store.json, "dumps", side_effect=error)
@@ -356,7 +377,9 @@ def test_a_failure_that_is_not_an_os_error_while_writing_is_a_write_error_and_le
 
 
 @pytest.mark.parametrize("error", [MemoryError(), RuntimeError("deep")])
-def test_a_failure_that_is_not_an_os_error_during_the_swap_is_a_write_error_and_the_old_file_survives(tmp_path, mocker, error):
+def test_a_failure_that_is_not_an_os_error_during_the_swap_is_a_write_error_and_the_old_file_survives(
+    tmp_path, mocker, error
+):
     path = tmp_path / "config.json"
     _write(path, GOOD)
     real_rename = os.rename

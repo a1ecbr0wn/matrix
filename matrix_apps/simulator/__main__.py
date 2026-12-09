@@ -4,20 +4,21 @@ Builds the exact same app_registry/AppCycler pipeline code.py would (see
 Matrix Specification.md §13), swapping only the compositor: a pygame window
 instead of a real displayio panel. No hardware or network access required.
 """
+
 import json
 import sys
 import time
 
 import pygame
 
+from ..apps.base import apply_schedule
+from ..apps.local_clock import LocalClockApp
+from ..core.app_registry import build_app
 from ..core.clock import now_utc
 from ..core.clock_config import load_local_clock
 from ..core.config import app_entries
 from ..core.draw_commands import EMPTY_FRAME
-from ..core.app_registry import build_app
 from ..core.state import AppCycler
-from ..apps.base import apply_schedule
-from ..apps.local_clock import LocalClockApp
 from .compositor import SimulatorCompositor
 from .test_data import FakeTestSession
 

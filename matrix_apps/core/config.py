@@ -27,7 +27,7 @@ def app_entries(config):
         return []
     entries = config[key]
     if not isinstance(entries, list):
-        raise ValueError(f"{key} must be a list")
+        raise ValueError(f"{key} must be a list")  # noqa: TRY004 - callers catch ValueError
     if key == OLD_APP_KEY:
         log('config: "cycle" is the old name of "app"')
     return entries

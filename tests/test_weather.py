@@ -1,15 +1,14 @@
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
 
 from matrix_apps.apps.weather import WeatherApp
-from matrix_apps.core.draw_commands import AppFrame, Text, Icon
+from matrix_apps.core.draw_commands import AppFrame, Icon, Text
 
 NOW = datetime(2024, 1, 1, 9, 0, 0, tzinfo=dt_timezone.utc)
 
 # "NO WEATHER DATA" is 60px in the small font — it fits the 64px bottom
 # strip, so the no-data placeholder renders statically centered (see core.marquee).
-NO_DATA_FRAME = AppFrame(
-    icon=None, rows=[Text(x=2, y=16, text="NO WEATHER DATA", color="#a0a0a0", size="small")]
-)
+NO_DATA_FRAME = AppFrame(icon=None, rows=[Text(x=2, y=16, text="NO WEATHER DATA", color="#a0a0a0", size="small")])
 
 
 class FakeResponse:

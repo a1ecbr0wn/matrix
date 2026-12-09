@@ -106,7 +106,19 @@ class TrainStatusApp(App):
         return AppFrame(
             icon=icon,
             rows=[
-                Text(x=centered_x(route_text, "small", MATRIX_WIDTH), y=ROW1_Y, text=route_text, color="#a0a0a0", size="small"),
-                Text(x=centered_x(self.status, "large", MATRIX_WIDTH), y=ROW2_Y, text=self.status, color=status_color(self.status), size="large"),
+                Text(
+                    x=centered_x(route_text, "small", MATRIX_WIDTH),
+                    y=ROW1_Y,
+                    text=route_text,
+                    color="#a0a0a0",
+                    size="small",
+                ),
+                Text(
+                    x=centered_x(self.status, "large", MATRIX_WIDTH),
+                    y=ROW2_Y,
+                    text=self.status,
+                    color=status_color(self.status),
+                    size="large",
+                ),
             ],
         )

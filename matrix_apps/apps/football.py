@@ -1,6 +1,6 @@
-from ..core.clock import datetime, timedelta, timezone as dt_timezone, to_local
-
-from ..core.draw_commands import AppFrame, EMPTY_FRAME
+from ..core.clock import datetime, timedelta, to_local
+from ..core.clock import timezone as dt_timezone
+from ..core.draw_commands import EMPTY_FRAME, AppFrame
 from ..core.http import build_url
 from ..core.layout import ROW1_Y, ROW2_Y
 from ..core.log import FetchReport

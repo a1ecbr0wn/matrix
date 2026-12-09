@@ -8,7 +8,8 @@ CONFIG_PATH = "/config.json"
 _BACKUP_SUFFIX = ".bak"
 _NEW_SUFFIX = ".new"
 # errno of a write to a flash the board may not write to: boot.py left it to a computer (usb_edit, or the button held).
-# _describe words it as the 409 reason: "the flash is read-only: the drive is set up for editing from a computer (usb_edit, or the button held at power-up)".
+# _describe words it as the 409 reason: "the flash is read-only: the drive is set up for editing from a computer
+# (usb_edit, or the button held at power-up)".
 _EROFS = 30
 # The reason given when config.json does not exist; start-up looks for config.json.new on it.
 _MISSING_REASON = "config.json is missing"
@@ -45,10 +46,14 @@ def _exists(path):
 
 
 def _describe(error):
-    """Words for a failed write, as the 409 reason: the read-only flash in plain terms, else the error number or "unknown"."""
+    """Words for a failed write, as the 409 reason: the read-only flash in plain terms, else the error number or
+    "unknown"."""
     code = error.args[0] if error.args and isinstance(error.args[0], int) else None
     if code == _EROFS:
-        return "the flash is read-only: the drive is set up for editing from a computer (usb_edit, or the button held at power-up)"
+        return (
+            "the flash is read-only: the drive is set up for editing from a computer "
+            "(usb_edit, or the button held at power-up)"
+        )
     return f"the configuration could not be written (error {code if code is not None else 'unknown'})"
 
 

@@ -98,7 +98,19 @@ class TubeStatusApp(App):
                 # The full-width bottom strip fits 16 small chars (64px at
                 # 4px/char), enough for every real line id (the longest,
                 # "hammersmith-city", is 16) — no clamp needed.
-                Text(x=centered_x(self.line_id, "small", MATRIX_WIDTH), y=ROW1_Y, text=self.line_id, color=line_color, size="small"),
-                Text(x=centered_x(self.status, "large", MATRIX_WIDTH), y=ROW2_Y, text=self.status, color=status_color(self.status), size="large"),
+                Text(
+                    x=centered_x(self.line_id, "small", MATRIX_WIDTH),
+                    y=ROW1_Y,
+                    text=self.line_id,
+                    color=line_color,
+                    size="small",
+                ),
+                Text(
+                    x=centered_x(self.status, "large", MATRIX_WIDTH),
+                    y=ROW2_Y,
+                    text=self.status,
+                    color=status_color(self.status),
+                    size="large",
+                ),
             ],
         )

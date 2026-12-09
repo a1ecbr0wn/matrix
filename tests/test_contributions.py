@@ -1,6 +1,6 @@
 import pytest
 
-from matrix_apps.core.contributions import ContributionParser, MAX_CARRY, WEEKS
+from matrix_apps.core.contributions import MAX_CARRY, WEEKS, ContributionParser
 
 NOISE = ' tabindex="0" data-ix="3" aria-selected="false" style="width: 10px" data-date="2025-11-16"'
 TAIL = ' role="gridcell" data-view-component="true" class="ContributionCalendar-day"></td>'
@@ -172,7 +172,8 @@ def _real_page(levels):
                 % (row, col, row, col)
             )
     legend = "".join(
-        '<span aria-label="level" id="contribution-graph-legend-level-%d" data-level="%d"></span>' % (n, n) for n in range(5)
+        '<span aria-label="level" id="contribution-graph-legend-level-%d" data-level="%d"></span>' % (n, n)
+        for n in range(5)
     )
     return "<table><tbody><tr>" + "".join(cells) + "</tr></tbody></table>" + "".join(tooltips) + legend + "<td></td>"
 

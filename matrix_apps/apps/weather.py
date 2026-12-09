@@ -80,7 +80,19 @@ class WeatherApp(App):
         return AppFrame(
             icon=centered_icon(icon_name, "#b4dcff"),
             rows=[
-                Text(x=centered_x(condition_text, "small", MATRIX_WIDTH), y=ROW1_Y, text=condition_text, color="#a0a0a0", size="small"),
-                Text(x=centered_x(temp_text, "large", MATRIX_WIDTH), y=ROW2_Y, text=temp_text, color="#3cff5a", size="large"),
+                Text(
+                    x=centered_x(condition_text, "small", MATRIX_WIDTH),
+                    y=ROW1_Y,
+                    text=condition_text,
+                    color="#a0a0a0",
+                    size="small",
+                ),
+                Text(
+                    x=centered_x(temp_text, "large", MATRIX_WIDTH),
+                    y=ROW2_Y,
+                    text=temp_text,
+                    color="#3cff5a",
+                    size="large",
+                ),
             ],
         )

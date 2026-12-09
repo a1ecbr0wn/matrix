@@ -12,9 +12,7 @@ def test_a_wpa_network():
 
 
 def test_the_security_defaults_to_wpa_and_hidden_to_false():
-    assert wifi_payload("Guest", "secret123", "WPA", False) == wifi_payload(
-        "Guest", "secret123"
-    )
+    assert wifi_payload("Guest", "secret123", "WPA", False) == wifi_payload("Guest", "secret123")
 
 
 def test_an_open_network_has_no_password_part():
@@ -26,16 +24,11 @@ def test_an_open_network_ignores_a_password():
 
 
 def test_a_hidden_network_adds_the_hidden_flag():
-    assert (
-        wifi_payload("Guest", "secret123", hidden=True)
-        == b"WIFI:T:WPA;S:Guest;P:secret123;H:true;;"
-    )
+    assert wifi_payload("Guest", "secret123", hidden=True) == b"WIFI:T:WPA;S:Guest;P:secret123;H:true;;"
 
 
 def test_a_hidden_open_network():
-    assert (
-        wifi_payload("Cafe", None, "nopass", True) == b"WIFI:T:nopass;S:Cafe;H:true;;"
-    )
+    assert wifi_payload("Cafe", None, "nopass", True) == b"WIFI:T:nopass;S:Cafe;H:true;;"
 
 
 @pytest.mark.parametrize("char", ["\\", ";", ",", '"', ":"])
@@ -161,10 +154,7 @@ _FINDER = ["0000000", "0111110", "0100010", "0100010", "0100010", "0111110", "00
 
 def _finder_at(rows, top, left):
     """The 7 by 7 block of rows at (top, left), reading a dark module as 1 (the opposite of the layers)."""
-    return [
-        "".join("1" if char == "0" else "0" for char in row[left : left + 7])
-        for row in rows[top : top + 7]
-    ]
+    return ["".join("1" if char == "0" else "0" for char in row[left : left + 7]) for row in rows[top : top + 7]]
 
 
 @pytest.mark.parametrize("length", [17, 32, 53])
@@ -214,9 +204,7 @@ def _parts(app):
         ("s" * 10, "p" * 25, "WPA", 31),  # 53 bytes, the most version 3 holds
     ],
 )
-def test_the_grid_is_centred_in_the_right_half_for_each_size(
-    ssid, password, security, size
-):
+def test_the_grid_is_centred_in_the_right_half_for_each_size(ssid, password, security, size):
     _, _, grid = _parts(WifiQrApp(ssid, password, security))
     assert len(grid.rows) == size
     assert len(grid.rows[0]) == size
@@ -320,9 +308,7 @@ def test_there_is_no_icon_and_the_clock_stays():
 def test_short_text_gives_the_same_frame_on_each_render():
     app = WifiQrApp("Guest", "secret12")
     assert app.render(None) == app.render(None)
-    assert (
-        app.render(None).rows[-1] is app.render(None).rows[-1]
-    )  # the code's Grid is built once
+    assert app.render(None).rows[-1] is app.render(None).rows[-1]  # the code's Grid is built once
 
 
 def test_the_app_has_content_and_short_text_is_done_scrolling_at_once():
@@ -388,16 +374,10 @@ def test_the_compositor_lights_the_border_and_leaves_the_dark_modules_unlit(
         compositor.draw_frame([], frame, dot_count=1, active_dot_index=0)
 
         def pixel(col, row):
-            return tuple(
-                compositor.screen.get_at(
-                    (col * scale + scale // 2, row * scale + scale // 2)
-                )
-            )[:3]
+            return tuple(compositor.screen.get_at((col * scale + scale // 2, row * scale + scale // 2)))[:3]
 
         assert pixel(grid.x, grid.y) == (255, 255, 255)  # the border
-        assert (
-            pixel(grid.x + 1, grid.y + 1) == LED_OFF
-        )  # the finder pattern's dark corner
+        assert pixel(grid.x + 1, grid.y + 1) == LED_OFF  # the finder pattern's dark corner
         assert pixel(grid.x + 2, grid.y + 2) == (
             255,
             255,

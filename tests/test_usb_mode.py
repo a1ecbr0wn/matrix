@@ -20,6 +20,6 @@ def test_the_board_takes_the_flash_when_the_config_does_not_ask_for_usb_editing(
     assert usb_editable(False, json.dumps(config)) is False
 
 
-@pytest.mark.parametrize("text", [None, "", "{not json", "[]", "5", "null", "true", "\"yes\"", '{"usb_edit": true'])
+@pytest.mark.parametrize("text", [None, "", "{not json", "[]", "5", "null", "true", '"yes"', '{"usb_edit": true'])
 def test_the_flash_stays_usb_editable_when_the_config_cannot_be_used(text):
     assert usb_editable(False, text) is True

@@ -24,10 +24,7 @@ _CODE_ERRORS = (MemoryError, RuntimeError, ValueError, TypeError, IndexError)
 
 def _too_long(length):
     """The ValueError for a payload of `length` bytes, which is over MAX_PAYLOAD_BYTES."""
-    return ValueError(
-        "wifi_qr payload is %d bytes; the most that fits the panel is %d"
-        % (length, MAX_PAYLOAD_BYTES)
-    )
+    return ValueError("wifi_qr payload is %d bytes; the most that fits the panel is %d" % (length, MAX_PAYLOAD_BYTES))
 
 
 def _escape(text):
@@ -54,21 +51,16 @@ def wifi_payload(ssid, password, security="WPA", hidden=False):
     if len(ssid_bytes) > _MAX_SSID_BYTES:
         raise ValueError("wifi_qr ssid is longer than %d bytes" % _MAX_SSID_BYTES)
     if security not in _SECURITIES:
-        raise ValueError(
-            "wifi_qr security must be one of %s, not %r"
-            % (", ".join(_SECURITIES), security)
-        )
+        raise ValueError("wifi_qr security must be one of %s, not %r" % (", ".join(_SECURITIES), security))
     if not isinstance(hidden, bool):
-        raise ValueError("wifi_qr hidden must be true or false, not %r" % (hidden,))
+        raise ValueError(  # noqa: TRY004 - callers catch ValueError
+            "wifi_qr hidden must be true or false, not %r" % (hidden,)
+        )
     parts = ["WIFI:T:%s;S:%s;" % (security, _escape(ssid))]
     if security == "WPA":
-        if (
-            not isinstance(password, str)
-            or not _MIN_PASSWORD_CHARS <= len(password) <= _MAX_PASSWORD_CHARS
-        ):
+        if not isinstance(password, str) or not _MIN_PASSWORD_CHARS <= len(password) <= _MAX_PASSWORD_CHARS:
             raise ValueError(
-                "wifi_qr password must be %d to %d characters for WPA"
-                % (_MIN_PASSWORD_CHARS, _MAX_PASSWORD_CHARS)
+                "wifi_qr password must be %d to %d characters for WPA" % (_MIN_PASSWORD_CHARS, _MAX_PASSWORD_CHARS)
             )
         parts.append("P:%s;" % _escape(password))
     if hidden:
@@ -107,12 +99,7 @@ def qr_rows(payload):
     border = "1" * (size + 2)
     return (
         [border]
-        + [
-            "1"
-            + "".join("0" if modules[row, col] else "1" for col in range(size))
-            + "1"
-            for row in range(size)
-        ]
+        + ["1" + "".join("0" if modules[row, col] else "1" for col in range(size)) + "1" for row in range(size)]
         + [border]
     )
 
@@ -162,9 +149,7 @@ class WifiQrApp(App):
     @staticmethod
     def _label_row(y, color):
         """A small-font row confined to the left half of the panel."""
-        return ScrollingRow(
-            y, color=color, size="small", width=_HALF_WIDTH, windowed=True
-        )
+        return ScrollingRow(y, color=color, size="small", width=_HALF_WIDTH, windowed=True)
 
     def update(self, now, session):
         """Nothing to fetch: the code is fixed by the configuration."""

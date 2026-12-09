@@ -3,7 +3,7 @@ WEEKDAY_NAMES = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
 
 def format_hh_mm(dt, colon_visible=True):
     separator = ":" if colon_visible else " "
-    return "{:02d}{}{:02d}".format(dt.hour, separator, dt.minute)
+    return f"{dt.hour:02d}{separator}{dt.minute:02d}"
 
 
 def weekday_abbreviation(dt):

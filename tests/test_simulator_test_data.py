@@ -1,4 +1,5 @@
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
 
 import pytest
 
@@ -6,7 +7,8 @@ from matrix_apps.apps.train_station import TrainStationApp
 from matrix_apps.apps.train_status import TrainStatusApp
 from matrix_apps.apps.tube_station import TubeStationApp
 from matrix_apps.apps.weather import WeatherApp
-from matrix_apps.simulator.test_data import _TODAY as STARTED, FakeTestSession, WEATHER_CONDITIONS
+from matrix_apps.simulator.test_data import _TODAY as STARTED
+from matrix_apps.simulator.test_data import WEATHER_CONDITIONS, FakeTestSession
 
 
 def test_get_returns_fixture_matching_url_substring():

@@ -1,7 +1,7 @@
 import json
 import time
 
-from adafruit_httpserver import Server, Request, Response, JSONResponse
+from adafruit_httpserver import JSONResponse, Request, Response, Server
 
 from ..core.config_secrets import mask_config, restore_hidden
 from ..core.config_store import ConfigWriteError, save_config

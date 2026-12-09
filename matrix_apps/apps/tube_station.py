@@ -99,7 +99,13 @@ class TubeStationApp(App):
         return AppFrame(
             icon=icon,
             rows=[
-                Text(x=centered_x(self.label, "small", MATRIX_WIDTH), y=ROW1_Y, text=self.label, color=color, size="small"),
+                Text(
+                    x=centered_x(self.label, "small", MATRIX_WIDTH),
+                    y=ROW1_Y,
+                    text=self.label,
+                    color=color,
+                    size="small",
+                ),
                 Text(x=centered_x(times, "large", MATRIX_WIDTH), y=ROW2_Y, text=times, color=color, size="large"),
             ],
         )

@@ -1,6 +1,6 @@
-from ..core.draw_commands import Text
-from ..core.time_format import format_hh_mm, weekday_abbreviation, colon_visible
 from ..core.clock import to_local
+from ..core.draw_commands import Text
+from ..core.time_format import colon_visible, format_hh_mm, weekday_abbreviation
 from .base import App
 
 

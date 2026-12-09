@@ -1,8 +1,8 @@
+from ..core.clock import to_local
 from ..core.draw_commands import AppFrame, Text, centered_x
 from ..core.layout import MATRIX_WIDTH, ROW1_Y, ROW2_Y
 from ..core.pixel_icons import centered_icon
-from ..core.time_format import format_hh_mm, colon_visible
-from ..core.clock import to_local
+from ..core.time_format import colon_visible, format_hh_mm
 from .base import App
 
 # The label's light grey, the same as the small row of the football and countdown apps.
@@ -30,7 +30,11 @@ class WorldClockApp(App):
             icon=centered_icon("clock", self.dot_color),
             rows=[
                 Text(
-                    x=centered_x(self.label, "small", MATRIX_WIDTH), y=ROW1_Y, text=self.label, color=LABEL_COLOR, size="small"
+                    x=centered_x(self.label, "small", MATRIX_WIDTH),
+                    y=ROW1_Y,
+                    text=self.label,
+                    color=LABEL_COLOR,
+                    size="small",
                 ),
                 Text(
                     x=centered_x(self._time_text, "large", MATRIX_WIDTH),

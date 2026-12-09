@@ -1,15 +1,15 @@
-from .clock import check_timezone
-from ..apps.world_clock import WorldClockApp
 from ..apps.bus import BusApp
-from ..apps.weather import WeatherApp
+from ..apps.countdown import CountdownApp
+from ..apps.football import FootballApp
+from ..apps.github_grid import GithubGridApp
 from ..apps.train_station import TrainStationApp
 from ..apps.train_status import TrainStatusApp
 from ..apps.tube_station import TubeStationApp
 from ..apps.tube_status import TubeStatusApp
-from ..apps.football import FootballApp
-from ..apps.github_grid import GithubGridApp
-from ..apps.countdown import CountdownApp
+from ..apps.weather import WeatherApp
 from ..apps.wifi_qr import WifiQrApp
+from ..apps.world_clock import WorldClockApp
+from .clock import check_timezone
 
 
 def _build_world_clock(instance_config, api_keys, local_tz):
@@ -17,7 +17,7 @@ def _build_world_clock(instance_config, api_keys, local_tz):
     tz = check_timezone(instance_config["tz"])
     label = instance_config["label"]
     if not isinstance(label, str):  # render takes len() of it, which would fail in the display loop
-        raise ValueError("world_clock label must be text")
+        raise ValueError("world_clock label must be text")  # noqa: TRY004 - callers catch ValueError
     return WorldClockApp(tz, label)
 
 
@@ -60,7 +60,7 @@ def _build_tube_station(instance_config, api_keys, local_tz):
 
 def _build_football(instance_config, api_keys, local_tz):
     """Build a FootballApp. A tz (instance's, else local_tz) is checked with check_timezone when set."""
-    tz =instance_config.get("tz", local_tz)
+    tz = instance_config.get("tz", local_tz)
     if tz is not None:
         check_timezone(tz)
     return FootballApp(
@@ -126,7 +126,8 @@ def build_app(instance_config, api_keys, local_tz=None):
     An entry may carry an optional "name", which no app reads; config_validation uses it in error paths.
 
     Raises ValueError with "Unknown app type: %r" for a type not in FACTORIES, for an unknown timezone in the
-    entry, or for a world_clock label that is not text. Raises KeyError for a missing required key, such as "type" or a setting the app needs."""
+    entry, or for a world_clock label that is not text. Raises KeyError for a missing required key, such as "type" or
+    a setting the app needs."""
     app_type = instance_config["type"]
     try:
         factory = FACTORIES[app_type]

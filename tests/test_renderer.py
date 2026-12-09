@@ -1,8 +1,10 @@
 """Tests for hardware.renderer with displayio and adafruit_display_text replaced by small fakes."""
+
 import importlib
 import sys
 import types
-from datetime import datetime, timezone as dt_timezone
+from datetime import datetime
+from datetime import timezone as dt_timezone
 
 import pytest
 
@@ -135,7 +137,9 @@ class FakeDisplay:
 
 
 def _renderer(module, frame, **options):
-    return module.Renderer(FakeDisplay(), FakeClock(), FakeCycler(FakeApp(frame)), "small-font", "large-font", **options)
+    return module.Renderer(
+        FakeDisplay(), FakeClock(), FakeCycler(FakeApp(frame)), "small-font", "large-font", **options
+    )
 
 
 def _leaves(group):
@@ -300,7 +304,9 @@ def test_night_replaces_the_day_brightness(renderer_module):
 
 
 def test_outside_the_window_the_day_brightness_and_the_whole_frame_return(renderer_module):
-    renderer = _renderer(renderer_module, AppFrame(icon=ICON, rows=[ROW_TEXT, GRID]), night=NIGHT_AT_NINE, brightness=0.8)
+    renderer = _renderer(
+        renderer_module, AppFrame(icon=ICON, rows=[ROW_TEXT, GRID]), night=NIGHT_AT_NINE, brightness=0.8
+    )
     renderer.render(NOW)
     renderer.night = NIGHT_LATER
     renderer.render(NOW)

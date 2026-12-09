@@ -64,7 +64,18 @@ def to_local(dt, tz_name):
     offset = dt.utcoffset()
     if offset is None:
         raise ValueError("to_local needs an aware datetime, got %r" % (dt,))
-    key = (tz_name, dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second, dt.microsecond, offset.days, offset.seconds)
+    key = (
+        tz_name,
+        dt.year,
+        dt.month,
+        dt.day,
+        dt.hour,
+        dt.minute,
+        dt.second,
+        dt.microsecond,
+        offset.days,
+        offset.seconds,
+    )
     result = _LOCAL_CACHE.get(key)
     if result is None:
         if len(_LOCAL_CACHE) >= LOCAL_CACHE_SIZE:
@@ -103,6 +114,8 @@ def _is_dst(utc, tz_name):
         return _change(year, 3, -1, 1, 0) <= utc < _change(year, 10, -1, 1, 0)
     if rule == "US":  # 02:00 local, second Sunday of March (standard time) to first Sunday of November (daylight)
         return _change(year, 3, 2, 2, standard) <= utc < _change(year, 11, 1, 2, standard + 60)
-    if rule == "AU":  # from 02:00 standard on the first Sunday of October to 03:00 daylight on the first Sunday of April
+    if (
+        rule == "AU"
+    ):  # from 02:00 standard on the first Sunday of October to 03:00 daylight on the first Sunday of April
         return utc < _change(year, 4, 1, 2, standard) or utc >= _change(year, 10, 1, 2, standard)
     return False

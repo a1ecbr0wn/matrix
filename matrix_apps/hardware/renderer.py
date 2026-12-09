@@ -3,12 +3,12 @@ import time
 import displayio
 from adafruit_display_text.label import Label
 
-from ..core.schedule import is_display_off, is_night
 from ..core.color_order import panel_color, scale_color
-from ..core.draw_commands import Text, Icon, Grid, EMPTY_FRAME
+from ..core.draw_commands import EMPTY_FRAME, Grid, Icon, Text
 from ..core.layout import ICON_AREA_X
 from ..core.message import message_rows, splash_lines
 from ..core.pixel_icons import icon_layer_rows, icon_palette_colors
+from ..core.schedule import is_display_off, is_night
 
 
 def _text_group(commands, font_small, font_large, to_color, offset_x=0, offset_y=0):
@@ -68,8 +68,8 @@ class Renderer:
     Consumes the local clock's flat Text list and the current app's AppFrame
     (see core.draw_commands / core.layout). Text is composited into real
     displayio.Label objects, and Icon commands into cached displayio.TileGrid
-    objects (see _icon_tile), and Grid commands into a cached TileGrid (see _grid_tile). This is the only place displayio/adafruit_bitmap_font
-    are touched for app content.
+    objects (see _icon_tile), and Grid commands into a cached TileGrid (see _grid_tile). This is the only place
+    displayio/adafruit_bitmap_font are touched for app content.
 
     show_message() shows a short message (such as UPDATING) alone on the panel while the main loop is busy, and
     draw_splash() shows the start-up splash before the Renderer exists.
@@ -212,7 +212,8 @@ class Renderer:
     def _make_tile(self, rows, colors):
         """Build a TileGrid from rows of layer digits (ints or digit characters) and a colour per layer.
 
-        A colour of None (layer 0, or any layer the icon or grid does not use) is made transparent. The bitmap is as wide as the widest row.
+        A colour of None (layer 0, or any layer the icon or grid does not use) is made transparent. The bitmap is as
+        wide as the widest row.
         """
         bitmap = displayio.Bitmap(max(len(row) for row in rows), len(rows), len(colors))
         for y, row in enumerate(rows):

@@ -1,10 +1,11 @@
-import wifi
-import socketpool
 import ssl
+
 import adafruit_connection_manager
-import adafruit_requests
 import adafruit_ntp
+import adafruit_requests
 import rtc
+import socketpool
+import wifi
 
 from ..core.http import HostSessions
 from .tls_roots import HOST_ROOTS

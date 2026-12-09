@@ -9,8 +9,7 @@ from matrix_apps.core.config_store import ConfigWriteError
 from matrix_apps.core.log import LogBuffer
 
 READ_ONLY = (
-    "the flash is read-only: the drive is set up for editing from a computer "
-    "(usb_edit, or the button held at power-up)"
+    "the flash is read-only: the drive is set up for editing from a computer (usb_edit, or the button held at power-up)"
 )
 TOKEN = "a-long-enough-shared-secret"
 NEW_TOKEN = "another-long-enough-secret"
@@ -188,7 +187,8 @@ def test_a_request_without_the_right_token_is_refused_with_401_and_no_body(harne
 
 
 @pytest.mark.parametrize(
-    "authorization", ["Bearer ", "Bearer", TOKEN, "Basic " + TOKEN, "bearer " + TOKEN, "Bearer  " + TOKEN, "Bearer " + TOKEN + " "]
+    "authorization",
+    ["Bearer ", "Bearer", TOKEN, "Basic " + TOKEN, "bearer " + TOKEN, "Bearer  " + TOKEN, "Bearer " + TOKEN + " "],
 )
 def test_only_the_exact_bearer_form_is_accepted(harness, authorization):
     handler = harness.server.routes[("/v1/status", "GET")]
@@ -220,7 +220,14 @@ def test_a_token_of_exactly_sixteen_characters_is_usable(module):
 
 @pytest.mark.parametrize(
     ("given", "expected", "same"),
-    [("abc", "abc", True), ("abc", "abd", False), ("ab", "abc", False), ("abcd", "abc", False), ("", "abc", False), ("é", "é", True)],
+    [
+        ("abc", "abc", True),
+        ("abc", "abd", False),
+        ("ab", "abc", False),
+        ("abcd", "abc", False),
+        ("", "abc", False),
+        ("é", "é", True),
+    ],
 )
 def test_the_token_comparison(module, given, expected, same):
     assert module._same(given, expected) is same
@@ -331,7 +338,7 @@ def test_put_saves_a_valid_configuration_with_the_secrets_put_back_and_then_asks
     response = harness.call("PUT", "/v1/config", body=_masked_change(hostname="board-two"))
     assert response.status[0] == 200
     assert response.json() == {"applied": True, "reloading": True}
-    (saved, backup), = harness.saved
+    ((saved, backup),) = harness.saved
     assert saved == dict(_running(), hostname="board-two")
     assert backup is True
     assert harness.reloads == 1
@@ -629,7 +636,12 @@ TOKEN_IN_RAW_REQUEST = f"GET /x HTTP/1.1\r\nAuthorization:Bearer {TOKEN}\r\n\r\n
 
 @pytest.mark.parametrize(
     "error",
-    [ValueError("Unparseable raw_request: ", TOKEN_IN_RAW_REQUEST.encode()), OSError(32, "Broken pipe"), RuntimeError(), MemoryError()],
+    [
+        ValueError("Unparseable raw_request: ", TOKEN_IN_RAW_REQUEST.encode()),
+        OSError(32, "Broken pipe"),
+        RuntimeError(),
+        MemoryError(),
+    ],
 )
 def test_a_request_that_makes_the_server_raise_is_logged_by_error_type_only_and_the_board_carries_on(module, error):
     lines = []
@@ -728,7 +740,9 @@ def test_a_secret_put_back_into_the_candidate_is_never_in_a_422_answer_or_the_lo
     assert secret not in response.body and all(secret not in line for line in harness.logged)
 
 
-@pytest.mark.parametrize("error", [RuntimeError("Cannot start server on 192.168.1.5:80"), MemoryError(), OSError(98, "in use")])
+@pytest.mark.parametrize(
+    "error", [RuntimeError("Cannot start server on 192.168.1.5:80"), MemoryError(), OSError(98, "in use")]
+)
 def test_any_failure_to_start_leaves_the_board_running_without_the_api(module, error):
     lines = []
 
@@ -740,7 +754,9 @@ def test_any_failure_to_start_leaves_the_board_running_without_the_api(module, e
     assert lines == [f"control: API not started ({type(error).__name__})"]
 
 
-@pytest.mark.parametrize("error", [RuntimeError("secret"), KeyError("secret"), TypeError("secret"), AttributeError("secret"), MemoryError()])
+@pytest.mark.parametrize(
+    "error", [RuntimeError("secret"), KeyError("secret"), TypeError("secret"), AttributeError("secret"), MemoryError()]
+)
 def test_an_exception_inside_a_handler_is_a_500_with_a_fixed_message_and_only_its_type_is_logged(module, error):
     harness = Harness(module, save_error=error)
     response = harness.call("PUT", "/v1/config", body=_masked_change())
@@ -788,7 +804,15 @@ def _server_raising(error):
 
 def test_failures_that_alternate_between_types_are_each_limited_and_their_counts_are_kept(module):
     lines, now = [], [0.0]
-    for moment, error in [(0.0, ValueError()), (0.1, OSError()), (0.2, ValueError()), (0.3, OSError()), (0.4, ValueError()), (10.5, ValueError()), (10.6, OSError())]:
+    for moment, error in [
+        (0.0, ValueError()),
+        (0.1, OSError()),
+        (0.2, ValueError()),
+        (0.3, OSError()),
+        (0.4, ValueError()),
+        (10.5, ValueError()),
+        (10.6, OSError()),
+    ]:
         now[0] = moment
         module.poll_safely(_server_raising(error), log_line=lines.append, clock=lambda: now[0])
     assert lines == [
@@ -810,7 +834,10 @@ def test_a_flood_of_bad_requests_does_not_hide_a_failure_inside_a_handler(module
     harness = Harness(module, save_error=ValueError("x"))
     module.poll_safely(_server_raising(ValueError()), log_line=harness.logged.append, clock=lambda: 1.0)
     harness.call("PUT", "/v1/config", body=_masked_change())
-    assert harness.logged == ["control: request failed (ValueError)", "control: handler failed on /v1/config (ValueError)"]
+    assert harness.logged == [
+        "control: request failed (ValueError)",
+        "control: handler failed on /v1/config (ValueError)",
+    ]
 
 
 def test_a_handler_failure_with_an_os_error_is_a_500_too(module):
@@ -835,7 +862,14 @@ def test_the_reload_is_requested_before_the_outcome_is_logged_so_a_failing_log_c
             raise MemoryError
 
     harness.server = module.build_control_api(
-        harness.config, TOKEN, object(), status=lambda: {"config_state": "ok"}, request_reload=lambda: setattr(harness, "reloads", harness.reloads + 1), request_reboot=lambda: None, save=lambda config, backup=True: None, log_line=failing_log
+        harness.config,
+        TOKEN,
+        object(),
+        status=lambda: {"config_state": "ok"},
+        request_reload=lambda: setattr(harness, "reloads", harness.reloads + 1),
+        request_reboot=lambda: None,
+        save=lambda config, backup=True: None,
+        log_line=failing_log,
     )
     harness.call("PUT", "/v1/config", body=_masked_change())
     assert harness.reloads == 1

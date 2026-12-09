@@ -100,12 +100,8 @@ def make_logger(path, keep_days=DEFAULT_KEEP_DAYS):
     A new file, and each file after a roll, is readable by its owner only; an existing file keeps its mode.
     Raises OSError if path is a symbolic link or cannot be opened.
     """
-    handler = PrivateRotatingFileHandler(
-        path, when="midnight", backupCount=keep_days, encoding="utf-8"
-    )
-    handler.setFormatter(
-        logging.Formatter("%(asctime)s %(message)s", "%Y-%m-%d %H:%M:%S")
-    )
+    handler = PrivateRotatingFileHandler(path, when="midnight", backupCount=keep_days, encoding="utf-8")
+    handler.setFormatter(logging.Formatter("%(asctime)s %(message)s", "%Y-%m-%d %H:%M:%S"))
     # One logger per file, so two files (or two tests) never share handlers.
     logger = logging.getLogger("console_log:%s" % path)
     logger.propagate = False
@@ -248,12 +244,8 @@ def main(argv=None):
     print usage and exit with status 2. On return the previous SIGTERM handler is restored and the log file's
     handlers are closed.
     """
-    parser = argparse.ArgumentParser(
-        description="Log the Matrix Portal's USB console to a file with timestamps."
-    )
-    parser.add_argument(
-        "logfile", help="file to append to; created if missing; rolls over daily"
-    )
+    parser = argparse.ArgumentParser(description="Log the Matrix Portal's USB console to a file with timestamps.")
+    parser.add_argument("logfile", help="file to append to; created if missing; rolls over daily")
     parser.add_argument(
         "--port",
         help="serial device (default: the first /dev/cu.usbmodem* or /dev/ttyACM*)",

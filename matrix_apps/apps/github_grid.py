@@ -1,5 +1,5 @@
 from ..core.clock import timedelta
-from ..core.contributions import ContributionParser, DAYS
+from ..core.contributions import DAYS, ContributionParser
 from ..core.draw_commands import AppFrame, Grid
 from ..core.layout import BOTTOM_HEIGHT, BOTTOM_Y, MATRIX_HEIGHT
 from ..core.log import FetchReport

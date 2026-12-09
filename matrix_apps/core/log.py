@@ -62,8 +62,8 @@ def log(message):
     """Print one line to the serial console, prefixed with the whole seconds since boot, and keep it in BUFFER.
 
     CircuitPython sends print() to the serial console, so the line shows up in `screen`. `message` is converted
-    with str() first. BUFFER keeps that text without the prefix, cut to LOG_LINE_CHARS, with the same uptime as `t`. The control API serves it,
-    so the rule for the console holds for the API too.
+    with str() first. BUFFER keeps that text without the prefix, cut to LOG_LINE_CHARS, with the same uptime as `t`.
+    The control API serves it, so the rule for the console holds for the API too.
     Never pass a URL: query strings carry API keys.
     """
     uptime = int(time.monotonic())

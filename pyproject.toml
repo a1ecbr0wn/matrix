@@ -3,3 +3,15 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 120
+
+[tool.ruff.lint]
+ignore = [
+    # The board's adafruit_datetime has no datetime.UTC, only timezone.utc.
+    "UP017",
+    # printf-style formatting is valid on CircuitPython and used throughout the apps.
+    "UP031",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# The entry point's import order is left as written: it runs only on the board, where it is not tested.
+"code.py" = ["I001"]

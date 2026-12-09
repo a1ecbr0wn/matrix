@@ -1,4 +1,5 @@
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
 
 from matrix_apps.apps.train_status import TrainStatusApp
 from matrix_apps.core.draw_commands import AppFrame, Icon, Text
@@ -8,9 +9,7 @@ NOW = datetime(2024, 1, 1, 9, 0, 0, tzinfo=dt_timezone.utc)
 TRAIN_ICON = Icon(x=8, y=5, name="train", color="#a0a0a0")
 # "NO TRAIN DATA" is 52px in the small font — fits the 64px strip, renders
 # statically centered; the train icon stays visible while data is missing.
-NO_DATA_FRAME = AppFrame(
-    icon=TRAIN_ICON, rows=[Text(x=6, y=16, text="NO TRAIN DATA", color="#a0a0a0", size="small")]
-)
+NO_DATA_FRAME = AppFrame(icon=TRAIN_ICON, rows=[Text(x=6, y=16, text="NO TRAIN DATA", color="#a0a0a0", size="small")])
 
 
 class FakeResponse:

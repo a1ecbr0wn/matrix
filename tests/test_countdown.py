@@ -98,34 +98,24 @@ def test_the_soonest_of_several_events_is_shown():
 
 
 def test_events_are_found_whatever_order_they_are_listed():
-    app = _app(
-        [{"name": "Birthday", "date": "03-14"}, {"name": "New Year", "date": "01-01"}]
-    )
+    app = _app([{"name": "Birthday", "date": "03-14"}, {"name": "New Year", "date": "01-01"}])
     assert app.next_event(_at(2026, 12, 30)) == ("New Year", 2)
 
 
 def test_two_events_on_the_same_day_show_the_one_listed_first():
-    app = _app(
-        [{"name": "First", "date": "06-01"}, {"name": "Second", "date": "06-01"}]
-    )
+    app = _app([{"name": "First", "date": "06-01"}, {"name": "Second", "date": "06-01"}])
     assert app.next_event(_at(2026, 5, 30)) == ("First", 2)
-    app = _app(
-        [{"name": "Second", "date": "06-01"}, {"name": "First", "date": "06-01"}]
-    )
+    app = _app([{"name": "Second", "date": "06-01"}, {"name": "First", "date": "06-01"}])
     assert app.next_event(_at(2026, 5, 30)) == ("Second", 2)
 
 
 def test_a_one_off_and_a_yearly_event_on_the_same_day_show_the_one_listed_first_in_either_order():
-    app = _app(
-        [{"name": "Yearly", "date": "06-01"}, {"name": "Once", "date": "2026-06-01"}]
-    )
+    app = _app([{"name": "Yearly", "date": "06-01"}, {"name": "Once", "date": "2026-06-01"}])
     assert app.next_event(_at(2026, 5, 30)) == ("Yearly", 2)
 
 
 def test_a_yearly_and_a_one_off_on_the_same_day_show_the_one_listed_first():
-    app = _app(
-        [{"name": "Once", "date": "2026-06-01"}, {"name": "Yearly", "date": "06-01"}]
-    )
+    app = _app([{"name": "Once", "date": "2026-06-01"}, {"name": "Yearly", "date": "06-01"}])
     assert app.next_event(_at(2026, 5, 30)) == ("Once", 2)
 
 
@@ -136,10 +126,7 @@ def test_the_day_after_a_one_off_the_yearly_event_is_next():
 
 
 def test_no_upcoming_event_gives_none():
-    assert (
-        _app([{"name": "Move", "date": "2020-01-01"}]).next_event(_at(2026, 1, 1))
-        is None
-    )
+    assert _app([{"name": "Move", "date": "2020-01-01"}]).next_event(_at(2026, 1, 1)) is None
 
 
 # --- the leap day ---
@@ -183,9 +170,7 @@ def test_other_events_are_shown_when_the_leap_day_event_is_hidden():
 
 
 def test_a_leap_day_event_loses_to_a_nearer_event_in_a_leap_year():
-    assert _app([LEAP, {"name": "Near", "date": "02-10"}]).next_event(
-        _at(2028, 2, 1)
-    ) == ("Near", 9)
+    assert _app([LEAP, {"name": "Near", "date": "02-10"}]).next_event(_at(2028, 2, 1)) == ("Near", 9)
 
 
 # --- the local date ---
@@ -214,9 +199,7 @@ def test_with_no_local_zone_the_date_is_that_of_the_time_given():
 
 def test_the_count_does_not_depend_on_the_time_of_day():
     app = _app([XMAS])
-    assert app.next_event(_at(2026, 12, 20, 0, 0)) == app.next_event(
-        _at(2026, 12, 20, 23, 59)
-    )
+    assert app.next_event(_at(2026, 12, 20, 0, 0)) == app.next_event(_at(2026, 12, 20, 23, 59))
 
 
 # --- the rows ---

@@ -1,5 +1,5 @@
 from .draw_commands import Icon
-from .layout import ICON_AREA_WIDTH, ICON_AREA_HEIGHT
+from .layout import ICON_AREA_HEIGHT, ICON_AREA_WIDTH
 
 # Dot-matrix icon glyphs (rows top-to-bottom, '1' = lit pixel). Sizes vary
 # per icon (9-15 wide) — icons never render simultaneously, so there's no
@@ -13,6 +13,7 @@ from .layout import ICON_AREA_WIDTH, ICON_AREA_HEIGHT
 # displayio TileGrids, built from icon_layer_rows and icon_palette_colors.
 ICON_WIDTH = 9
 ICON_HEIGHT = 9
+
 
 def _pad(rows, n=1):
     return [("0" * n) + row + ("0" * n) for row in rows]

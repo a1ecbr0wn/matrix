@@ -150,9 +150,7 @@ def test_every_error_is_reported_not_only_the_first():
 
 
 def test_errors_come_in_a_fixed_order_sections_first_then_apps_in_list_order():
-    errors = validate_config(
-        _config({"type": "toaster"}, {"type": "bus", "stop_id": "1"}, display={"brightness": 9})
-    )
+    errors = validate_config(_config({"type": "toaster"}, {"type": "bus", "stop_id": "1"}, display={"brightness": 9}))
     assert _paths(errors) == ["display.brightness", "app[0]", "app[1].line"]
 
 
@@ -169,7 +167,9 @@ def test_a_bad_name_is_an_error_at_the_name(name):
 
 
 def test_a_duplicate_name_is_an_error_at_the_second_entry_and_points_at_the_first():
-    errors = _messages(validate_config(_config(dict(WEATHER, name="a"), dict(WEATHER, name="b"), dict(WEATHER, name="a"))))
+    errors = _messages(
+        validate_config(_config(dict(WEATHER, name="a"), dict(WEATHER, name="b"), dict(WEATHER, name="a")))
+    )
     assert list(errors) == ["app[2].name"]
     assert "app[0]" in errors["app[2].name"]
 
@@ -295,8 +295,14 @@ def test_schedule_problems_are_reported_together_with_the_apps_own_problems():
 )
 def test_text_that_cannot_be_encoded_gets_a_fixed_message_that_echoes_nothing(entry):
     errors = validate_config(_config(entry))
-    assert errors == [("app[0]", "wifi_qr " + ("ssid" if "\ud800" in entry["ssid"] else "ssid or password")
-                       + " contains characters that cannot be encoded")]
+    assert errors == [
+        (
+            "app[0]",
+            "wifi_qr "
+            + ("ssid" if "\ud800" in entry["ssid"] else "ssid or password")
+            + " contains characters that cannot be encoded",
+        )
+    ]
     assert all("\ud800" not in message and entry["password"][:6] not in message for _, message in errors)
 
 
@@ -308,7 +314,9 @@ def test_a_value_of_the_wrong_type_gets_a_fixed_message_without_the_exception_te
     ]
 
 
-@pytest.mark.parametrize("exception", [TypeError("secret"), AttributeError("secret"), IndexError("secret"), OverflowError("secret")])
+@pytest.mark.parametrize(
+    "exception", [TypeError("secret"), AttributeError("secret"), IndexError("secret"), OverflowError("secret")]
+)
 def test_other_exceptions_from_an_app_are_a_fixed_message_too(mocker, exception):
     mocker.patch("matrix_apps.core.config_validation.build_app", side_effect=exception)
     assert validate_config(_config(WEATHER)) == [("app[0]", "has a value of the wrong type")]
@@ -372,7 +380,15 @@ def test_a_usable_control_token_is_valid(token):
     assert validate_config(_config(control_api={"token": token, "port": 5000})) == []
 
 
-@pytest.mark.parametrize(("token", "message"), [("short", "must be at least 16 characters"), ("x" * 15, "must be at least 16 characters"), (5, "must be text"), (None, "must be text")])
+@pytest.mark.parametrize(
+    ("token", "message"),
+    [
+        ("short", "must be at least 16 characters"),
+        ("x" * 15, "must be at least 16 characters"),
+        (5, "must be text"),
+        (None, "must be text"),
+    ],
+)
 def test_a_control_token_that_is_not_usable_is_an_error_since_the_api_would_not_start(token, message):
     assert validate_config(_config(control_api={"token": token})) == [("control_api.token", message)]
 
@@ -383,7 +399,9 @@ def test_a_control_api_without_a_token_is_valid_since_the_api_is_then_simply_off
 
 @pytest.mark.parametrize("port", [True, "5000", 0, 70000, -1, 5.5, None])
 def test_a_control_port_that_is_not_a_port_number_is_an_error(port):
-    assert validate_config(_config(control_api={"port": port})) == [("control_api.port", "must be a whole number from 1 to 65535")]
+    assert validate_config(_config(control_api={"port": port})) == [
+        ("control_api.port", "must be a whole number from 1 to 65535")
+    ]
 
 
 @pytest.mark.parametrize("value", [True, False])
