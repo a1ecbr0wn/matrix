@@ -131,6 +131,7 @@ def renderer_module(monkeypatch):
 class FakeDisplay:
     root_group = None
     refreshes = 0
+    brightness = 1.0
 
     def refresh(self):
         self.refreshes += 1
@@ -432,3 +433,21 @@ def test_a_message_shows_a_group_that_the_off_window_had_hidden(renderer_module)
     renderer.show_message([("UPDATING", "large")], later)
     assert renderer.root_group.hidden is False
     assert _texts(renderer) == ["UPDATING"]
+
+
+def test_the_panel_is_turned_off_and_on_through_the_displays_brightness(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=None, rows=[]))
+    renderer.blank_panel()
+    assert renderer.display.brightness == 0.0
+    renderer.restore_panel()
+    assert renderer.display.brightness == 1.0
+
+
+def test_blanking_the_panel_leaves_what_is_drawn_alone(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=None, rows=[]))
+    renderer.show_message([("UPDATING", "large")], NOW)
+    drawn = list(_leaves(renderer.root_group))
+    refreshes = renderer.display.refreshes
+    renderer.blank_panel()
+    assert list(_leaves(renderer.root_group)) == drawn
+    assert renderer.display.refreshes == refreshes

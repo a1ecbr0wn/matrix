@@ -254,6 +254,16 @@ class Renderer:
             self.display, self.root_group, self.font_small, self.font_large, lines, self.color_mode, brightness
         )
 
+    def blank_panel(self):
+        """Turn the panel off entirely, as the hardware's own on/off switch (the display's brightness at 0), without
+        touching what is drawn. Used while an update writes the flash, which can disturb the panel's scan; the panel
+        is lit again by restore_panel(), or by the restart that ends the update."""
+        self.display.brightness = 0.0
+
+    def restore_panel(self):
+        """Turn the panel on again after blank_panel(). What shows is the last thing drawn until the next render()."""
+        self.display.brightness = 1.0
+
     def _indicator_dots(self, now):
         active = self.app_cycler.active_apps(now)
         dots = displayio.Group()

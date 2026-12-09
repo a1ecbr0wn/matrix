@@ -18,17 +18,31 @@ class BoardUpdateIO:
     session is an adafruit_requests session (or anything with get(url, headers=...)). repo is "owner/name".
     root is the filesystem root, "" on the board; writable is a function returning whether the board may write the
     flash (false while a computer has it over USB); reset restarts the board; announce is called once when an install
-    is about to start, so that the board can show that it is updating. Every failure of the network, a
+    is about to start, so that the board can show that it is updating; blank is called just before the files are
+    written, so that the panel is dark while the flash is busy, and restore when the install fails, so that it is lit
+    again. Every failure of the network, a
     status other than 200, or a download that does not match its manifest entry is raised as UpdateError.
     """
 
-    def __init__(self, session, repo, root="", writable=lambda: True, reset=lambda: None, announce=lambda: None):
+    def __init__(
+        self,
+        session,
+        repo,
+        root="",
+        writable=lambda: True,
+        reset=lambda: None,
+        announce=lambda: None,
+        blank=lambda: None,
+        restore=lambda: None,
+    ):
         self.session = session
         self.repo = repo
         self.root = root
         self._writable = writable
         self._reset = reset
         self._announce = announce
+        self._blank = blank
+        self._restore = restore
 
     def _get(self, url):
         """GET url and return the response, which the caller must close. UpdateError for a failure or a status
@@ -56,6 +70,14 @@ class BoardUpdateIO:
     def announce(self):
         """Tell the board that an install is about to start."""
         self._announce()
+
+    def blank(self):
+        """Tell the board to turn its panel off while the install writes the flash."""
+        self._blank()
+
+    def restore(self):
+        """Tell the board to turn its panel on again after an install that failed."""
+        self._restore()
 
     def can_write(self):
         """Whether the board may write its flash."""

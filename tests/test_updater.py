@@ -183,6 +183,8 @@ class FakeIO:
         self.calls = []
         self.fail_on = None
         self.announce_error = None
+        self.blank_error = None
+        self.restore_error = None
 
     def can_write(self):
         return self.writable
@@ -206,6 +208,16 @@ class FakeIO:
         self.calls.append("announce")
         if self.announce_error:
             raise self.announce_error
+
+    def blank(self):
+        self.calls.append("blank")
+        if self.blank_error:
+            raise self.blank_error
+
+    def restore(self):
+        self.calls.append("restore")
+        if self.restore_error:
+            raise self.restore_error
 
     def fetch_manifest(self, tag):
         self.calls.append(f"manifest {tag}")
@@ -549,3 +561,66 @@ def test_any_failure_to_show_the_message_leaves_the_install_to_go_on(clock, erro
     io.announce_error = error
     _updater(io, clock).step(_utc(3))
     assert io.calls[-1] == "restart"
+
+
+def test_the_panel_is_blanked_after_the_announcement_and_before_the_first_write(clock):
+    io = FakeIO()
+    _updater(io, clock).step(_utc(3))
+    assert io.calls[:4] == ["latest", "manifest v0.2.0", "announce", "blank"]
+    assert io.calls.index("blank") < min(i for i, call in enumerate(io.calls) if call.startswith("download"))
+    assert io.calls.count("blank") == 1
+    assert "restore" not in io.calls  # the restart that ends a good install lights the panel
+
+
+@pytest.mark.parametrize(
+    "io",
+    [
+        FakeIO(current="v0.2.0", latest="v0.2.0"),  # up to date
+        FakeIO(current="v0.3.0", latest="v0.2.0"),  # the board is newer
+        FakeIO(rejected="v0.2.0"),  # the release was rejected
+        FakeIO(writable=False),  # the flash belongs to a computer
+    ],
+)
+def test_the_panel_is_left_alone_when_nothing_will_be_installed(clock, io):
+    _updater(io, clock).step(_utc(3))
+    assert "blank" not in io.calls and "restore" not in io.calls
+
+
+def test_a_requested_check_does_not_blank_the_panel(clock):
+    io = FakeIO()
+    updater = _updater(io, clock)
+    updater.request("check")
+    updater.step(_utc(3))
+    assert "blank" not in io.calls
+
+
+def test_a_release_whose_manifest_is_refused_does_not_blank_the_panel(clock):
+    io = FakeIO(manifest=_manifest("v0.9.9"))
+    _updater(io, clock).step(_utc(3))
+    assert "blank" not in io.calls and "restart" not in io.calls
+
+
+def test_the_panel_is_shown_again_when_the_install_fails(clock):
+    io = FakeIO()
+    io.fail_on = "code.py"
+    updater = _updater(io, clock)
+    updater.step(_utc(3))
+    assert io.calls[-2:] == ["discard", "restore"]
+    assert "restart" not in io.calls
+    assert updater.status()["ok"] is False
+
+
+@pytest.mark.parametrize("error", [OSError("x"), RuntimeError("x"), KeyError("x"), TypeError("x"), AttributeError("x")])
+def test_a_panel_that_cannot_be_blanked_or_restored_does_not_stop_the_install(clock, error):
+    io = FakeIO()
+    io.blank_error = error
+    _updater(io, clock).step(_utc(3))
+    assert io.calls[-1] == "restart"
+
+    io = FakeIO()
+    io.fail_on = "code.py"
+    io.restore_error = error
+    updater = _updater(io, clock)
+    updater.step(_utc(3))
+    assert io.calls[-1] == "restore"
+    assert updater.status()["ok"] is False

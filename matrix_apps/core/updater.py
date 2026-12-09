@@ -123,8 +123,9 @@ class Updater:
     """Checks for a new release and installs it, one step() at a time from the main loop.
 
     The board's side of the work (network, files, restart) is done by `io`, which provides can_write(),
-    current_version(), rejected_version(), pending_version(), latest_tag(), announce(), fetch_manifest(tag),
-    local_sha256(path), download(tag, entry), install(tag, manifest, entries), discard_staging() and restart();
+    current_version(), rejected_version(), pending_version(), latest_tag(), announce(), blank(), restore(),
+    fetch_manifest(tag), local_sha256(path), download(tag, entry), install(tag, manifest, entries), discard_staging()
+    and restart();
     the io raises UpdateError, OSError or ValueError for a failure. Nothing here touches the board, so the rules are
     tested on a computer.
 
@@ -237,12 +238,11 @@ class Updater:
         self._ok = ok
         log(f"update: {text}")
 
-    def _announce(self):
-        """Tell the io that an install is starting, so that it can show the owner; a failure to show it is logged and
-        never stops the install. Called once the manifest is accepted, so a release that will not install is not
-        announced."""
+    def _display(self, call, what):
+        """Run an io call that only changes what the panel shows (`call`), logging "update: could not <what>: <error>"
+        for a failure; the panel never stops an install, so nothing is raised."""
         try:
-            self.io.announce()
+            call()
         except (
             OSError,
             ValueError,
@@ -253,11 +253,18 @@ class Updater:
             AttributeError,
             IndexError,
         ) as error:
-            log(f"update: could not show the update message: {error}")
+            log(f"update: could not {what}: {error}")
+
+    def _announce(self):
+        """Tell the io that an install is starting, so that it can show the owner; a failure to show it is logged and
+        never stops the install. Called once the manifest is accepted, so a release that will not install is not
+        announced."""
+        self._display(self.io.announce, "show the update message")
 
     def _attempt(self, apply):
         """Look at the latest release and, when apply is true and it is newer, check its manifest, announce the install
-        through the io, then download the changed files, install them and restart."""
+        through the io, blank the panel while the files are written, then download the changed files, install them and
+        restart. The panel is shown again if the install fails, since the board then carries on."""
         tag = self.io.latest_tag()
         parse_version(tag)
         self._latest = tag
@@ -279,12 +286,15 @@ class Updater:
             raise ValueError(f"{tag} needs CircuitPython {manifest['circuitpython']}, this board runs {running}")
         self._announce()
         entries = changed_files(manifest, self.io.local_sha256)
+        # Writing the flash disturbs the panel's scan, so the panel is blank from the first write until the restart.
+        self._display(self.io.blank, "blank the panel")
         try:
             for entry in entries:
                 self.io.download(tag, entry)
             self.io.install(tag, manifest, entries)
         except (UpdateError, OSError, ValueError, MemoryError, RuntimeError):
             self.io.discard_staging()
+            self._display(self.io.restore, "show the panel again")
             raise
         self._finish(f"installed {tag}, restarting")
         self.io.restart()

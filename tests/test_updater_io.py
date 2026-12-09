@@ -209,5 +209,21 @@ def test_announce_calls_what_the_board_gave_it(root):
     assert shown == ["updating"]
 
 
+def test_blank_and_restore_call_what_the_board_gave_them(root):
+    shown = []
+    io = BoardUpdateIO(
+        Session({}), REPO, root=root, blank=lambda: shown.append("blank"), restore=lambda: shown.append("restore")
+    )
+    io.blank()
+    io.restore()
+    assert shown == ["blank", "restore"]
+
+
+def test_blank_and_restore_do_nothing_by_default(root):
+    io = BoardUpdateIO(Session({}), REPO, root=root)
+    io.blank()
+    io.restore()
+
+
 def test_announce_does_nothing_by_default(root):
     BoardUpdateIO(Session({}), REPO, root=root).announce()

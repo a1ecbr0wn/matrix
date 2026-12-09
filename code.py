@@ -140,6 +140,8 @@ def main():
         writable=lambda: not storage.getmount("/").readonly,
         reset=microcontroller.reset,
         announce=lambda: renderer.show_message(UPDATING, now_utc()),
+        blank=renderer.blank_panel,
+        restore=renderer.restore_panel,
     )
     updater = Updater(
         update_io,
