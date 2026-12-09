@@ -228,5 +228,62 @@ jobs:
           token: "${{ secrets.GITHUB_TOKEN }}"
           files: |
             LICENSE
+            install.sh
             manifest.json
             **/matrixctl-*.*
+
+  # Run the published installer on Linux and macOS and check that it installs the release that was just made. A tag that
+  # is not vMAJOR.MINOR.PATCH (a pre-release, say) is skipped, since the installer only takes release numbers.
+  release-check-installer:
+    name: Check the installer - ${{ matrix.OS }}
+    runs-on: ${{ matrix.OS }}
+    needs:
+      - release-tag-package
+    defaults:
+      run:
+        working-directory: .
+    strategy:
+      matrix:
+        OS: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check the tag is a release number
+        id: shape
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if echo "${TAG}" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "plain=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "plain=false" >> "${GITHUB_OUTPUT}"
+            echo "::notice::${TAG} is not a release number, so the installer is not checked"
+          fi
+
+      # The script is downloaded to a file first, so a failed download fails this step; it is retried because a new
+      # release can take a moment to be served.
+      - name: Download the published installer
+        if: steps.shape.outputs.plain == 'true'
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 5 --retry-delay 10 --retry-all-errors \
+            -o "${RUNNER_TEMP}/install.sh" "https://github.com/${REPO}/releases/download/${TAG}/install.sh"
+
+      - name: Install matrixctl with it
+        if: steps.shape.outputs.plain == 'true'
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: MATRIXCTL_REPO="${REPO}" MATRIXCTL_INSTALL_DIR="${RUNNER_TEMP}/bin" sh "${RUNNER_TEMP}/install.sh" "${TAG}"
+
+      - name: Check the installed version
+        if: steps.shape.outputs.plain == 'true'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          installed=$("${RUNNER_TEMP}/bin/matrixctl" --version)
+          echo "${installed}"
+          test "${installed}" = "matrixctl ${TAG#v}"

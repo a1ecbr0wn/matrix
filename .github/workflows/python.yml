@@ -9,6 +9,7 @@ on:
       - "**"
     paths:
       - "**/*.py"
+      - "install.sh"
       - "fonts/**"
       - "config.json.example"
       - "pyproject.toml"
@@ -19,6 +20,7 @@ on:
       - "**"
     paths:
       - "**/*.py"
+      - "install.sh"
       - "fonts/**"
       - "config.json.example"
       - "pyproject.toml"
@@ -53,6 +55,9 @@ jobs:
 
       - name: Lint
         run: ruff check .
+
+      - name: Shell script check
+        run: shellcheck -s sh install.sh
 
       - name: Format check
         run: ruff format --check .

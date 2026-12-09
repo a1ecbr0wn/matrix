@@ -376,6 +376,23 @@ replace the configuration over the network. `curl` needs `-H "Expect:"` on a
 
 ### `matrixctl`
 
+On macOS and Linux (x86_64 and arm64) one command installs the latest release,
+with no Rust toolchain and no `sudo`:
+
+```sh
+curl --proto '=https' --tlsv1.2 -fsSL https://github.com/a1ecbr0wn/matrix/releases/latest/download/install.sh | sh
+```
+
+It puts `matrixctl` in `~/.local/bin` (or `$MATRIXCTL_INSTALL_DIR`), checks the
+archive's SHA-256 against the release's `.sha` file before it installs anything,
+and says if that directory is not on your `PATH`; it does not edit any shell
+start-up file. Add `-s -- v0.5.0` after `sh` to install a particular release.
+Only glibc Linux is covered, so Alpine and other musl systems need `cargo install`.
+On Windows, download `matrixctl-x86_64-pc-windows-msvc.zip` from the
+[latest release](https://github.com/a1ecbr0wn/matrix/releases/latest) and put
+`matrixctl.exe` on your `PATH`. Once it is installed, `matrixctl update cli`
+keeps it up to date.
+
 `cli/` holds `matrixctl`, a command-line tool for the API (`cargo build
 --release` in `cli/`, or `cargo install --path cli`). It needs the board's URL
 and token, from `--url`, `MATRIXCTL_URL` and `MATRIXCTL_TOKEN`, or from
