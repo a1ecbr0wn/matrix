@@ -440,6 +440,15 @@ stderr after its own output, so scripts and `--json` output are unchanged:
 note: board v0.4.0; matrixctl v0.3.5; update matrixctl
 ```
 
+While a release downloads and installs, the panel shows `UPDATING` (at the night
+brightness inside the night window, and not at all while the display is off). Every
+start-up, including the restart after an update, shows `MATRIX` over the release
+the board runs, or `dev` when it has no `VERSION` file, until the first frame is
+drawn. The splash is dimmed to the lower of `display.brightness` and the night
+brightness, because the time is not known that early; a start-up inside the
+display-off window therefore lights the splash until the first frame turns the
+panel off.
+
 An install replaces the changed files, keeping the old ones under `/previous`,
 writes the new tag to `VERSION` and restarts. The new release then has to run:
 if it fails to start twice, the third power-up puts the old release back and

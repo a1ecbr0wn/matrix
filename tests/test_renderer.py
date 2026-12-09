@@ -343,3 +343,86 @@ def test_a_night_brightness_of_zero_draws_a_black_clock(renderer_module):
     renderer.render(NOW)
     assert _texts(renderer) == ["CLOCK"]
     assert _clock_colour(renderer) == 0
+
+
+# --- messages shown while the main loop is busy
+
+
+def _first_label_colour(group):
+    return next(leaf for leaf in _leaves(group) if isinstance(leaf, FakeLabel)).color
+
+
+def _white_at(brightness):
+    from matrix_apps.core.color_order import panel_color, scale_color
+
+    return panel_color(scale_color(0xFFFFFF, brightness), "RGB")
+
+
+def test_the_splash_is_drawn_in_a_root_group_of_its_own_and_refreshed_once(renderer_module):
+    display = FakeDisplay()
+    renderer_module.draw_splash(display, "small-font", "large-font", "v0.4.1", "RGB", 1.0)
+    assert [leaf.text for leaf in _leaves(display.root_group) if isinstance(leaf, FakeLabel)] == ["MATRIX", "v0.4.1"]
+    assert display.refreshes == 1
+
+
+def test_the_splash_of_a_board_with_no_release_says_dev(renderer_module):
+    display = FakeDisplay()
+    renderer_module.draw_splash(display, "small-font", "large-font", None, "RGB", 1.0)
+    assert [leaf.text for leaf in _leaves(display.root_group) if isinstance(leaf, FakeLabel)][1] == "dev"
+
+
+def test_the_splash_is_dimmed_by_the_brightness_it_is_given(renderer_module):
+    display = FakeDisplay()
+    renderer_module.draw_splash(display, "small-font", "large-font", "v0.4.1", "RGB", 0.5)
+    assert _first_label_colour(display.root_group) == _white_at(0.5)
+
+
+def test_the_renderer_replaces_the_splash_with_its_own_root_group(renderer_module):
+    display = FakeDisplay()
+    renderer_module.draw_splash(display, "small-font", "large-font", "v0.4.1", "RGB", 1.0)
+    splash = display.root_group
+    renderer = renderer_module.Renderer(
+        display, FakeClock(), FakeCycler(FakeApp(AppFrame(icon=None, rows=[ROW_TEXT]))), "small-font", "large-font"
+    )
+    assert display.root_group is renderer.root_group
+    assert display.root_group is not splash
+
+
+def test_a_message_replaces_the_frame_and_the_next_render_draws_the_frame_again(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=None, rows=[ROW_TEXT]))
+    renderer.render(NOW)
+    assert renderer.display.refreshes == 1
+    renderer.show_message([("UPDATING", "large")], NOW)
+    assert _texts(renderer) == ["UPDATING"]
+    assert renderer.display.refreshes == 2
+    renderer.render(NOW)
+    assert _texts(renderer) == ["CLOCK", "ROW"]
+
+
+def test_a_message_is_drawn_at_the_day_brightness_outside_the_night_window(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=None, rows=[]), night=NIGHT_LATER, brightness=0.8)
+    renderer.show_message([("UPDATING", "large")], NOW)
+    assert _first_label_colour(renderer.root_group) == _white_at(0.8)
+
+
+def test_a_message_is_drawn_at_the_night_brightness_inside_the_night_window(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=None, rows=[]), night=NIGHT_AT_NINE, brightness=0.8)
+    renderer.show_message([("UPDATING", "large")], NOW)
+    assert _first_label_colour(renderer.root_group) == _white_at(0.5)
+
+
+def test_a_message_is_not_drawn_while_the_display_is_off(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=None, rows=[ROW_TEXT]), off_start_hour=8, off_end_hour=10)
+    renderer.show_message([("UPDATING", "large")], NOW)  # NOW is 09:00 UTC, inside the off window
+    assert _texts(renderer) == []
+    assert renderer.display.refreshes == 0
+
+
+def test_a_message_shows_a_group_that_the_off_window_had_hidden(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=None, rows=[ROW_TEXT]), off_start_hour=8, off_end_hour=10)
+    renderer.render(NOW)  # inside the off window: the group is hidden
+    assert renderer.root_group.hidden is True
+    later = NOW.replace(hour=11)  # the window has ended by the time the update starts
+    renderer.show_message([("UPDATING", "large")], later)
+    assert renderer.root_group.hidden is False
+    assert _texts(renderer) == ["UPDATING"]

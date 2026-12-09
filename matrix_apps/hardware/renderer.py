@@ -7,7 +7,59 @@ from ..core.schedule import is_display_off, is_night
 from ..core.color_order import panel_color, scale_color
 from ..core.draw_commands import Text, Icon, Grid, EMPTY_FRAME
 from ..core.layout import ICON_AREA_X
+from ..core.message import message_rows, splash_lines
 from ..core.pixel_icons import icon_layer_rows, icon_palette_colors
+
+
+def _text_group(commands, font_small, font_large, to_color, offset_x=0, offset_y=0):
+    """A displayio.Group of Labels for the Text commands, shifted by (offset_x, offset_y); other commands are skipped.
+
+    Labels are anchored top-left, so (x, y) is the glyph cell's top-left. `to_color` turns a "#rrggbb" string into the
+    integer to send to the panel. Any size other than "small" or "large" raises KeyError.
+    """
+    group = displayio.Group()
+    for command in commands:
+        if not isinstance(command, Text):
+            continue
+        font = {"small": font_small, "large": font_large}[command.size]
+        group.append(
+            Label(
+                font,
+                text=command.text,
+                color=to_color(command.color),
+                # Label centres text on y by default (offset by half the font ascent); anchoring the
+                # top-left puts (x, y) at the glyph cell's top-left, as the simulator draws it.
+                anchor_point=(0, 0),
+                anchored_position=(offset_x + command.x, offset_y + command.y),
+            )
+        )
+    return group
+
+
+def draw_message(display, root_group, font_small, font_large, lines, color_mode, brightness):
+    """Replace what `root_group` holds with `lines` (see core.message.message_rows) and refresh `display` once.
+
+    Colours are scaled by `brightness` and put in the panel's channel order `color_mode`. Used for a message shown
+    while the main loop is busy or has not started, so it is drawn and refreshed here and not by Renderer.render.
+    """
+
+    def to_color(hex_color):
+        return panel_color(scale_color(int(hex_color.lstrip("#"), 16), brightness), color_mode)
+
+    while len(root_group) > 0:
+        root_group.pop()
+    root_group.append(_text_group(message_rows(lines), font_small, font_large, to_color))
+    display.refresh()
+
+
+def draw_splash(display, font_small, font_large, release, color_mode, brightness):
+    """Show MATRIX over `release` (or "dev" when None) on `display`, in a root group of its own, and refresh once.
+
+    The Renderer later replaces the root group, so the first frame it draws takes the splash's place.
+    """
+    root_group = displayio.Group()
+    display.root_group = root_group
+    draw_message(display, root_group, font_small, font_large, splash_lines(release), color_mode, brightness)
 
 
 class Renderer:
@@ -18,6 +70,9 @@ class Renderer:
     displayio.Label objects, and Icon commands into cached displayio.TileGrid
     objects (see _icon_tile), and Grid commands into a cached TileGrid (see _grid_tile). This is the only place displayio/adafruit_bitmap_font
     are touched for app content.
+
+    show_message() shows a short message (such as UPDATING) alone on the panel while the main loop is busy, and
+    draw_splash() shows the start-up splash before the Renderer exists.
 
     Colours are sent through core.color_order, so apps design in plain "#rrggbb" and the panel's channel
     order (color_mode) is applied here. Fully blanks the panel while the display shutdown window is active.
@@ -178,23 +233,25 @@ class Renderer:
         any size other than "small" or "large" raises KeyError. Other command types are skipped, including
         Icon and Grid commands, which are drawn by _icon_tile and _grid_tile instead.
         """
-        group = displayio.Group()
-        for command in commands:
-            if not isinstance(command, Text):
-                continue
-            font = {"small": self.font_small, "large": self.font_large}[command.size]
-            group.append(
-                Label(
-                    font,
-                    text=command.text,
-                    color=self._parse_color(command.color),
-                    # Label centres text on y by default (offset by half the font ascent); anchoring the
-                    # top-left puts (x, y) at the glyph cell's top-left, as the simulator draws it.
-                    anchor_point=(0, 0),
-                    anchored_position=(offset_x + command.x, offset_y + command.y),
-                )
-            )
-        return group
+        return _text_group(commands, self.font_small, self.font_large, self._parse_color, offset_x, offset_y)
+
+    def show_message(self, lines, now):
+        """Show `lines`, a list of (text, size) pairs, alone on the panel at once, and refresh it.
+
+        Used while the main loop is busy, so the panel says what is happening instead of holding a stale frame. now is
+        the timezone-aware time that decides the brightness and the off window. The message is drawn at the night
+        brightness inside the night window and at the day brightness otherwise, and is not drawn at all while the
+        display is off, so a dark panel stays dark. Otherwise the root group is un-hidden, as render() may have hidden
+        it in an earlier off window, and the next render() draws its normal frame over the message.
+        """
+        tz_name = self.local_clock_app.tz_name
+        if is_display_off(now, self.off_start_hour, self.off_end_hour, tz_name):
+            return
+        brightness = self.night[2] if is_night(now, self.night, tz_name) else self.day_brightness
+        self.root_group.hidden = False  # render() hid the group in the off window, which may have ended since
+        draw_message(
+            self.display, self.root_group, self.font_small, self.font_large, lines, self.color_mode, brightness
+        )
 
     def _indicator_dots(self, now):
         active = self.app_cycler.active_apps(now)

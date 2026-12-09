@@ -20,12 +20,13 @@ from matrix_apps.core.state import AppCycler
 from matrix_apps.apps.base import apply_schedule
 from matrix_apps.core.color_order import check_brightness, check_color_mode
 from matrix_apps.core.display_settings import settings_lines
+from matrix_apps.core.message import UPDATING
 from matrix_apps.core.schedule import check_night
 from matrix_apps.core import update_files
 from matrix_apps.core.updater import DEFAULT_REPO, Updater
 from matrix_apps.hardware.display_setup import build_display
 from matrix_apps.hardware.network import connect_wifi, get_requests_session, get_socket_pool, sync_ntp
-from matrix_apps.hardware.renderer import Renderer
+from matrix_apps.hardware.renderer import Renderer, draw_splash
 from matrix_apps.hardware.updater_io import BoardUpdateIO
 from matrix_apps.hardware.control_api import build_control_api, poll_safely, start_api
 from matrix_apps.hardware.discovery import start_mdns
@@ -57,16 +58,20 @@ def build_app_list(config):
 
 
 def main():
-    """Run the board: start Wi-Fi, NTP, the apps and the display, then loop forever.
+    """Run the board: start the display, Wi-Fi, NTP and the apps, then loop forever.
 
-    Display settings are checked before Wi-Fi is started, so a bad one raises ValueError at start-up. The control API
+    Display settings are checked before anything else, so a bad one raises ValueError at start-up. The display and the
+    fonts then come up before Wi-Fi, and a splash of MATRIX over the release in VERSION ("dev" when there is none) is
+    drawn until the first frame of the loop replaces it; a splash that cannot be drawn is logged and skipped. The
+    dimmer of the day and night brightnesses is used for it, as the time is not yet known. The control API
     is served on its port and advertised over mDNS only when build_control_api returns a server and start_api succeeds;
     otherwise it stays off and the board runs without it.
 
     The Updater (matrix_apps.core.updater) is stepped on every pass of the loop. It installs a newer release when one
-    is due, and the board then restarts. A release installed by an earlier run is confirmed once the board has run
-    for CONFIRM_AFTER_SECONDS (60 s) with Wi-Fi up and its apps built, which clears its pending mark; the confirmation
-    waits while the flash belongs to a computer over USB. Each pass of the loop serves pending requests with
+    is due, showing UPDATING on the panel (unless the display is off) before it starts, and the board then restarts.
+    A release installed by an earlier run is confirmed once the board has run for CONFIRM_AFTER_SECONDS (60 s) with
+    Wi-Fi up and its apps built, which clears its pending mark; the confirmation waits while the flash belongs to a
+    computer over USB. Each pass of the loop serves pending requests with
     poll_safely, reloads the board if a request asked for it, updates and renders the apps, and every 30 s logs frame
     timing and memory use. Does not return.
     """
@@ -82,14 +87,28 @@ def main():
     ):
         log(line)
 
+    # The display comes up before Wi-Fi so that every start-up, including the restart after an update, shows what is
+    # starting. The dimmer of the two brightnesses is used because the time is not known yet.
+    font_small = bitmap_font.load_font("/fonts/3x5.bdf")
+    font_large = bitmap_font.load_font("/fonts/5x7.bdf")
+    display = build_display()
+    try:
+        draw_splash(
+            display,
+            font_small,
+            font_large,
+            update_files.read_text("", update_files.VERSION),
+            color_mode,
+            min(brightness, night[2]) if night else brightness,
+        )
+    except (OSError, ValueError, RuntimeError, MemoryError, KeyError, TypeError, AttributeError) as error:
+        log(f"display: could not draw the start-up splash: {error}")  # the board starts without it
+
     ssid = os.getenv("CIRCUITPY_WIFI_SSID")
     connect_wifi(ssid, os.getenv("CIRCUITPY_WIFI_PASSWORD"), hostname_of(config))
     log(f"wifi: connected to {ssid}, {os_getenv_ip()}")
     sync_ntp()
     log(f"ntp: synced, UTC {now_utc().isoformat()}")
-
-    font_small = bitmap_font.load_font("/fonts/3x5.bdf")
-    font_large = bitmap_font.load_font("/fonts/5x7.bdf")
 
     local_clock_config = load_local_clock(config)
     local_clock_app = LocalClockApp(local_clock_config.tz, local_clock_config.label)
@@ -99,7 +118,6 @@ def main():
         app_list, default_interval=int(display_config.get("app_cycle_interval", 10)), tz_name=local_clock_config.tz
     )
 
-    display = build_display()
     renderer = Renderer(
         display,
         local_clock_app,
@@ -121,6 +139,7 @@ def main():
         update_config.get("repo", DEFAULT_REPO),
         writable=lambda: not storage.getmount("/").readonly,
         reset=microcontroller.reset,
+        announce=lambda: renderer.show_message(UPDATING, now_utc()),
     )
     updater = Updater(
         update_io,

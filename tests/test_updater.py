@@ -182,6 +182,7 @@ class FakeIO:
         self.local = {}
         self.calls = []
         self.fail_on = None
+        self.announce_error = None
 
     def can_write(self):
         return self.writable
@@ -200,6 +201,11 @@ class FakeIO:
         if self.fail_on == "latest":
             raise UpdateError("network down")
         return self.latest
+
+    def announce(self):
+        self.calls.append("announce")
+        if self.announce_error:
+            raise self.announce_error
 
     def fetch_manifest(self, tag):
         self.calls.append(f"manifest {tag}")
@@ -248,7 +254,7 @@ def test_inside_the_window_a_newer_release_is_fetched_installed_and_the_board_re
     io = FakeIO()
     updater = _updater(io, clock)
     updater.step(_utc(3))
-    assert io.calls[:2] == ["latest", "manifest v0.2.0"]
+    assert io.calls[:3] == ["latest", "manifest v0.2.0", "announce"]
     assert io.calls[-2:] == ["install v0.2.0 3", "restart"]
     assert updater.status()["latest"] == "v0.2.0"
 
@@ -477,4 +483,69 @@ def test_an_apply_that_is_waiting_is_not_turned_into_a_check_by_a_later_request(
     updater.request("apply")
     updater.request("check")
     updater.step(_utc(3))
+    assert io.calls[-1] == "restart"
+
+
+def test_an_install_is_announced_once_after_the_manifest_is_accepted_and_before_any_download(clock):
+    io = FakeIO()
+    _updater(io, clock).step(_utc(3))
+    assert io.calls[:3] == ["latest", "manifest v0.2.0", "announce"]
+    assert io.calls.count("announce") == 1
+
+
+@pytest.mark.parametrize(
+    "io",
+    [
+        FakeIO(current="v0.2.0", latest="v0.2.0"),  # up to date
+        FakeIO(current="v0.3.0", latest="v0.2.0"),  # the board is newer
+        FakeIO(rejected="v0.2.0"),  # the release was rejected
+    ],
+)
+def test_nothing_is_announced_when_nothing_will_be_installed(clock, io):
+    _updater(io, clock).step(_utc(3))
+    assert "announce" not in io.calls
+
+
+def test_a_requested_check_does_not_announce(clock):
+    io = FakeIO()
+    updater = _updater(io, clock)
+    updater.request("check")
+    updater.step(_utc(3))
+    assert io.calls == ["latest"]
+
+
+def test_nothing_is_announced_when_an_update_is_blocked(clock):
+    io = FakeIO(writable=False)
+    _updater(io, clock).step(_utc(3))
+    assert io.calls == []
+
+
+def test_a_message_that_cannot_be_shown_does_not_stop_the_install(clock):
+    io = FakeIO()
+    io.announce_error = RuntimeError("display busy")
+    updater = _updater(io, clock)
+    updater.step(_utc(3))
+    assert io.calls[-1] == "restart"
+    assert updater.status()["ok"] is True
+
+
+def test_a_release_whose_manifest_is_refused_is_not_announced(clock):
+    io = FakeIO(manifest=_manifest("v0.9.9"))  # a manifest for another tag than the latest release
+    updater = _updater(io, clock)
+    updater.step(_utc(3))
+    assert "announce" not in io.calls
+    assert updater.status()["ok"] is False
+
+
+def test_a_release_that_needs_a_newer_circuitpython_is_not_announced(clock):
+    io = FakeIO(manifest=_manifest(requirement=">=99.0"))
+    _updater(io, clock).step(_utc(3))
+    assert "announce" not in io.calls
+
+
+@pytest.mark.parametrize("error", [KeyError("size"), TypeError("x"), AttributeError("x"), IndexError("x")])
+def test_any_failure_to_show_the_message_leaves_the_install_to_go_on(clock, error):
+    io = FakeIO()
+    io.announce_error = error
+    _updater(io, clock).step(_utc(3))
     assert io.calls[-1] == "restart"

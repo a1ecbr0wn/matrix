@@ -123,10 +123,10 @@ class Updater:
     """Checks for a new release and installs it, one step() at a time from the main loop.
 
     The board's side of the work (network, files, restart) is done by `io`, which provides can_write(),
-    current_version(), rejected_version(), pending_version(), latest_tag(), fetch_manifest(tag), local_sha256(path),
-    download(tag, entry), install(tag, manifest, entries), discard_staging() and restart(); the io raises
-    UpdateError, OSError or ValueError for a failure. Nothing here touches the board, so the rules are tested on
-    a computer.
+    current_version(), rejected_version(), pending_version(), latest_tag(), announce(), fetch_manifest(tag),
+    local_sha256(path), download(tag, entry), install(tag, manifest, entries), discard_staging() and restart();
+    the io raises UpdateError, OSError or ValueError for a failure. Nothing here touches the board, so the rules are
+    tested on a computer.
 
     Automatically, an update is looked for once an interval, only when the board knows its version, and only inside
     the night window (see in_update_window). A newer release found this way is fetched, verified and installed, and
@@ -237,8 +237,27 @@ class Updater:
         self._ok = ok
         log(f"update: {text}")
 
+    def _announce(self):
+        """Tell the io that an install is starting, so that it can show the owner; a failure to show it is logged and
+        never stops the install. Called once the manifest is accepted, so a release that will not install is not
+        announced."""
+        try:
+            self.io.announce()
+        except (
+            OSError,
+            ValueError,
+            RuntimeError,
+            MemoryError,
+            KeyError,
+            TypeError,
+            AttributeError,
+            IndexError,
+        ) as error:
+            log(f"update: could not show the update message: {error}")
+
     def _attempt(self, apply):
-        """Look at the latest release and, when apply is true and it is newer, install it and restart."""
+        """Look at the latest release and, when apply is true and it is newer, check its manifest, announce the install
+        through the io, then download the changed files, install them and restart."""
         tag = self.io.latest_tag()
         parse_version(tag)
         self._latest = tag
@@ -258,6 +277,7 @@ class Updater:
         if not meets_requirement(manifest["circuitpython"], self.running):
             running = ".".join(str(part) for part in self.running)
             raise ValueError(f"{tag} needs CircuitPython {manifest['circuitpython']}, this board runs {running}")
+        self._announce()
         entries = changed_files(manifest, self.io.local_sha256)
         try:
             for entry in entries:

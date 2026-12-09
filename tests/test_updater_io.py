@@ -200,3 +200,14 @@ def test_the_response_is_closed_after_a_download_whether_or_not_it_is_kept(root)
     with pytest.raises(UpdateError):
         io.download("v0.2.0", _entry("b.py", b"abc"))
     assert good.closed and bad.closed
+
+
+def test_announce_calls_what_the_board_gave_it(root):
+    shown = []
+    io = BoardUpdateIO(Session({}), REPO, root=root, announce=lambda: shown.append("updating"))
+    io.announce()
+    assert shown == ["updating"]
+
+
+def test_announce_does_nothing_by_default(root):
+    BoardUpdateIO(Session({}), REPO, root=root).announce()
