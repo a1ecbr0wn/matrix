@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 from datetime import timezone as dt_timezone
 
-from matrix_apps.apps.train_status import TrainStatusApp
+from matrix_apps.apps.uk_train_status import UkTrainStatusApp
 from matrix_apps.core.draw_commands import AppFrame, Icon, Text
 
 BOARD_URL = "https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS/api/20220120/GetDepartureBoard/%s"
@@ -46,19 +46,19 @@ def _board(*etds):
 
 
 def test_render_before_first_update_shows_no_data_placeholder():
-    app = TrainStatusApp("key", "VIC", "BMS")
+    app = UkTrainStatusApp("key", "VIC", "BMS")
     assert app.render(NOW) == NO_DATA_FRAME
 
 
 def test_update_with_no_session_leaves_placeholder():
-    app = TrainStatusApp("key", "VIC", "BMS")
+    app = UkTrainStatusApp("key", "VIC", "BMS")
     app.update(NOW, session=None)
     assert app.render(NOW) == NO_DATA_FRAME
 
 
 def test_all_on_time_is_good():
     session = FakeSession([_board("On time", "On time")])
-    app = TrainStatusApp("key", "VIC", "BMS")
+    app = UkTrainStatusApp("key", "VIC", "BMS")
     app.update(NOW, session)
     assert app.status == "GOOD"
     assert session.calls == [BOARD_URL % "VIC" + "?filterCrs=BMS&filterType=to&numRows=5"]
@@ -66,7 +66,7 @@ def test_all_on_time_is_good():
 
 def test_the_api_key_is_sent_in_the_x_apikey_header_not_the_url():
     session = FakeSession([_board("On time")])
-    app = TrainStatusApp("secret-key", "VIC", "BMS")
+    app = UkTrainStatusApp("secret-key", "VIC", "BMS")
     app.update(NOW, session)
     assert session.headers == [{"x-apikey": "secret-key"}]
     assert "secret-key" not in session.calls[0]
@@ -74,28 +74,28 @@ def test_the_api_key_is_sent_in_the_x_apikey_header_not_the_url():
 
 def test_update_without_api_key_sends_no_header():
     session = FakeSession([_board("On time")])
-    app = TrainStatusApp(None, "VIC", "BMS")
+    app = UkTrainStatusApp(None, "VIC", "BMS")
     app.update(NOW, session)
     assert session.headers == [{}]
 
 
 def test_delayed_service_is_minor():
     session = FakeSession([_board("On time", "14:40")])
-    app = TrainStatusApp("key", "VIC", "BMS")
+    app = UkTrainStatusApp("key", "VIC", "BMS")
     app.update(NOW, session)
     assert app.status == "MINOR"
 
 
 def test_cancelled_service_is_severe():
     session = FakeSession([_board("On time", "Cancelled")])
-    app = TrainStatusApp("key", "VIC", "BMS")
+    app = UkTrainStatusApp("key", "VIC", "BMS")
     app.update(NOW, session)
     assert app.status == "SEVERE"
 
 
 def test_no_scheduled_services_shows_placeholder():
     session = FakeSession([{"trainServices": []}])
-    app = TrainStatusApp("key", "VIC", "BMS")
+    app = UkTrainStatusApp("key", "VIC", "BMS")
     app.update(NOW, session)
     assert app.status is None
     assert app.render(NOW) == NO_DATA_FRAME
@@ -103,7 +103,7 @@ def test_no_scheduled_services_shows_placeholder():
 
 def test_missing_train_services_key_shows_placeholder():
     session = FakeSession([{}])
-    app = TrainStatusApp("key", "VIC", "BMS")
+    app = UkTrainStatusApp("key", "VIC", "BMS")
     app.update(NOW, session)
     assert app.status is None
     assert app.render(NOW) == NO_DATA_FRAME
@@ -111,7 +111,7 @@ def test_missing_train_services_key_shows_placeholder():
 
 def test_render_returns_route_and_status():
     session = FakeSession([_board("On time")])
-    app = TrainStatusApp("key", "VIC", "BMS")
+    app = UkTrainStatusApp("key", "VIC", "BMS")
     app.update(NOW, session)
     assert app.render(NOW) == AppFrame(
         icon=TRAIN_ICON,
@@ -124,7 +124,7 @@ def test_render_returns_route_and_status():
 
 def test_second_update_within_refresh_interval_does_not_refetch():
     session = FakeSession([_board("On time")])
-    app = TrainStatusApp("key", "VIC", "BMS")
+    app = UkTrainStatusApp("key", "VIC", "BMS")
     app.update(NOW, session)
     app.update(NOW + timedelta(seconds=5), session)
     assert len(session.calls) == 1
@@ -132,7 +132,7 @@ def test_second_update_within_refresh_interval_does_not_refetch():
 
 def test_update_after_refresh_interval_refetches():
     session = FakeSession([_board("On time"), _board("On time")])
-    app = TrainStatusApp("key", "VIC", "BMS")
+    app = UkTrainStatusApp("key", "VIC", "BMS")
     app.update(NOW, session)
     app.update(NOW + timedelta(seconds=31), session)
     assert len(session.calls) == 2
@@ -140,7 +140,7 @@ def test_update_after_refresh_interval_refetches():
 
 def test_request_failure_keeps_previous_status():
     session = FakeSession([_board("On time"), ConnectionError("network down")])
-    app = TrainStatusApp("key", "VIC", "BMS")
+    app = UkTrainStatusApp("key", "VIC", "BMS")
     app.update(NOW, session)
     app.update(NOW + timedelta(seconds=31), session)
     assert app.status == "GOOD"
@@ -148,6 +148,6 @@ def test_request_failure_keeps_previous_status():
 
 def test_first_request_failure_keeps_placeholder():
     session = FakeSession([ConnectionError("network down")])
-    app = TrainStatusApp("key", "VIC", "BMS")
+    app = UkTrainStatusApp("key", "VIC", "BMS")
     app.update(NOW, session)
     assert app.render(NOW) == NO_DATA_FRAME

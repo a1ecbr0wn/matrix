@@ -178,21 +178,21 @@ the start of the platform name (`eastbound`, `westbound`, `northbound`,
 row (default: the first three letters of the line). Uses TfL; `api_keys.tfl`
 optional. Refreshes every 30 seconds.
 
-### train_status
+### uk_train_status
 
 Whether National Rail services between two stations are running well, shown as
 GOOD, MINOR or SEVERE (a cancelled service is SEVERE, a delayed one MINOR), from
 the next departures.
 
 ```json
-{"type": "train_status", "from_station": "VIC", "to_station": "BMS"}
+{"type": "uk_train_status", "from_station": "VIC", "to_station": "BMS"}
 ```
 
 Both are three-letter station codes. Uses National Rail's Live Departure Board
 on the Rail Data Marketplace; `api_keys.national_rail` is required and is sent in
 the `x-apikey` header. Refreshes every 30 seconds. (This app was called `trains`.)
 
-### train_station
+### uk_train_station
 
 The next trains leaving one station, counted down like the bus and Underground
 apps: the soonest large on the first row as the minutes to it and its
@@ -203,11 +203,11 @@ white when the train is on time, amber when it differs from the timetable, and
 a cancelled train shows `CANC` in red.
 
 ```json
-{"type": "train_station", "station": "WIM", "to_station": "WAT"}
+{"type": "uk_train_station", "station": "WIM", "to_station": "WAT"}
 ```
 
 `station` is a three-letter station code, and `to_station`, optional, keeps only
-trains calling at that station. Uses the same service and key as `train_status`.
+trains calling at that station. Uses the same service and key as `uk_train_status`.
 Refreshes every 30 seconds.
 
 ### football

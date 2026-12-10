@@ -3,11 +3,11 @@ from datetime import timezone as dt_timezone
 
 import pytest
 
-from matrix_apps.apps.train_station import (
+from matrix_apps.apps.uk_train_station import (
     CANCELLED_COLOR,
     LATE_COLOR,
     ON_TIME_COLOR,
-    TrainStationApp,
+    UkTrainStationApp,
     _minute_of_day,
     minutes_until,
 )
@@ -57,7 +57,7 @@ def _board(*services):
 
 
 def _app(to_station=None, api_key="key"):
-    return TrainStationApp(api_key, "WIM", to_station)
+    return UkTrainStationApp(api_key, "WIM", to_station)
 
 
 def _updated(*services, to_station=None):
@@ -71,8 +71,8 @@ def _rows(app):
 
 
 def test_the_name_has_the_station_and_the_destination_when_there_is_one():
-    assert _app().name == "train_station_WIM"
-    assert _app("WAT").name == "train_station_WIM_WAT"
+    assert _app().name == "uk_train_station_WIM"
+    assert _app("WAT").name == "uk_train_station_WIM_WAT"
 
 
 def test_render_before_first_update_shows_no_data_placeholder():

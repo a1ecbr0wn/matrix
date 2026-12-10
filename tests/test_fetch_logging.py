@@ -5,9 +5,9 @@ import pytest
 
 from matrix_apps.apps.bus import BusApp
 from matrix_apps.apps.football import FootballApp
-from matrix_apps.apps.train_status import TrainStatusApp
 from matrix_apps.apps.tube_station import TubeStationApp
 from matrix_apps.apps.tube_status import TubeStatusApp
+from matrix_apps.apps.uk_train_status import UkTrainStatusApp
 from matrix_apps.apps.weather import WeatherApp
 
 NOW = datetime(2024, 1, 1, 9, 0, 0, tzinfo=dt_timezone.utc)
@@ -38,10 +38,10 @@ APPS = [
         "weather_London,UK",
     ),
     (
-        "train_status",
-        lambda: TrainStatusApp(SECRET, "VIC", "BMS"),
+        "uk_train_status",
+        lambda: UkTrainStatusApp(SECRET, "VIC", "BMS"),
         {"trainServices": [{"std": "14:32", "etd": "On time"}]},
-        "train_status_VIC_BMS",
+        "uk_train_status_VIC_BMS",
     ),
     (
         "tube_status",

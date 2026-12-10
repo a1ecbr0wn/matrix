@@ -5,7 +5,7 @@ from ..core.log import FetchReport
 from ..core.marquee import NoDataMarquee, ScrollingRow
 from ..core.pixel_icons import centered_icon
 from .base import App
-from .train_status import NO_DATA_TEXT, REFRESH_INTERVAL, board_request
+from .uk_train_status import NO_DATA_TEXT, REFRESH_INTERVAL, board_request
 
 # The soonest train and up to two later ones are shown; the second row of later times then always fits the strip.
 KEPT_TRAINS = 3
@@ -83,7 +83,7 @@ def _train(service):
     return estimate, ("on time" if expected == scheduled else "late"), destination
 
 
-class TrainStationApp(App):
+class UkTrainStationApp(App):
     """National Rail departures from one station: the minutes to the soonest train with its destination, and to the
     next two, optionally only trains calling at one other station."""
 
@@ -95,7 +95,7 @@ class TrainStationApp(App):
         `api_key` is the Rail Data Marketplace key for the Live Departure Board. With `to_station`, a code such as
         WAT, only trains calling there are shown. The app is named after both.
         """
-        self.name = f"train_station_{station}" if to_station is None else f"train_station_{station}_{to_station}"
+        self.name = f"uk_train_station_{station}" if to_station is None else f"uk_train_station_{station}_{to_station}"
         self.api_key = api_key
         self.station = station
         self.to_station = to_station

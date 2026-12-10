@@ -44,7 +44,7 @@ def _bucket_from_services(services):
     return "GOOD"
 
 
-class TrainStatusApp(App):
+class UkTrainStatusApp(App):
     """National Rail service status between two stations, bucketed to
     GOOD/MINOR/SEVERE from the next scheduled departures (from National Rail's
     Live Departure Board on the Rail Data Marketplace) — not verbatim disruption text."""
@@ -56,7 +56,7 @@ class TrainStatusApp(App):
 
         `api_key` is the Rail Data Marketplace key for the Live Departure Board.
         """
-        self.name = f"train_status_{from_station}_{to_station}"
+        self.name = f"uk_train_status_{from_station}_{to_station}"
         self.api_key = api_key
         self.from_station = from_station
         self.to_station = to_station

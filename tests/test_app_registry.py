@@ -4,10 +4,10 @@ from matrix_apps.apps.base import apply_schedule
 from matrix_apps.apps.bus import BusApp
 from matrix_apps.apps.countdown import CountdownApp
 from matrix_apps.apps.football import FootballApp
-from matrix_apps.apps.train_station import TrainStationApp
-from matrix_apps.apps.train_status import TrainStatusApp
 from matrix_apps.apps.tube_station import TubeStationApp
 from matrix_apps.apps.tube_status import TubeStatusApp
+from matrix_apps.apps.uk_train_station import UkTrainStationApp
+from matrix_apps.apps.uk_train_status import UkTrainStatusApp
 from matrix_apps.apps.weather import WeatherApp
 from matrix_apps.apps.wifi_qr import WifiQrApp
 from matrix_apps.apps.world_clock import WorldClockApp
@@ -47,9 +47,9 @@ def test_build_weather():
     assert app.location == "London,UK"
 
 
-def test_build_train_status():
-    app = build_app({"type": "train_status", "from_station": "VIC", "to_station": "BMS"}, API_KEYS)
-    assert isinstance(app, TrainStatusApp)
+def test_build_uk_train_status():
+    app = build_app({"type": "uk_train_status", "from_station": "VIC", "to_station": "BMS"}, API_KEYS)
+    assert isinstance(app, UkTrainStatusApp)
     assert app.api_key == "nr-key"
     assert app.from_station == "VIC"
     assert app.to_station == "BMS"
@@ -126,21 +126,27 @@ def test_the_old_trains_type_is_no_longer_accepted():
         build_app({"type": "trains", "from_station": "VIC", "to_station": "BMS"}, API_KEYS)
 
 
-def test_build_train_station():
-    app = build_app({"type": "train_station", "station": "WIM"}, API_KEYS)
-    assert isinstance(app, TrainStationApp)
+@pytest.mark.parametrize("old_type", ["train_status", "train_station"])
+def test_the_types_before_the_uk_prefix_are_no_longer_accepted(old_type):
+    with pytest.raises(ValueError, match="Unknown app type"):
+        build_app({"type": old_type, "from_station": "VIC", "to_station": "BMS", "station": "VIC"}, API_KEYS)
+
+
+def test_build_uk_train_station():
+    app = build_app({"type": "uk_train_station", "station": "WIM"}, API_KEYS)
+    assert isinstance(app, UkTrainStationApp)
     assert app.api_key == "nr-key"
     assert (app.station, app.to_station) == ("WIM", None)
 
 
-def test_build_train_station_takes_a_destination():
-    app = build_app({"type": "train_station", "station": "WIM", "to_station": "WAT"}, API_KEYS)
+def test_build_uk_train_station_takes_a_destination():
+    app = build_app({"type": "uk_train_station", "station": "WIM", "to_station": "WAT"}, API_KEYS)
     assert app.to_station == "WAT"
 
 
-def test_train_station_requires_a_station():
+def test_uk_train_station_requires_a_station():
     with pytest.raises(KeyError):
-        build_app({"type": "train_station", "to_station": "WAT"}, API_KEYS)
+        build_app({"type": "uk_train_station", "to_station": "WAT"}, API_KEYS)
 
 
 def test_unknown_type_raises_clearly():
