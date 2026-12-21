@@ -1,0 +1,39 @@
+- title: matrix
+  url: /
+  icon: "fa-regular fa-house"
+
+- title: Install
+  url: /install
+  icon: "fa-solid fa-download"
+
+- title: Configuration
+  url: /configuration
+  icon: "fa-solid fa-gear"
+
+- title: Apps
+  url: /apps
+  icon: "fa-solid fa-table-cells-large"
+
+- title: CLI
+  url: /cli
+  icon: "fa-solid fa-terminal"
+
+- title: Remote control
+  url: /remote-control
+  icon: "fa-solid fa-tower-broadcast"
+
+- title: Security
+  url: /security
+  icon: "fa-solid fa-shield-halved"
+
+- title: Issues
+  url: /issues
+  icon: "fa-solid fa-exclamation-triangle"
+
+- title: Contribute
+  url: /contribute
+  icon: "fa-solid fa-code-pull-request"
+
+- title: Disclaimer
+  url: /disclaimer
+  icon: "fa-solid fa-hand"
