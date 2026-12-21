@@ -36,8 +36,11 @@ def _text_group(commands, font_small, font_large, to_color, offset_x=0, offset_y
     return group
 
 
-def draw_message(display, root_group, font_small, font_large, lines, color_mode, brightness):
+def draw_message(display, root_group, font_small, font_large, lines, color_mode, brightness, status=None):
     """Replace what `root_group` holds with `lines` (see core.message.message_rows) and refresh `display` once.
+
+    `status`, when given, is a Text command (see core.message.status_row) drawn with the lines but outside their
+    centred block.
 
     Colours are scaled by `brightness` and put in the panel's channel order `color_mode`. Used for a message shown
     while the main loop is busy or has not started, so it is drawn and refreshed here and not by Renderer.render.
@@ -48,18 +51,21 @@ def draw_message(display, root_group, font_small, font_large, lines, color_mode,
 
     while len(root_group) > 0:
         root_group.pop()
-    root_group.append(_text_group(message_rows(lines), font_small, font_large, to_color))
+    rows = message_rows(lines) + ([status] if status is not None else [])
+    root_group.append(_text_group(rows, font_small, font_large, to_color))
     display.refresh()
 
 
-def draw_splash(display, font_small, font_large, release, color_mode, brightness):
+def draw_splash(display, font_small, font_large, release, color_mode, brightness, status=None):
     """Show MATRIX over `release` (or "dev" when None) on `display`, in a root group of its own, and refresh once.
+
+    `status`, when given, is a Text command (see core.message.status_row) drawn on the bottom row of the splash.
 
     The Renderer later replaces the root group, so the first frame it draws takes the splash's place.
     """
     root_group = displayio.Group()
     display.root_group = root_group
-    draw_message(display, root_group, font_small, font_large, splash_lines(release), color_mode, brightness)
+    draw_message(display, root_group, font_small, font_large, splash_lines(release), color_mode, brightness, status)
 
 
 class Renderer:

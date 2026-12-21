@@ -3,7 +3,7 @@
 import pytest
 
 from matrix_apps.core.draw_commands import Text
-from matrix_apps.core.message import FIRST_COLOR, OTHER_COLOR, UPDATING, message_rows, splash_lines
+from matrix_apps.core.message import FIRST_COLOR, OTHER_COLOR, UPDATING, message_rows, splash_lines, status_row
 
 
 def test_the_splash_is_matrix_over_the_release():
@@ -36,3 +36,20 @@ def test_a_row_wider_than_the_panel_starts_at_the_left_edge():
 def test_an_unknown_size_is_refused():
     with pytest.raises(KeyError):
         message_rows([("x", "huge")])
+
+
+@pytest.mark.parametrize("text", ["no wifi", "no ip address", "no internet"])
+def test_a_status_row_is_small_grey_centred_and_on_the_bottom_edge(text):
+    row = status_row(text)
+    # Each character takes 4 pixels, as the width of the panel is centred on text_pixel_width.
+    assert row == Text(x=(64 - len(text) * 4) // 2, y=27, text=text, color=OTHER_COLOR, size="small")
+    assert row.y + 5 == 32
+
+
+@pytest.mark.parametrize("text", ["no wifi", "no ip address", "no internet"])
+def test_a_status_row_is_below_the_splash_block_and_inside_the_panel(text):
+    splash_bottom = max(row.y + (7 if row.size == "large" else 5) for row in message_rows(splash_lines("v0.4.1")))
+    row = status_row(text)
+    assert row.y >= splash_bottom
+    assert row.x >= 0
+    assert row.x + len(text) * 4 <= 64

@@ -17,6 +17,25 @@ def connect_wifi(ssid, password, hostname=None):
     wifi.radio.connect(ssid, password)
 
 
+def join_wifi(ssid, password, hostname=None):
+    """Join the network unless the radio is already on it and has an address, so a retry after a failed sync goes
+    straight to the sync, while a radio that joined but got no address is joined again.
+
+    Raises ConnectionError when the join fails, and TypeError when `ssid` is None (not set in settings.toml).
+    """
+    if wifi.radio.connected and board_address() is not None:
+        return
+    connect_wifi(ssid, password, hostname)
+
+
+def board_address():
+    """The board's IPv4 address, or None when it has none (the radio reports none or 0.0.0.0 before DHCP answers)."""
+    address = wifi.radio.ipv4_address
+    if address is None or str(address) == "0.0.0.0":
+        return None
+    return address
+
+
 def get_socket_pool():
     """Returns a new socketpool.SocketPool on the Wi-Fi radio."""
     return socketpool.SocketPool(wifi.radio)

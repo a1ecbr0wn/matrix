@@ -243,6 +243,11 @@ over the network with `matrixctl` instead.
   not be read at power-up); fix that and power-cycle the board
 - Wi-Fi never connects: 5 GHz-only network, or a wrong SSID or password in
   `settings.toml`
+- Splash shows `no wifi`, `no ip address` or `no internet` at the bottom: `no
+  wifi` means the board cannot join the network, `no ip address` that it joined
+  but has no address yet, and `no internet` that the clock could not be synced.
+  The board retries Wi-Fi and the clock sync every 20 seconds until both work, so
+  wait; if it stays, check the points above
 
 ## Developing without a board
 
