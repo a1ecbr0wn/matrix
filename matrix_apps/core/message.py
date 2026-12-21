@@ -30,3 +30,18 @@ def message_rows(lines):
         rows.append(Text(x=centered_x(text, size, MATRIX_WIDTH), y=y, text=text, color=color, size=size))
         y += _HEIGHT[size] + _GAP
     return rows
+
+
+def status_row(text):
+    """The Text command for one small row of `text` on the panel's bottom edge, centred and grey.
+
+    Drawn with a message such as the splash and not as part of its centred block, so adding it does not move the
+    rows above it. Text wider than the panel starts at the left edge.
+    """
+    return Text(
+        x=centered_x(text, "small", MATRIX_WIDTH),
+        y=MATRIX_HEIGHT - _HEIGHT["small"],
+        text=text,
+        color=OTHER_COLOR,
+        size="small",
+    )

@@ -384,6 +384,28 @@ def test_the_splash_is_dimmed_by_the_brightness_it_is_given(renderer_module):
     assert _first_label_colour(display.root_group) == _white_at(0.5)
 
 
+def test_the_splash_draws_a_status_row_beside_its_own_rows(renderer_module):
+    from matrix_apps.core.message import status_row
+
+    display = FakeDisplay()
+    renderer_module.draw_splash(display, "small-font", "large-font", "v0.4.1", "RGB", 1.0, status_row("no wifi"))
+    texts = [leaf.text for leaf in _leaves(display.root_group) if isinstance(leaf, FakeLabel)]
+    assert texts == ["MATRIX", "v0.4.1", "no wifi"]
+    assert display.refreshes == 1
+
+
+def test_the_status_row_does_not_move_the_splash_rows(renderer_module):
+    from matrix_apps.core.message import status_row
+
+    plain, with_status = FakeDisplay(), FakeDisplay()
+    renderer_module.draw_splash(plain, "small-font", "large-font", "v0.4.1", "RGB", 1.0)
+    renderer_module.draw_splash(with_status, "small-font", "large-font", "v0.4.1", "RGB", 1.0, status_row("no wifi"))
+    labels = lambda display: [leaf for leaf in _leaves(display.root_group) if isinstance(leaf, FakeLabel)]
+    assert [(leaf.text, leaf.anchored_position) for leaf in labels(with_status)[:2]] == [
+        (leaf.text, leaf.anchored_position) for leaf in labels(plain)
+    ]
+
+
 def test_the_renderer_replaces_the_splash_with_its_own_root_group(renderer_module):
     display = FakeDisplay()
     renderer_module.draw_splash(display, "small-font", "large-font", "v0.4.1", "RGB", 1.0)

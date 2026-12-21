@@ -15,6 +15,8 @@ from matrix_apps.core.config_validation import validate_config
 from matrix_apps.core.clock import now_utc
 from matrix_apps.core.clock_config import load_local_clock
 from matrix_apps.core.log import log
+from matrix_apps.core.message import status_row
+from matrix_apps.core.network_start import NetworkStart
 from matrix_apps.core.app_registry import build_app
 from matrix_apps.core.state import AppCycler
 from matrix_apps.apps.base import apply_schedule
@@ -25,7 +27,13 @@ from matrix_apps.core.schedule import check_night
 from matrix_apps.core import update_files
 from matrix_apps.core.updater import DEFAULT_REPO, Updater
 from matrix_apps.hardware.display_setup import build_display
-from matrix_apps.hardware.network import connect_wifi, get_requests_session, get_socket_pool, sync_ntp
+from matrix_apps.hardware.network import (
+    board_address,
+    get_requests_session,
+    get_socket_pool,
+    join_wifi,
+    sync_ntp,
+)
 from matrix_apps.hardware.renderer import Renderer, draw_splash
 from matrix_apps.hardware.updater_io import BoardUpdateIO
 from matrix_apps.hardware.control_api import build_control_api, poll_safely, start_api
@@ -63,7 +71,9 @@ def main():
     Display settings are checked before anything else, so a bad one raises ValueError at start-up. The display and the
     fonts then come up before Wi-Fi, and a splash of MATRIX over the release in VERSION ("dev" when there is none) is
     drawn until the first frame of the loop replaces it; a splash that cannot be drawn is logged and skipped. The
-    dimmer of the day and night brightnesses is used for it, as the time is not yet known. The control API
+    dimmer of the day and night brightnesses is used for it, as the time is not yet known. NetworkStart then joins
+    Wi-Fi and syncs the clock, retrying every 20 s until both work; while it retries, the splash shows the reason on
+    its bottom row (`no wifi`, `no ip address` or `no internet`). The control API
     is served on its port and advertised over mDNS only when build_control_api returns a server and start_api succeeds;
     otherwise it stays off and the board runs without it.
 
@@ -92,22 +102,33 @@ def main():
     font_small = bitmap_font.load_font("/fonts/3x5.bdf")
     font_large = bitmap_font.load_font("/fonts/5x7.bdf")
     display = build_display()
-    try:
-        draw_splash(
-            display,
-            font_small,
-            font_large,
-            update_files.read_text("", update_files.VERSION),
-            color_mode,
-            min(brightness, night[2]) if night else brightness,
-        )
-    except (OSError, ValueError, RuntimeError, MemoryError, KeyError, TypeError, AttributeError) as error:
-        log(f"display: could not draw the start-up splash: {error}")  # the board starts without it
+    release = update_files.read_text("", update_files.VERSION)
+    splash_brightness = min(brightness, night[2]) if night else brightness
+
+    def show_splash(status=None):
+        """Draw the splash, with `status` on its bottom row when given. A splash that cannot be drawn is logged and
+        skipped: the board starts without it."""
+        try:
+            draw_splash(display, font_small, font_large, release, color_mode, splash_brightness, status)
+        except (OSError, ValueError, RuntimeError, MemoryError, KeyError, TypeError, AttributeError) as error:
+            log(f"display: could not draw the start-up splash: {error}")
+
+    show_splash()
 
     ssid = os.getenv("CIRCUITPY_WIFI_SSID")
-    connect_wifi(ssid, os.getenv("CIRCUITPY_WIFI_PASSWORD"), hostname_of(config))
+    password = os.getenv("CIRCUITPY_WIFI_PASSWORD")
+    hostname = hostname_of(config)
+    waited = {"shown": False}
+
+    def show_network_problem(message):
+        waited["shown"] = True
+        show_splash(status_row(message))
+
+    # Joins Wi-Fi and sets the clock, trying again every 20 s with the reason on the panel until both work.
+    NetworkStart(lambda: join_wifi(ssid, password, hostname), board_address, sync_ntp, show_network_problem).run()
+    if waited["shown"]:
+        show_splash()
     log(f"wifi: connected to {ssid}, {os_getenv_ip()}")
-    sync_ntp()
     log(f"ntp: synced, UTC {now_utc().isoformat()}")
 
     local_clock_config = load_local_clock(config)
