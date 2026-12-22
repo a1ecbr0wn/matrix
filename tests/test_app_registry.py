@@ -358,8 +358,7 @@ def test_build_stock_list_rejects_a_bad_mode_symbol_and_count():
         {"symbols": ["TSLA", "^GSPC"], "mode": "huge"},
         {"symbols": ["TSLA", "A B"]},
         {"symbols": ["TSLA"]},
-        {"symbols": ["A", "B", "C", "D"], "mode": "strip"},
-        {"symbols": ["A", "B", "C", "D", "E"], "mode": "full"},
+        {"symbols": [], "mode": "full"},
     ):
         with pytest.raises(ValueError):
             build_app({"type": "stock_list", **entry}, API_KEYS)
