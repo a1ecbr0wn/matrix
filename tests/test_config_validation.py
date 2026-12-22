@@ -433,3 +433,26 @@ def test_update_enabled_must_be_true_or_false(enabled):
 def test_update_repo_must_be_owner_slash_name(repo):
     errors = validate_config(_config(update={"repo": repo}))
     assert errors == [("update.repo", "must be a GitHub repository as owner/name")]
+
+
+def test_stock_entries_are_valid_with_their_settings():
+    config = _config(
+        {"type": "stock_chart", "symbol": "^GSPC", "label": "SP500", "show": "change"},
+        {"type": "stock_list", "symbols": ["TSLA", "VOD.L", {"symbol": "GBPUSD=X", "label": "GBP"}], "mode": "strip"},
+    )
+    assert validate_config(config) == []
+
+
+def test_a_stock_chart_without_a_symbol_is_required_and_a_bad_show_is_reported_with_its_message():
+    assert ("app[0].symbol", "is required") in validate_config(_config({"type": "stock_chart"}))
+    errors = _messages(validate_config(_config({"type": "stock_chart", "symbol": "TSLA", "show": "both"})))
+    assert "show" in errors["app[0]"]
+
+
+def test_a_stock_list_with_the_wrong_number_of_symbols_is_reported_with_its_message():
+    errors = _messages(validate_config(_config({"type": "stock_list", "symbols": ["TSLA"]})))
+    assert "2 to 3" in errors["app[0]"]
+    errors = _messages(
+        validate_config(_config({"type": "stock_list", "symbols": ["A", "B", "C", "D", "E"], "mode": "full"}))
+    )
+    assert "2 to 4" in errors["app[0]"]

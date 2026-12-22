@@ -162,9 +162,42 @@ _CLOCK_ROWS = [
     "00011111000",
 ]
 
+# A price chart: the two axes (layer 1, grey) and a jagged line rising to the top right (layer 2, green). It is the
+# icon of the stock_list app, which lists several symbols and so has no one ticker to show.
+_CHART_ROWS = [
+    "100000000000000",
+    "100000000000002",
+    "100000000000020",
+    "100000000000200",
+    "100000000202000",
+    "100000002020000",
+    "100000020000000",
+    "100020200000000",
+    "100202000000000",
+    "102000000000000",
+    "100000000000000",
+    "100000000000000",
+    "111111111111111",
+]
+
+# The same chart at 11 by 9, for when the rows beside it are cramped (stock_list showing three symbols).
+_CHART_SMALL_ROWS = [
+    "10000000002",
+    "10000000020",
+    "10000000200",
+    "10000020000",
+    "10000202000",
+    "10020000000",
+    "10202000000",
+    "10000000000",
+    "11111111111",
+]
+
 ICONS = {
     "bus": _BUS_ROWS,
     "calendar": _CALENDAR_ROWS,
+    "chart": _CHART_ROWS,
+    "chart_small": _CHART_SMALL_ROWS,
     "clock": _CLOCK_ROWS,
     "train": _TRAIN_ROWS,
     "tfl_roundel": _ROUNDEL_ROWS,
@@ -206,6 +239,8 @@ ICONS = {
 ICON_PALETTES = {
     "tfl_roundel": {"1": "#dc241f", "2": "#0019a8"},
     "calendar": {"2": "#dc241f"},
+    "chart": {"1": "#a0a0a0", "2": "#00ff4a"},
+    "chart_small": {"1": "#a0a0a0", "2": "#00ff4a"},
 }
 
 

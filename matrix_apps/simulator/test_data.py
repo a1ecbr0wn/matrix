@@ -174,6 +174,50 @@ def _contributions_page():
 
 CONTRIBUTIONS_PAGE = _contributions_page()
 
+
+def _stock_chart(previous_close, wave, currency="USD", decimals=2):
+    """A Yahoo chart answer for a market that opened 3 hours ago and closes in 3, with a close every 15 minutes since.
+
+    `wave` is the day's shape: the close at each step is previous_close * (1 + wave(step)), so a demo symbol can rise,
+    fall or hold, and the answer ends at a price that is also its regularMarketPrice.
+    """
+    now = int(_TODAY.timestamp())
+    start, end = now - 3 * 3600, now + 3 * 3600
+    times = list(range(start, now + 1, 900))
+    closes = [round(previous_close * (1 + wave(step)), decimals) for step in range(len(times))]
+    period = {"timezone": "UTC", "start": start, "end": end, "gmtoffset": 0}
+    return {
+        "chart": {
+            "result": [
+                {
+                    "meta": {
+                        "currency": currency,
+                        "regularMarketPrice": closes[-1],
+                        "chartPreviousClose": previous_close,
+                        "priceHint": decimals,
+                        "currentTradingPeriod": {"regular": period},
+                        "tradingPeriods": [[period]],
+                    },
+                    "timestamp": times,
+                    "indicators": {"quote": [{"close": closes}]},
+                }
+            ],
+            "error": None,
+        }
+    }
+
+
+# A demo day for each symbol the example configuration uses: a morning dip that recovers, a steady climb, a fall, and so
+# on, so the list shows both colours and the chart shows a line that is not straight.
+STOCK_CHARTS = {
+    "/chart/TSLA?": [_stock_chart(393.33, lambda i: -0.012 + 0.0016 * i + 0.004 * ((i % 3) - 1))],
+    "/chart/%5EGSPC?": [_stock_chart(7301.33, lambda i: 0.0008 * i - 0.0012 * (i % 4))],
+    "/chart/%5EIXIC?": [_stock_chart(21480.5, lambda i: -0.0009 * i + 0.0007 * (i % 3))],
+    "/chart/%5EDJI?": [_stock_chart(48250.2, lambda i: 0.0003 * i)],
+    "/chart/VOD.L?": [_stock_chart(125.6, lambda i: 0.002 * i - 0.003 * (i % 2), currency="GBp")],
+    "/chart/GBPUSD%3DX?": [_stock_chart(1.2774, lambda i: -0.0004 * i, decimals=4)],
+}
+
 # Keyed by a substring of the request URL. Each fixture is a list, cycled
 # through one step per matching get() call (one step per app fetch — see each
 # app's REFRESH_INTERVAL) so the simulator demonstrates variety over time
@@ -190,6 +234,7 @@ FIXTURES = {
     "numRows=3": STATION_BOARDS,
     "thesportsdb.com": FOOTBALL_FIXTURES,
     "github.com": [CONTRIBUTIONS_PAGE],
+    **STOCK_CHARTS,
 }
 
 

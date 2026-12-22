@@ -45,6 +45,8 @@
     },
     {"name": "guest-wifi", "type": "wifi_qr", "ssid": "GuestNet", "password": "change-me-please"},
     {"name": "gh-strip", "type": "github_grid", "username": "octocat", "mode": "strip"},
-    {"name": "gh-full", "type": "github_grid", "username": "torvalds", "mode": "full"}
+    {"name": "gh-full", "type": "github_grid", "username": "torvalds", "mode": "full"},
+    {"name": "tesla", "type": "stock_chart", "symbol": "TSLA", "show": "price"},
+    {"name": "markets", "type": "stock_list", "symbols": ["^GSPC", {"symbol": "^IXIC", "label": "NASDAQ"}, "^FTSE"], "mode": "strip"}
   ]
 }
