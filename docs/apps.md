@@ -8,7 +8,13 @@ title: "Apps | matrix"
 Every app is one entry in `app`. You may list an app more than once with
 different options, such as one `bus` entry per route.
 
+The pictures are drawn by the simulator from the example under each one, with
+made-up data except for `github_grid`. The clock at the top left is the board's
+own, and stays up beside every app that does not use the whole panel.
+
 ### world_clock
+
+![The world_clock app on the panel](img/apps/world_clock.png)
 
 The time in another city: your label in small light grey over the time in large
 green, with an analogue clock icon at the top right.
@@ -23,6 +29,8 @@ Needs no key and no network.
 
 ### weather
 
+![The weather app on the panel](img/apps/weather.png)
+
 Current conditions and temperature in °C for a place, with a weather icon (sun,
 cloud, rain, thunderstorm, snow, fog).
 
@@ -36,6 +44,8 @@ Refreshes every 10 minutes. If a working key still gives no data, try `London,GB
 the ISO code for the United Kingdom is `GB`.
 
 ### bus
+
+![The bus app on the panel](img/apps/bus.png)
 
 The next arrivals of one London bus route at one stop, as minutes: the soonest in
 white, and up to three later ones below it (fewer if they do not fit).
@@ -53,6 +63,8 @@ no buses due, or a line that does not serve the stop, shows "NO BUS DATA".
 
 ### tube_status
 
+![The tube_status app on the panel](img/apps/tube_status.png)
+
 The service status of one London Underground line, as GOOD, MINOR or SEVERE, in
 the line's colour.
 
@@ -66,6 +78,8 @@ the line's colour.
 grey. Uses TfL; `api_keys.tfl` optional. Refreshes every 30 seconds.
 
 ### tube_station
+
+![The tube_station app on the panel](img/apps/tube_station.png)
 
 The next London Underground trains of one line at one station, heading one way:
 your label small on the first row, and under it the minutes of the soonest train
@@ -91,6 +105,8 @@ optional. Refreshes every 30 seconds.
 
 ### uk_train_status
 
+![The uk_train_status app on the panel](img/apps/uk_train_status.png)
+
 Whether National Rail services between two stations are running well, shown as
 GOOD, MINOR or SEVERE (a cancelled service is SEVERE, a delayed one MINOR), from
 the next departures.
@@ -106,6 +122,8 @@ the `x-apikey` header. Refreshes every 30 seconds. The old `trains` type is no
 longer accepted.
 
 ### uk_train_station
+
+![The uk_train_station app on the panel](img/apps/uk_train_station.png)
 
 The next trains leaving one station, counted down like the bus and Underground
 apps: the soonest large on the first row as the minutes to it and its
@@ -124,6 +142,8 @@ trains calling at that station. Uses the same service and key as `uk_train_statu
 Refreshes every 30 seconds.
 
 ### football
+
+![The football app on the panel](img/apps/football.png)
 
 The next fixture of a team, then the score while it is in play, from
 [TheSportsDB](https://www.thesportsdb.com)'s free API, which needs no key. The
@@ -152,6 +172,8 @@ when there is no fixture to show.
 
 ### countdown
 
+![The countdown app on the panel](img/apps/countdown.png)
+
 The days until the next of your events, with a calendar icon: `5 DAYS` under
 `UNTIL CHRISTMAS DAY`, and `TODAY IS` over the event's name on the day itself.
 The day after an event it counts down to the next one in your list.
@@ -179,6 +201,8 @@ empty list, a missing name, or a date that does not exist (`02-30`) stops the
 board at startup with an error naming the event. Needs no key and no network.
 
 ### wifi_qr
+
+![The wifi_qr app on the panel](img/apps/wifi_qr.png)
 
 A QR code on the right of the panel that a phone camera reads to join a WiFi
 network, so a guest does not have to type the password. The clock stays at the
@@ -221,12 +245,14 @@ whose `config.json` has no `wifi_qr` entry does not need it.
 
 ### github_grid
 
+![The github_grid app on the panel](img/apps/github_grid.png)
+
 Your GitHub contributions for the past months, as a grid of green squares: the
 brighter the green, the more contributions that day. It reads your public
 profile's contributions page, so needs no key.
 
 ```json
-{"type": "github_grid", "username": "octocat", "mode": "strip"}
+{"type": "github_grid", "username": "a1ecbr0wn", "mode": "strip"}
 ```
 
 `username` is a GitHub login. `mode` is `"strip"` (default: 32 weeks, 2 pixels a
@@ -234,7 +260,13 @@ day, under the clock with the GitHub icon beside it) or `"full"` (16 weeks, 4
 pixels a day, using the whole panel and hiding the clock). Refreshes hourly,
 retrying after 5 minutes if it fails.
 
+With `mode` `"full"`:
+
+![The github_grid app in full mode](img/apps/github_grid_full.png)
+
 ### stock_chart
+
+![The stock_chart app on the panel](img/apps/stock_chart.png)
 
 One symbol's day: its ticker in the top right, the price (or the change) beneath
 it, and the day's graph across the bottom half, with the clock still top-left.
@@ -260,6 +292,8 @@ unit, so a London share is in pence.
 
 ### stock_list
 
+![The stock_list app on the panel](img/apps/stock_list.png)
+
 Several symbols and how far each has moved on the day, in green or red.
 
 ```json
@@ -279,11 +313,17 @@ others; after a failure its last quote stays. Each symbol refreshes every 2
 minutes while its market is open and hourly while it is closed, one request per
 symbol.
 
+With `mode` `"full"` and a fourth symbol, `GBPUSD=X`:
+
+![The stock_list app in full mode with four symbols](img/apps/stock_list_full.png)
+
 Both apps use Yahoo's chart endpoint, which Yahoo does not document or support:
 it can change or stop working without notice, and its terms are those of a
 personal tool, so it is not for anything commercial.
 
 ### claude_usage
+
+![The claude_usage app on the panel](img/apps/claude_usage.png)
 
 How much of a Claude subscription's 5-hour and 7-day limits is used, as two bars
 under the clock with the percentages beside them. A bar is green, amber from 70%
