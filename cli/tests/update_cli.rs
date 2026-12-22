@@ -238,11 +238,15 @@ fn deps(github: &Github, target: &Path) -> Deps {
     Deps {
         env: Box::new(|_| None),
         settings_file: Ok(None),
-        run_command: Box::new(|_| Err("no commands in tests".into())),
+        run_command: Box::new(|_, _| Err("no commands in tests".into())),
         sleeper: Box::new(NoSleep),
         editor: Box::new(NoEditor),
         browse: Box::new(Vec::new),
         keep_going: Box::new(|| false),
+        ask_claude: Box::new(|_| Err("no Claude Code in tests".into())),
+        job_system: None,
+        this_program: Err("no program in tests".into()),
+        run_program: Box::new(|_| Err("no programs in tests".into())),
         installer: Box::new(GithubInstaller::new(
             Some(github.base.clone()),
             Some(target.to_path_buf()),

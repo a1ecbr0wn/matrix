@@ -455,7 +455,7 @@ runs in an `X-Matrix-Release` header (none on a board with no `VERSION` file).
 When that release is newer than `matrixctl`, the command prints one line on
 stderr after its own output, so scripts and `--json` output are unchanged:
 
-```
+```sh
 note: board v0.4.0; matrixctl v0.3.5; run `matrixctl update cli` to update to the latest version
 ```
 
@@ -467,8 +467,8 @@ to an older one. It downloads the archive for the platform and checks its
 SHA-256 against the digest GitHub records for it, which catches a damaged
 download but not a changed release, since GitHub recomputes the digest when an
 asset is replaced. A release whose archive has no recorded digest (GitHub began
-recording them in mid-2025) is refused. The archives are not signed. The directory of the running
-tool must be writable by the user; the command does not use `sudo`.
+recording them in mid-2025) is refused. The archives are not signed. The directory
+of the running tool must be writable by the user; the command does not use `sudo`.
 
 While a release downloads and installs, the panel shows `UPDATING` (at the night
 brightness inside the night window, and not at all while the display is off). Every
@@ -484,9 +484,9 @@ writes the new tag to `VERSION` and restarts. The new release then has to run:
 if it fails to start twice, the third power-up puts the old release back and
 that tag is never tried again. A release that crashes leaves the board blank
 and not answering, and it does not restart itself, so you have to unplug and
-replug it twice to get the old release back. A release that is still running after a minute
-with Wi-Fi up confirms itself. If the board is stopped part-way through an
-install, the next power-up puts the old files back.
+replug it twice to get the old release back. A release that is still running after
+a minute with Wi-Fi up confirms itself. If the board is stopped part-way through
+an install, the next power-up puts the old files back.
 
 No update happens, and `matrixctl update` answers `409`, while:
 

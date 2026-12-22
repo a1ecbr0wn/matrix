@@ -39,6 +39,7 @@ from matrix_apps.hardware.renderer import Renderer, draw_splash
 from matrix_apps.hardware.updater_io import BoardUpdateIO
 from matrix_apps.hardware.control_api import build_control_api, poll_safely, start_api
 from matrix_apps.hardware.discovery import start_mdns
+from matrix_apps.apps.claude_usage import ClaudeUsageApp
 from matrix_apps.apps.local_clock import LocalClockApp
 
 # The control API port when control_api.port is not set.
@@ -204,6 +205,14 @@ def main():
             "update": updater.status(),
         }
 
+    claude_apps = [app for app in app_list if isinstance(app, ClaudeUsageApp)]
+
+    def show_claude_usage(five_hour, seven_day):
+        """Give the percentages to every claude_usage app; returns whether there is one."""
+        for app in claude_apps:
+            app.set_usage(five_hour, seven_day, now_utc())
+        return bool(claude_apps)
+
     control_api_config = config.get("control_api", {})
     port = control_api_config.get("port", DEFAULT_CONTROL_PORT)
     server = build_control_api(
@@ -214,6 +223,7 @@ def main():
         request_reload=request_reload,
         request_reboot=request_reboot,
         request_update=updater.request,
+        show_claude_usage=show_claude_usage,
         release=running_release,
     )
     _mdns_server = None

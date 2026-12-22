@@ -7,6 +7,7 @@ the `None` session apps get by default for one that returns fixture data, so
 the exact same update()/render() code path used on real hardware runs here too.
 """
 
+from ..apps.claude_usage import ClaudeUsageApp
 from ..core.clock import now_utc, to_local
 from ..core.clock import timedelta as _timedelta
 
@@ -217,6 +218,19 @@ STOCK_CHARTS = {
     "/chart/VOD.L?": [_stock_chart(125.6, lambda i: 0.002 * i - 0.003 * (i % 2), currency="GBp")],
     "/chart/GBPUSD%3DX?": [_stock_chart(1.2774, lambda i: -0.0004 * i, decimals=4)],
 }
+
+# The claude_usage app is sent its numbers, not fetching them: (5-hour, 7-day) percentages, one pair a minute, for low
+# usage, high usage and a limit with no value.
+CLAUDE_USAGE = [(23, 41), (78, 100), (95, None)]
+
+
+def send_claude_usage(apps, now):
+    """Give every claude_usage app in `apps` the demo numbers for the minute of `now`, as the control API would."""
+    five_hour, seven_day = CLAUDE_USAGE[now.minute % len(CLAUDE_USAGE)]
+    for app in apps:
+        if isinstance(app, ClaudeUsageApp):
+            app.set_usage(five_hour, seven_day, now)
+
 
 # Keyed by a substring of the request URL. Each fixture is a list, cycled
 # through one step per matching get() call (one step per app fetch — see each

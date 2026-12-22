@@ -91,6 +91,7 @@ class Harness:
         update_state="idle",
         accept_updates=True,
         release="v0.1.3",
+        has_claude_app=True,
     ):
         self.module = module
         self.release = release
@@ -100,6 +101,7 @@ class Harness:
         self.reboots = 0
         self.update_requests = []
         self.update_state = update_state
+        self.claude_usage = []
         self.logged = []
         self.state = {"config_state": config_state, "config_error": None if config_state == "ok" else "why"}
 
@@ -117,6 +119,10 @@ class Harness:
         def request_update(action):
             self.update_requests.append(action)
             return accept_updates
+
+        def show_claude_usage(five_hour, seven_day):
+            self.claude_usage.append((five_hour, seven_day))
+            return has_claude_app
 
         def status():
             return {
@@ -143,6 +149,7 @@ class Harness:
             request_reload=request_reload,
             request_reboot=request_reboot,
             request_update=request_update,
+            show_claude_usage=show_claude_usage,
             release=release,
             save=save,
             **({"validate": validate} if validate else {}),
@@ -170,6 +177,7 @@ ROUTES = [
     ("POST", "/v1/reboot"),
     ("POST", "/v1/update/check"),
     ("POST", "/v1/update/apply"),
+    ("PUT", "/v1/claude-usage"),
     ("GET", "/v1/log"),
 ]
 
@@ -268,6 +276,7 @@ def test_the_served_paths_are_versions_and_those_under_v1_with_a_catch_all_last(
         "/v1/reboot",
         "/v1/update/check",
         "/v1/update/apply",
+        "/v1/claude-usage",
         "/v1/log",
         "/....",
     }
@@ -973,3 +982,47 @@ def test_a_reboot_is_refused_while_an_installed_release_waits_to_confirm_itself(
     assert response.status[0] == 409
     assert response.json() == {"error": "an installed release is waiting to confirm itself"}
     assert harness.reboots == 0
+
+
+# --- Claude usage
+
+
+def _put_usage(harness, body):
+    return harness.call("PUT", "/v1/claude-usage", body=body)
+
+
+@pytest.mark.parametrize(
+    ("body", "usage"),
+    [
+        ('{"five_hour": 23, "seven_day": 41}', (23, 41)),
+        ('{"five_hour": 0, "seven_day": 100}', (0, 100)),
+        ('{"five_hour": 12.5, "seven_day": 41.4}', (13, 41)),
+        ('{"seven_day": 41}', (None, 41)),
+        ('{"five_hour": 23, "seven_day": null}', (23, None)),
+        ('{"five_hour": 1e300, "seven_day": 1%s}' % ("0" * 400), (999, 999)),
+    ],
+)
+def test_claude_usage_is_given_to_the_apps_as_whole_percentages(harness, body, usage):
+    response = _put_usage(harness, body)
+    assert response.status[0] == 200 and response.json() == {"shown": True}
+    assert harness.claude_usage == [usage]
+    assert harness.saved == [] and harness.reloads == 0 and harness.logged == []
+
+
+def test_claude_usage_with_no_app_to_show_it_is_harmless(module):
+    response = _put_usage(Harness(module, has_claude_app=False), '{"five_hour": 23}')
+    assert response.status[0] == 200 and response.json() == {"shown": False}
+
+
+@pytest.mark.parametrize("value", ["-1", '"23"', "true", "[23]", "{}", "NaN", "Infinity", "-Infinity"])
+def test_a_bad_claude_usage_value_is_a_422_that_names_it_and_nothing_changes(harness, value):
+    response = _put_usage(harness, '{"five_hour": %s, "seven_day": 41}' % value)
+    assert response.status[0] == 422
+    assert [error["path"] for error in response.json()["errors"]] == ["five_hour"]
+    assert harness.claude_usage == []
+
+
+def test_a_claude_usage_body_that_is_not_an_object_or_not_json_changes_nothing(harness):
+    assert _put_usage(harness, "[23, 41]").status[0] == 422
+    assert _put_usage(harness, "23%").status[0] == 400
+    assert harness.claude_usage == []

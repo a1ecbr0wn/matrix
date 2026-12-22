@@ -1,6 +1,8 @@
 //! matrixctl: administer a Matrix display over its control API.
 
 pub mod app_cmds;
+pub mod background_job;
+pub mod claude_usage;
 pub mod cli;
 pub mod cli_update;
 pub mod client;

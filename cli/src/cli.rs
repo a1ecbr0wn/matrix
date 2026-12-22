@@ -1,17 +1,21 @@
 //! The command line: arguments, the dependencies that touch the world, and `run`.
 
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command as Process;
+use std::time::Duration;
 
 use clap::{Parser, Subcommand};
 use serde_json::Value;
 
+use crate::background_job::{self, Job, Jobs, RunFn, System};
 use crate::cli_update::{self, GithubInstaller, Installer};
-use crate::client::{Api, Error, Transport, UpdateAction, UreqTransport};
+use crate::client::{Api, Error, Transport, UpdateAction, UreqTransport, sanitize};
 use crate::config_edit::{self, Editor, EnvEditor, Sleeper, ThreadSleeper};
 use crate::discover::{self, Board};
-use crate::{app_cmds, log_follow, output, path, release_notice, settings, update_cmds};
+use crate::{
+    app_cmds, claude_usage, log_follow, output, path, release_notice, settings, update_cmds,
+};
 
 #[derive(Parser)]
 #[command(name = "matrixctl", version, about = "Administer a Matrix display")]
@@ -46,10 +50,26 @@ enum Command {
     /// Check for, or install, a new release of the board's software
     #[command(subcommand)]
     Update(UpdateCmd),
+    /// Send how much of the Claude limits is used to the board, once
+    ClaudeUsage {
+        /// The Claude Code program, when it is not the `claude` on the PATH
+        #[arg(long, global = true, value_name = "PATH")]
+        claude: Option<String>,
+        #[command(subcommand)]
+        job: Option<JobCmd>,
+    },
     /// Show the version of this tool and of the software on the board
     Version,
     /// List the boards on the local network
     Discover,
+}
+
+#[derive(Subcommand)]
+enum JobCmd {
+    /// Install a background job that sends it every five minutes
+    Install,
+    /// Stop and remove the background job
+    Remove,
 }
 
 #[derive(Subcommand)]
@@ -133,23 +153,34 @@ enum LogCmd {
 
 /// Reads an environment variable by name; `None` when it is not set.
 pub type EnvFn = Box<dyn Fn(&str) -> Option<String>>;
-/// Runs a shell command and returns its output text, or why it failed.
+/// Runs a shell command, for no longer than the limit when there is one, and returns its output text, or why it failed.
+pub type ShellFn = Box<dyn Fn(&str, Option<Duration>) -> Result<String, String>>;
+/// Asks the program given and returns its answer, or why there is none.
 pub type CommandFn = Box<dyn Fn(&str) -> Result<String, String>>;
 
 /// What the tool takes from the world, so that tests can replace it: the environment, the settings file, shell
-/// commands, sleeping, the editor, mDNS browsing and the Ctrl-C flag (`keep_going`).
+/// commands, sleeping, the editor, mDNS browsing, the Ctrl-C flag (`keep_going`), releases of this tool, Claude Code and
+/// what the background job is installed with.
 pub struct Deps {
     pub env: EnvFn,
     /// The text of the settings file: none when there is no file, an error when it cannot be read.
     pub settings_file: Result<Option<String>, String>,
     /// Runs a shell command (`token_cmd`) and returns its output text, or why it failed.
-    pub run_command: CommandFn,
+    pub run_command: ShellFn,
     pub sleeper: Box<dyn Sleeper>,
     pub editor: Box<dyn Editor>,
     pub browse: Box<dyn Fn() -> Vec<Board>>,
     pub keep_going: Box<dyn Fn() -> bool>,
     /// Finds releases of this tool and replaces it with one, for `update cli`.
     pub installer: Box<dyn Installer>,
+    /// Asks the Claude Code program given for `/usage` and returns its answer, or why there is none.
+    pub ask_claude: CommandFn,
+    /// What starts background jobs on this computer; none where they are not supported.
+    pub job_system: Option<System>,
+    /// The path of this tool, for the background job to run.
+    pub this_program: Result<PathBuf, String>,
+    /// Runs a program without a shell, to install and remove the background job.
+    pub run_program: RunFn,
 }
 
 impl Deps {
@@ -171,7 +202,15 @@ impl Deps {
         Deps {
             env: Box::new(env),
             settings_file,
-            run_command: Box::new(|command| {
+            run_command: Box::new(|command, limit| {
+                if let Some(limit) = limit {
+                    let output = claude_usage::output_within(shell_process(command), limit)?;
+                    return if output.status.success() {
+                        Ok(output.text)
+                    } else {
+                        Err(format!("it exited with {}", output.status))
+                    };
+                }
                 let output = shell_process(command).output().map_err(|e| e.to_string())?;
                 if output.status.success() {
                     String::from_utf8(output.stdout)
@@ -185,7 +224,30 @@ impl Deps {
             browse: Box::new(|| discover::browse(discover::BROWSE_TIME)),
             keep_going: Box::new(|| true),
             installer: Box::new(GithubInstaller::new(None, None)),
+            ask_claude: Box::new(claude_usage::ask),
+            job_system: System::here(),
+            this_program: std::env::current_exe().map_err(|e| e.to_string()),
+            run_program: Box::new(run_program),
         }
+    }
+}
+
+/// Run `[program, argument, ...]` and return its output text, or its error text when it fails.
+fn run_program(command: &[&str]) -> Result<String, String> {
+    let (program, arguments) = command.split_first().ok_or("no program given")?;
+    let output = Process::new(program)
+        .args(arguments)
+        .output()
+        .map_err(|e| e.to_string())?;
+    if output.status.success() {
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    } else {
+        let why = sanitize(&String::from_utf8_lossy(&output.stderr));
+        Err(if why.is_empty() {
+            format!("it exited with {}", output.status)
+        } else {
+            why
+        })
     }
 }
 
@@ -262,7 +324,107 @@ fn update_this_tool(
     )
 }
 
-/// Connect to the board and run the command. `board_release` is set to the release named by the latest answer that
+/// Run `claude-usage install` or `claude-usage remove`. Neither contacts a board.
+fn background_job(
+    cli: &Cli,
+    deps: &Deps,
+    claude: Option<&str>,
+    command: &JobCmd,
+    out: &mut dyn Write,
+) -> Result<(), Error> {
+    let system = deps.job_system.ok_or_else(|| {
+        Error::User("the background job can be installed on macOS and Linux only".into())
+    })?;
+    let home = settings::home_dir(cfg!(windows), &*deps.env)
+        .ok_or_else(|| Error::User("cannot find your home directory: HOME is not set".into()))?;
+    let jobs = Jobs {
+        system,
+        home: home.into(),
+        config_home: (deps.env)("XDG_CONFIG_HOME").map(PathBuf::from),
+        run: &*deps.run_program,
+        sleeper: &*deps.sleeper,
+    };
+    let (text, value) = match command {
+        JobCmd::Install => {
+            let hint = jobs.install(&usage_job(cli, deps, claude)?)?;
+            (
+                format!("installed; it runs every five minutes, and {hint}"),
+                serde_json::json!({"installed": true}),
+            )
+        }
+        JobCmd::Remove => {
+            let removed = jobs.remove()?;
+            let text = if removed {
+                "removed"
+            } else {
+                "there was no background job"
+            };
+            (text.to_string(), serde_json::json!({"removed": removed}))
+        }
+    };
+    if cli.json {
+        output::json_line(out, &value).map_err(io_error)
+    } else {
+        writeln!(out, "{text}").map_err(io_error)
+    }
+}
+
+/// The job that runs `claude-usage` with this tool, the Claude Code found now and the board's URL when one is given.
+///
+/// The job does not see the shell's variables, so a token that is only in `MATRIXCTL_TOKEN` is an error here rather
+/// than at every run; it is not copied, as the job's file is not the place for a secret.
+fn usage_job(cli: &Cli, deps: &Deps, claude: Option<&str>) -> Result<Job, Error> {
+    let file = deps
+        .settings_file
+        .as_ref()
+        .map_err(|e| Error::User(e.clone()))?;
+    let saved = settings::Settings::load(file.as_deref(), &|_| None)?;
+    if saved.token.is_none_or(|t| t.is_empty()) && saved.token_cmd.is_none() {
+        return Err(Error::User(
+            "the background job needs `token` or `token_cmd` in the settings file; it does not see MATRIXCTL_TOKEN"
+                .into(),
+        ));
+    }
+    let search = (deps.env)("PATH").unwrap_or_default();
+    let claude = find_program(claude.unwrap_or("claude"), &search)?;
+    let this = deps
+        .this_program
+        .as_ref()
+        .map_err(|e| Error::User(format!("cannot find the path of this tool: {e}")))?;
+    let mut command = vec![background_job::text(this)?.to_string()];
+    let url = cli.url.clone().or_else(|| (deps.env)("MATRIXCTL_URL"));
+    if let Some(url) = url.filter(|u| !u.trim().is_empty()) {
+        command.extend(["--url".to_string(), url.trim().to_string()]);
+    }
+    command.extend(["claude-usage", "--claude", background_job::text(&claude)?].map(String::from));
+    Ok(Job {
+        command,
+        path: search,
+    })
+}
+
+/// The full path of `program`: itself, from the current folder, when it is a path, or else the first file of that name
+/// in the folders of `search`, a `PATH`. Links are kept, so a later update of the program is followed.
+fn find_program(program: &str, search: &str) -> Result<PathBuf, Error> {
+    let found = if Path::new(program).components().count() > 1 {
+        Some(PathBuf::from(program)).filter(|p| p.is_file())
+    } else {
+        std::env::split_paths(search)
+            .map(|folder| folder.join(program))
+            .find(|p| p.is_file())
+    };
+    let found = found.ok_or_else(|| {
+        Error::User(format!(
+            "cannot find Claude Code ({}); name it with --claude <path>",
+            sanitize(program)
+        ))
+    })?;
+    std::path::absolute(&found)
+        .map_err(|e| Error::User(format!("cannot find the path of {}: {e}", found.display())))
+}
+
+/// Run the command, connecting to the board first unless it is one that needs none: `discover`, `update cli`, and
+/// `claude-usage install` and `remove`. `board_release` is set to the release named by the latest answer that
 /// named one (a later answer without it does not clear it), whether or not the command succeeded.
 fn execute(
     cli: &Cli,
@@ -279,15 +441,25 @@ fn execute(
     if let Command::Update(UpdateCmd::Cli { version }) = &cli.command {
         return update_this_tool(deps, version.as_deref(), json, out);
     }
+    if let Command::ClaudeUsage {
+        claude,
+        job: Some(job),
+    } = &cli.command
+    {
+        return background_job(cli, deps, claude.as_deref(), job, out);
+    }
     let file = deps
         .settings_file
         .as_ref()
         .map_err(|e| Error::User(e.clone()))?;
     let settings = settings::Settings::load(file.as_deref(), &*deps.env)?;
-    let token = settings.token(&*deps.run_command)?;
+    let sends_usage = matches!(cli.command, Command::ClaudeUsage { .. });
+    let limit = sends_usage.then_some(claude_usage::TOKEN_TIMEOUT);
+    let token = settings.token(&|command| (deps.run_command)(command, limit))?;
     let (url, found) =
         discover::pick_url(cli.url.clone().or(settings.url.clone()), || (deps.browse)())?;
-    if let Some(board) = found {
+    // Not said by `claude-usage`, whose background job would add the line to its log at every run.
+    if let Some(board) = found.filter(|_| !sends_usage) {
         writeln!(
             err,
             "using {} ({}:{}) found by discovery",
@@ -297,7 +469,11 @@ fn execute(
         )
         .map_err(io_error)?;
     }
-    let transport = UreqTransport::new(&url, &token);
+    let transport = if sends_usage {
+        UreqTransport::with_timeout(&url, &token, claude_usage::BOARD_TIMEOUT)
+    } else {
+        UreqTransport::new(&url, &token)
+    };
     let result = command(cli, deps, &transport, out);
     *board_release = transport.release();
     result
@@ -338,6 +514,14 @@ pub fn command(
         Command::Update(UpdateCmd::Cli { version }) => {
             update_this_tool(deps, version.as_deref(), json, out)
         }
+        // `execute` answers `install` and `remove` before a board is contacted.
+        Command::ClaudeUsage { claude, .. } => claude_usage::run(
+            &api,
+            &*deps.ask_claude,
+            claude.as_deref().unwrap_or("claude"),
+            json,
+            out,
+        ),
         Command::Version => update_cmds::version(&api, json, out),
         Command::Config(cmd) => match cmd {
             ConfigCmd::Show => output::pretty(out, &api.config()?).map_err(io_error),

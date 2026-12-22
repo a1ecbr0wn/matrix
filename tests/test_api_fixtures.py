@@ -75,6 +75,11 @@ def test_put_409(module):
     assert response.status[0] == 409 and response.json() == fixture("put_409")
 
 
+def test_claude_usage(module):
+    response = Harness(module).call("PUT", "/v1/claude-usage", body='{"five_hour": 23, "seven_day": 41}')
+    assert response.status[0] == 200 and response.json() == fixture("claude_usage_ok")
+
+
 def test_reboot(module):
     response = Harness(module).call("POST", "/v1/reboot")
     assert response.status[0] == 202 and response.json() == fixture("reboot")
