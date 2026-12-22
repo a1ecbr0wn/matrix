@@ -271,12 +271,13 @@ with a `symbol` and an optional `label` (default: the ticker). `mode` is
 `"strip"` (default: the clock stays up with a chart icon in the top right, and
 the bottom half shows two symbols in the large font or three in the small one) or
 `"full"` (two to four symbols in the large font, using the whole panel and hiding
-the clock).
-So `strip` takes 2 or 3 symbols and `full` takes 2 to 4; any other count logs a
-warning and continues. For more symbols, add another `stock_list` entry. A symbol
-with no quote yet shows `--` and does not affect the others; after a failure its
-last quote stays. Each symbol refreshes every 2 minutes while its market is open
-and hourly while it is closed, one request per symbol.
+the clock). So `strip` takes 2 or 3 symbols and `full` takes 2 to 4. Extra
+symbols are left out and a warning is logged; fewer than 2 makes the
+configuration invalid, so the board refuses it. For more symbols, add another
+`stock_list` entry. A symbol with no quote yet shows `--` and does not affect the
+others; after a failure its last quote stays. Each symbol refreshes every 2
+minutes while its market is open and hourly while it is closed, one request per
+symbol.
 
 Both apps use Yahoo's chart endpoint, which Yahoo does not document or support:
 it can change or stop working without notice, and its terms are those of a
