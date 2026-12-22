@@ -233,3 +233,51 @@ profile's contributions page, so needs no key.
 day, under the clock with the GitHub icon beside it) or `"full"` (16 weeks, 4
 pixels a day, using the whole panel and hiding the clock). Refreshes hourly,
 retrying after 5 minutes if it fails.
+
+### stock_chart
+
+One symbol's day: its ticker in the top right, the price (or the change) beneath
+it, and the day's graph across the bottom half, with the clock still top-left.
+The line is green when the last close is at or above the previous close and red
+when below, with the area under it filled in a dimmer shade of the same colour
+and the previous close as a dotted line. It reads Yahoo's public chart endpoint,
+so needs no key.
+
+```json
+{"type": "stock_chart", "symbol": "TSLA", "show": "price"}
+```
+
+`symbol` is anything Yahoo knows: a share with its exchange suffix (`TSLA`,
+`VOD.L`), an index (`^GSPC`, `^FTSE`), a currency pair (`GBPUSD=X`), a future
+(`GC=F`) or a crypto pair (`BTC-USD`). It is letters, digits and `. ^ - =`, at
+most 20 characters. `label` (optional) is shown instead of the ticker, which is
+the symbol without a leading `^`. `show` is `"price"` (default) or `"change"`,
+the day's change as a percentage. The graph is the most recent trading day, so
+outside market hours it shows the last session. Refreshes every 5 minutes while
+the market is open and hourly while it is closed, retrying after 5 minutes if it
+fails (hourly for a symbol Yahoo does not know). Prices are in the market's own
+unit, so a London share is in pence.
+
+### stock_list
+
+Several symbols and how far each has moved on the day, in green or red.
+
+```json
+{"type": "stock_list", "symbols": ["^GSPC", {"symbol": "^IXIC", "label": "NASDAQ"}, "VOD.L"], "mode": "strip"}
+```
+
+`symbols` are Yahoo symbols as for `stock_chart`, each as text or as an object
+with a `symbol` and an optional `label` (default: the ticker). `mode` is
+`"strip"` (default: the clock stays up with a chart icon in the top right, and
+the bottom half shows two symbols in the large font or three in the small one) or
+`"full"` (two to four symbols in the large font, using the whole panel and hiding
+the clock).
+So `strip` takes 2 or 3 symbols and `full` takes 2 to 4; any other count stops
+the board at startup. For more symbols, add another `stock_list` entry. A symbol
+with no quote yet shows `--` and does not affect the others; after a failure its
+last quote stays. Each symbol refreshes every 2 minutes while its market is open
+and hourly while it is closed, one request per symbol.
+
+Both apps use Yahoo's chart endpoint, which Yahoo does not document or support:
+it can change or stop working without notice, and its terms are those of a
+personal tool, so it is not for anything commercial.

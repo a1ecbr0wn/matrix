@@ -104,6 +104,7 @@ replace them with real values or delete those lines.
 | National Rail | `api_keys.national_rail`, required | `uk_train_status`, `uk_train_station` |
 | TheSportsDB | none; uses the free public key | `football` |
 | GitHub | none; reads the public contributions page | `github_grid` |
+| Yahoo Finance | none; reads the unofficial public chart endpoint | `stock_chart`, `stock_list` |
 
 ### OpenWeather
 
