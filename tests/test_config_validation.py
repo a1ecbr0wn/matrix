@@ -452,7 +452,9 @@ def test_a_stock_chart_without_a_symbol_is_required_and_a_bad_show_is_reported_w
 def test_a_stock_list_with_the_wrong_number_of_symbols_is_reported_with_its_message():
     errors = _messages(validate_config(_config({"type": "stock_list", "symbols": ["TSLA"]})))
     assert "2 to 3" in errors["app[0]"]
-    errors = _messages(
-        validate_config(_config({"type": "stock_list", "symbols": ["A", "B", "C", "D", "E"], "mode": "full"}))
-    )
+    errors = _messages(validate_config(_config({"type": "stock_list", "symbols": ["A"], "mode": "full"})))
     assert "2 to 4" in errors["app[0]"]
+
+
+def test_a_stock_list_with_too_many_symbols_is_valid_because_the_extra_are_cut():
+    assert validate_config(_config({"type": "stock_list", "symbols": ["A", "B", "C", "D", "E"], "mode": "full"})) == []

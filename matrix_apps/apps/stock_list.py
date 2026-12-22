@@ -1,6 +1,6 @@
 from ..core.clock import timedelta
 from ..core.draw_commands import AppFrame
-from ..core.log import FetchReport
+from ..core.log import FetchReport, log
 from ..core.marquee import NoDataMarquee
 from ..core.pixel_icons import centered_icon
 from ..core.stock_chart import FLAT_COLOR
@@ -55,18 +55,26 @@ class StockListApp(App):
 
     def __init__(self, symbols, mode="strip"):
         """symbols is a list of symbols or {"symbol": ..., "label": ...} objects (see _entry); mode is "strip" or
-        "full". The number of symbols must be within the mode's range (see core.stock_display.COUNTS).
+        "full". The mode's range of counts is in core.stock_display.COUNTS. More symbols than the range allows are cut
+        to the first ones that fit, with a warning logged naming the ones dropped, so a long list still works; the
+        symbols that are cut are not checked.
 
-        Raises ValueError for a mode, a symbols value that is not a list or tuple, a count out of range, or any
-        invalid symbol or label, so a config mistake stops the program at startup.
+        Raises ValueError for a mode, a symbols value that is not a list or tuple, fewer symbols than the range needs,
+        or any invalid symbol or label among those kept, so a config mistake stops the program at startup.
         """
         if mode not in MODES:
             raise ValueError("stock_list mode must be one of %s, not %r" % (", ".join(MODES), mode))
         if not isinstance(symbols, (list, tuple)):
             raise ValueError("stock_list symbols must be a list")  # noqa: TRY004 - callers catch ValueError
         low, high = COUNTS[mode]
-        if not low <= len(symbols) <= high:
+        if len(symbols) < low:
             raise ValueError("stock_list %s mode needs %d to %d symbols, not %d" % (mode, low, high, len(symbols)))
+        if len(symbols) > high:
+            dropped = ", ".join(str(item) for item in symbols[high:])
+            log(
+                "stock_list: %d symbols given but %s mode shows %d, not shown: %s" % (len(symbols), mode, high, dropped)
+            )
+            symbols = symbols[:high]
         entries = [_entry(item) for item in symbols]
         self.mode = mode
         self.name = "stock_list_%s" % "_".join(ticker_text(symbol) for symbol, _label in entries)

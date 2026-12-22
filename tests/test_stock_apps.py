@@ -302,9 +302,8 @@ def test_a_list_that_cannot_be_laid_out_is_the_no_data_message_and_never_an_exce
     ("symbols", "mode"),
     [
         (["TSLA"], "strip"),
-        (["A", "B", "C", "D"], "strip"),
+        ([], "strip"),
         (["A"], "full"),
-        (["A", "B", "C", "D", "E"], "full"),
         (["A", "B"], "wide"),
         (["A", "B"], None),
         ("TSLA", "strip"),
@@ -320,3 +319,34 @@ def test_a_list_that_cannot_be_laid_out_is_the_no_data_message_and_never_an_exce
 def test_the_list_app_refuses_a_bad_entry(symbols, mode):
     with pytest.raises(ValueError):
         StockListApp(symbols, mode)
+
+
+@pytest.mark.parametrize(
+    ("mode", "kept"),
+    [("strip", ["A", "B", "C"]), ("full", ["A", "B", "C", "D"])],
+)
+def test_too_many_symbols_are_cut_to_the_modes_limit_and_the_cut_is_logged(mode, kept, mocker):
+    log = mocker.patch("matrix_apps.apps.stock_list.log")
+    app = StockListApp(["A", "B", "C", "D", "E", "F"], mode)
+    assert [feed.symbol for feed in app._feeds] == kept
+    assert app.name == "stock_list_%s" % "_".join(kept)
+    (message,) = [call.args[0] for call in log.call_args_list]
+    assert "6" in message and str(len(kept)) in message and mode in message
+    assert "E" in message and "F" in message  # what was dropped, so the mistake can be found
+
+
+@pytest.mark.parametrize(("mode", "symbols"), [("strip", ["A", "B", "C"]), ("full", ["A", "B", "C", "D"])])
+def test_a_list_at_the_limit_is_not_cut_and_logs_nothing(mode, symbols, mocker):
+    log = mocker.patch("matrix_apps.apps.stock_list.log")
+    assert len(StockListApp(symbols, mode)._feeds) == len(symbols)
+    log.assert_not_called()
+
+
+def test_a_bad_symbol_among_the_ones_cut_is_not_reported():
+    # Only the symbols that are kept are checked, the rest are dropped unread.
+    assert len(StockListApp(["A", "B", "C", "not a symbol"], "strip")._feeds) == 3
+
+
+def test_a_bad_symbol_among_the_ones_kept_is_still_refused():
+    with pytest.raises(ValueError):
+        StockListApp(["A", "not a symbol", "C", "D"], "strip")
