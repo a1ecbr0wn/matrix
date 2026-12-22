@@ -54,6 +54,9 @@ matrixctl update check             # look for a newer release
 matrixctl update apply             # install the latest release now
 matrixctl update cli               # update matrixctl itself to the latest release
 matrixctl update cli v0.5.0        # install exactly that release, newer or older
+matrixctl claude-usage             # send the Claude usage to the board, once
+matrixctl claude-usage install     # send it every five minutes
+matrixctl claude-usage remove      # stop sending it
 matrixctl version                  # this tool's version and the board's
 ```
 
@@ -62,6 +65,46 @@ Every command takes `--json` for scripts. `config set`, `edit`, `push` and the
 wait for the board to come back, so a bad value is refused and nothing changes.
 Give each app entry a `name` (letters, digits and `-`) so that commands refer to
 it by name; `matrixctl app name <index> <name>` names an existing one.
+
+## Claude usage
+
+`matrixctl claude-usage` supplies the [`claude_usage` app](apps#claude_usage). It
+runs Claude Code's `/usage` command, sends the two percentages to the board and
+prints them. It needs [Claude Code](https://claude.com/claude-code) installed and
+signed in to a Claude subscription; no session has to be open. Claude Code uses
+its own sign-in, which `matrixctl` never reads, and `/usage` calls no model, so
+it costs nothing.
+
+`matrixctl claude-usage install` adds a background job that does this every five
+minutes, on macOS (a launch agent) or Linux (a systemd user timer), and `remove`
+takes it away. Run `install` again to change it, or if `claude` or `matrixctl`
+moves. The job:
+
+- reads the token from the settings file, so `token` or `token_cmd` must be set
+  there; `MATRIXCTL_TOKEN` is not enough;
+- keeps the `PATH` and the place of `claude` that were in use when it was
+  installed (`--claude <path>` names another `claude`);
+- writes its errors to `~/Library/Logs/matrixctl-claude-usage.log` on macOS, and
+  to the journal on Linux (`journalctl --user -u matrixctl-claude-usage`);
+- runs only while you are logged in, unless on Linux you turn on lingering with
+  `loginctl enable-linger`.
+
+The job finds the board as every command does. Put `url` in the settings file to
+name it: the job reads the file at every run, so a change needs no new `install`.
+With no `url` it searches the local network each time, which works while there is
+exactly one board to find. A `--url` or `MATRIXCTL_URL` given to `install` is
+saved in the job and used before either, until `install` is run again:
+
+```sh
+matrixctl --url http://matrix-display.local:5000 claude-usage install
+```
+
+If the board is off or out of reach, that run fails and the next one tries again
+five minutes later. The board shows the numbers from the first run after it is
+back.
+
+Claude Code writes `/usage` for people to read, so a new version of it may change
+the wording. `matrixctl` then reports an error and sends nothing.
 
 ## Updating the board
 

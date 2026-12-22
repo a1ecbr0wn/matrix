@@ -21,6 +21,7 @@ one path without a version.
 | `GET /v1/config` | The running configuration with the secrets shown as `"<hidden>"` |
 | `POST /v1/config/validate` | Check a configuration without saving it |
 | `PUT /v1/config` | Replace the whole configuration: it is checked first, saved with the old one kept as `config.json.bak`, and the board reloads |
+| `PUT /v1/claude-usage` | Show `{"five_hour": 23, "seven_day": 41}` in the `claude_usage` app: percentages of 0 or more, or `null`. Answers `{"shown": false}` when there is no such app. Kept in memory only |
 | `GET /v1/log` | The last 100 log lines, with `since`, `limit` and `boot` to carry on from a point |
 | `POST /v1/reload` | Reload the board |
 | `POST /v1/reboot` | Reboot the board: a full reset that runs `boot.py` again, which a reload does not |

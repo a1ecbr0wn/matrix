@@ -115,28 +115,8 @@ CIRCUITPY_WIFI_PASSWORD = "your-wifi-password"
 
 **`config.json`**: copy `config.json.example`, then set the local clock, the
 display options and the apps you want. Every key is described in
-<<<<<<< HEAD:INSTALL.md
-[README.md](README.md#configuration). Keys for the services:
-
-- OpenWeather (weather app): `api_keys.openweather`, required for that app |
-  Free account at [openweathermap.org](https://openweathermap.org); a new key
-  takes up to 2 hours to work
-- TfL (bus, tube apps): `api_keys.tfl`, optional |
-  [api-portal.tfl.gov.uk](https://api-portal.tfl.gov.uk/), the "500 Requests per
-  min" product
-- National Rail (uk_train_status and uk_train_station apps):
-  `api_keys.national_rail`, required for those apps |
-  Free account at [raildata.org.uk](https://raildata.org.uk); subscribe to the
-  "Live Departure Board" product and use its consumer key (the secret is not
-  needed)
-- TheSportsDB (football app): none | uses the free public key
-- GitHub (github_grid app): none | reads the public contributions page
-- Yahoo Finance (stock_chart and stock_list apps): none | reads Yahoo's public
-  chart endpoint, which is unofficial and can change without notice
-=======
 [configuration](configuration). The apps that call a service need a key for it;
 see [API keys](configuration#api-keys) to get them.
->>>>>>> 631386a (docs: Documentation for the matrix project):docs/install.md
 
 `config.json.example` has placeholder values for `control_api.token`,
 `api_keys.tfl` and `api_keys.national_rail`. The board sends them as they are,

@@ -281,3 +281,19 @@ and hourly while it is closed, one request per symbol.
 Both apps use Yahoo's chart endpoint, which Yahoo does not document or support:
 it can change or stop working without notice, and its terms are those of a
 personal tool, so it is not for anything commercial.
+
+### claude_usage
+
+How much of a Claude subscription's 5-hour and 7-day limits is used, as two bars
+under the clock with the percentages beside them. A bar is green, amber from 70%
+and red from 90%.
+
+```json
+{"type": "claude_usage"}
+```
+
+It has no settings, and the board fetches nothing: [`matrixctl
+claude-usage`](cli#claude-usage) reads the numbers from Claude Code and sends
+them. Until the first ones arrive, and after a restart until the next ones, the
+app shows `NO CLAUDE DATA`. A limit with no number, or whose number is more than
+30 minutes old, shows `--`.
