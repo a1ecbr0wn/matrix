@@ -14,10 +14,10 @@ own, and stays up beside every app that does not use the whole panel.
 
 ### world_clock
 
-![The world_clock app on the panel](img/apps/world_clock.png)
-
 The time in another city: your label in small light grey over the time in large
 green, with an analogue clock icon at the top right.
+
+![The world_clock app on the panel](img/apps/world_clock.png)
 
 ```json
 {"type": "world_clock", "tz": "America/New_York", "label": "NY"}
@@ -29,10 +29,10 @@ Needs no key and no network.
 
 ### weather
 
-![The weather app on the panel](img/apps/weather.png)
-
 Current conditions and temperature in °C for a place, with a weather icon (sun,
 cloud, rain, thunderstorm, snow, fog).
+
+![The weather app on the panel](img/apps/weather.png)
 
 ```json
 {"type": "weather", "location": "London,UK"}
@@ -45,10 +45,10 @@ the ISO code for the United Kingdom is `GB`.
 
 ### bus
 
-![The bus app on the panel](img/apps/bus.png)
-
 The next arrivals of one London bus route at one stop, as minutes: the soonest in
 white, and up to three later ones below it (fewer if they do not fit).
+
+![The bus app on the panel](img/apps/bus.png)
 
 ```json
 {"type": "bus", "stop_id": "490016256S", "line": "493"}
@@ -63,10 +63,10 @@ no buses due, or a line that does not serve the stop, shows "NO BUS DATA".
 
 ### tube_status
 
-![The tube_status app on the panel](img/apps/tube_status.png)
-
 The service status of one London Underground line, as GOOD, MINOR or SEVERE, in
 the line's colour.
+
+![The tube_status app on the panel](img/apps/tube_status.png)
 
 ```json
 {"type": "tube_status", "line_id": "district"}
@@ -79,13 +79,13 @@ grey. Uses TfL; `api_keys.tfl` optional. Refreshes every 30 seconds.
 
 ### tube_station
 
-![The tube_station app on the panel](img/apps/tube_station.png)
-
 The next London Underground trains of one line at one station, heading one way:
 your label small on the first row, and under it the minutes of the soonest train
 and as many later ones as fit large (`3M 9M 15M`: three trains at most, fewer when
 the minutes are longer). Both rows are in the line's colour, as in `tube_status`
 (white for the Northern line, whose own colour is black).
+
+![The tube_station app on the panel](img/apps/tube_station.png)
 
 ```json
 {
@@ -105,11 +105,11 @@ optional. Refreshes every 30 seconds.
 
 ### uk_train_status
 
-![The uk_train_status app on the panel](img/apps/uk_train_status.png)
-
 Whether National Rail services between two stations are running well, shown as
 GOOD, MINOR or SEVERE (a cancelled service is SEVERE, a delayed one MINOR), from
 the next departures.
+
+![The uk_train_status app on the panel](img/apps/uk_train_status.png)
 
 ```json
 {"type": "uk_train_status", "from_station": "VIC", "to_station": "BMS"}
@@ -123,8 +123,6 @@ longer accepted.
 
 ### uk_train_station
 
-![The uk_train_station app on the panel](img/apps/uk_train_station.png)
-
 The next trains leaving one station, counted down like the bus and Underground
 apps: the soonest large on the first row as the minutes to it and its
 destination (`7M LONDON WATERLOO`, which scrolls), and under it, small, the
@@ -132,6 +130,8 @@ minutes to the next two (`THEN 13M,14M`). The minutes count to the expected
 time, on UK time, and fall as the minutes pass between fetches. The row is
 white when the train is on time, amber when it differs from the timetable, and
 a cancelled train shows `CANC` in red.
+
+![The uk_train_station app on the panel](img/apps/uk_train_station.png)
 
 ```json
 {"type": "uk_train_station", "station": "WIM", "to_station": "WAT"}
@@ -143,11 +143,11 @@ Refreshes every 30 seconds.
 
 ### football
 
-![The football app on the panel](img/apps/football.png)
-
 The next fixture of a team, then the score while it is in play, from
 [TheSportsDB](https://www.thesportsdb.com)'s free API, which needs no key. The
 match text is long, so it scrolls.
+
+![The football app on the panel](img/apps/football.png)
 
 ```json
 {
@@ -172,11 +172,11 @@ when there is no fixture to show.
 
 ### countdown
 
-![The countdown app on the panel](img/apps/countdown.png)
-
 The days until the next of your events, with a calendar icon: `5 DAYS` under
 `UNTIL CHRISTMAS DAY`, and `TODAY IS` over the event's name on the day itself.
 The day after an event it counts down to the next one in your list.
+
+![The countdown app on the panel](img/apps/countdown.png)
 
 ```json
 {
@@ -202,8 +202,6 @@ board at startup with an error naming the event. Needs no key and no network.
 
 ### wifi_qr
 
-![The wifi_qr app on the panel](img/apps/wifi_qr.png)
-
 A QR code on the right of the panel that a phone camera reads to join a WiFi
 network, so a guest does not have to type the password. The clock stays at the
 top left, with the network's name and its password under it in small text, as
@@ -211,6 +209,8 @@ you typed them, so a guest can type them in if the camera cannot read the code.
 Beside the code there is room for 8 characters, so a longer name or password
 scrolls a character at a time, and the display moves on once both have been
 shown. An open network shows only its name.
+
+![The wifi_qr app on the panel](img/apps/wifi_qr.png)
 
 ```json
 {
@@ -245,11 +245,11 @@ whose `config.json` has no `wifi_qr` entry does not need it.
 
 ### github_grid
 
-![The github_grid app on the panel](img/apps/github_grid.png)
-
 Your GitHub contributions for the past months, as a grid of green squares: the
 brighter the green, the more contributions that day. It reads your public
 profile's contributions page, so needs no key.
+
+![The github_grid app on the panel](img/apps/github_grid.png)
 
 ```json
 {"type": "github_grid", "username": "a1ecbr0wn", "mode": "strip"}
@@ -266,14 +266,14 @@ With `mode` `"full"`:
 
 ### stock_chart
 
-![The stock_chart app on the panel](img/apps/stock_chart.png)
-
 One symbol's day: its ticker in the top right, the price (or the change) beneath
 it, and the day's graph across the bottom half, with the clock still top-left.
 The line is green when the last close is at or above the previous close and red
 when below, with the area under it filled in a dimmer shade of the same colour
 and the previous close as a dotted line. It reads Yahoo's public chart endpoint,
 so needs no key.
+
+![The stock_chart app on the panel](img/apps/stock_chart.png)
 
 ```json
 {"type": "stock_chart", "symbol": "NVDA", "show": "price"}
@@ -292,9 +292,9 @@ unit, so a London share is in pence.
 
 ### stock_list
 
-![The stock_list app on the panel](img/apps/stock_list.png)
+Several stock symbols and how far each has moved on the day, in green or red.
 
-Several symbols and how far each has moved on the day, in green or red.
+![The stock_list app on the panel](img/apps/stock_list.png)
 
 ```json
 {"type": "stock_list", "symbols": ["^GSPC", {"symbol": "^IXIC", "label": "NASDAQ"}, "VOD.L"], "mode": "strip"}
@@ -323,11 +323,11 @@ personal tool, so it is not for anything commercial.
 
 ### claude_usage
 
-![The claude_usage app on the panel](img/apps/claude_usage.png)
-
 How much of a Claude subscription's 5-hour and 7-day limits is used, as two bars
 under the clock with the percentages beside them. A bar is green, amber from 70%
 and red from 90%.
+
+![The claude_usage app on the panel](img/apps/claude_usage.png)
 
 ```json
 {"type": "claude_usage"}
