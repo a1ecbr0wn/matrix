@@ -105,3 +105,42 @@ def test_every_pinned_certificate_loads_into_an_ssl_context():
     # What the board does with each entry; a corrupted PEM fails here and not only on the board.
     for pem in HOST_ROOTS.values():
         ssl.create_default_context().load_verify_locations(cadata=pem)
+
+
+class OutOfRetries(Exception):
+    """Stands in for adafruit_requests.OutOfRetries, which is a plain Exception."""
+
+
+@pytest.mark.parametrize("error", [OutOfRetries("Repeated socket failures"), RuntimeError("no data from socket")])
+@pytest.mark.parametrize("url", ["https://api.tfl.gov.uk/x", "https://api.example.com/x"])
+def test_the_librarys_own_network_errors_reach_the_caller_as_an_oserror(mocker, error, url):
+    session = mocker.Mock()
+    session.get.side_effect = error
+    sessions = HostSessions(session, {TFL: session}, network_errors=(OutOfRetries, RuntimeError))
+    with pytest.raises(OSError, match=str(error)):
+        sessions.get(url)
+
+
+def test_any_other_error_is_passed_on_unchanged(mocker):
+    session = mocker.Mock()
+    session.get.side_effect = KeyError("bug")
+    with pytest.raises(KeyError):
+        HostSessions(session, {}, network_errors=(OutOfRetries,)).get("https://api.example.com/x")
+
+
+@pytest.mark.parametrize(
+    "error", [OSError("timed out"), OutOfRetries("Repeated"), ValueError("bad status"), KeyError("x")]
+)
+def test_the_sockets_are_closed_after_any_failed_request(mocker, error):
+    session, close_sockets = mocker.Mock(), mocker.Mock()
+    session.get.side_effect = error
+    sessions = HostSessions(session, {}, network_errors=(OutOfRetries,), close_sockets=close_sockets)
+    with pytest.raises((OSError, ValueError, KeyError)):
+        sessions.get("https://api.example.com/x")
+    close_sockets.assert_called_once_with()
+
+
+def test_the_sockets_stay_open_after_a_request_that_worked(mocker):
+    close_sockets = mocker.Mock()
+    HostSessions(FakeSession("default"), {}, close_sockets=close_sockets).get("https://api.example.com/x")
+    close_sockets.assert_not_called()

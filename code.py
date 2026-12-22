@@ -18,6 +18,7 @@ from matrix_apps.core.log import log
 from matrix_apps.core.message import status_row
 from matrix_apps.core.network_start import NetworkStart
 from matrix_apps.core.app_registry import build_app
+from matrix_apps.core.app_updates import AppUpdates
 from matrix_apps.core.state import AppCycler
 from matrix_apps.apps.base import apply_schedule
 from matrix_apps.core.color_order import check_brightness, check_color_mode
@@ -221,6 +222,7 @@ def main():
     else:
         server = None
 
+    app_updates = AppUpdates(app_list)
     last_tick = time.monotonic()
     frames = 0
     frames_since = last_tick
@@ -251,8 +253,7 @@ def main():
         started = time.monotonic()
         if not renderer.root_group.hidden:
             local_clock_app.update(now, session)
-            for app in app_list:
-                app.update(now, session)
+            app_updates.run(now, session)
         busy["update"] += time.monotonic() - started
 
         elapsed = time.monotonic() - last_tick

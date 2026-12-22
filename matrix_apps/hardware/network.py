@@ -47,6 +47,10 @@ def get_requests_session():
     Hosts not in HOST_ROOTS go through a default session on the radio's built-in root bundle. Each host in
     HOST_ROOTS gets its own session on a context that trusts only its root, because a root loaded into a
     context replaces the built-in bundle there. All sessions share one socket pool.
+
+    Network errors from the library (OutOfRetries and RuntimeError) are raised as OSError by the HostSessions,
+    so a caller catches OSError alone. When a get() fails every socket of the pool is closed, because the
+    library can leave one open that blocks its host.
     """
     pool = socketpool.SocketPool(wifi.radio)
     default = adafruit_requests.Session(pool, adafruit_connection_manager.get_radio_ssl_context(wifi.radio))
@@ -55,7 +59,12 @@ def get_requests_session():
         context = ssl.create_default_context()
         context.load_verify_locations(cadata=pem)
         pinned[host] = adafruit_requests.Session(pool, context)
-    return HostSessions(default, pinned)
+    return HostSessions(
+        default,
+        pinned,
+        network_errors=(adafruit_requests.OutOfRetries, RuntimeError),
+        close_sockets=lambda: adafruit_connection_manager.connection_manager_close_all(pool),
+    )
 
 
 def sync_ntp(pool=None):

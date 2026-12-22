@@ -22,7 +22,7 @@ ICON = "chart"
 ICON_SMALL = "chart_small"
 CHANGE_DECIMALS = 1
 # What building a frame from the quotes could raise, whatever they held.
-_FRAME_ERRORS = (ValueError, TypeError, OverflowError, ZeroDivisionError, KeyError, IndexError)
+_FRAME_ERRORS = (ValueError, TypeError, OverflowError, ZeroDivisionError, KeyError, IndexError, MemoryError)
 
 
 def _entry(item):
