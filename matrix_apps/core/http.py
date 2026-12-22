@@ -41,22 +41,36 @@ class HostSessions:
 
     The library reports some lost connections with exceptions of its own that are not an OSError. They are raised as
     one here, so a caller handles a request that fails by catching OSError. Reading the answer can still raise others.
+
+    It also leaves the socket of some failed requests open, a timeout while it reads the headers for one, and then
+    refuses every later request to that host. So when get() fails every socket is closed, and the next request to
+    each host connects again. A caller must therefore close each response before the next get(): one left open
+    across a failure would block its session.
     """
 
-    def __init__(self, default, by_host, network_errors=()):
+    def __init__(self, default, by_host, network_errors=(), close_sockets=lambda: None):
         """default is the session for every other host; by_host maps a lowercase host name to its session;
-        network_errors is a tuple of the exception types to raise as an OSError.
+        network_errors is a tuple of the exception types to raise as an OSError; close_sockets is called after any
+        failed request, and closes every socket the sessions hold.
         """
         self._default = default
         self._by_host = by_host
         self._network_errors = network_errors
+        self._close_sockets = close_sockets
 
     def get(self, url, **kwargs):
         """Like adafruit_requests.Session.get: forwards url and any keyword arguments (such as headers).
 
         Raises OSError for any of the network errors, with the original type and message as its text.
+        A failure of any kind also closes every socket the sessions hold.
         """
         try:
-            return self._by_host.get(_host(url), self._default).get(url, **kwargs)
+            response = None
+            try:
+                response = self._by_host.get(_host(url), self._default).get(url, **kwargs)
+            finally:
+                if response is None:
+                    self._close_sockets()
+            return response
         except self._network_errors as error:
             raise OSError("%s: %s" % (type(error).__name__, error)) from error

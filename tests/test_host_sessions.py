@@ -126,3 +126,21 @@ def test_any_other_error_is_passed_on_unchanged(mocker):
     session.get.side_effect = KeyError("bug")
     with pytest.raises(KeyError):
         HostSessions(session, {}, network_errors=(OutOfRetries,)).get("https://api.example.com/x")
+
+
+@pytest.mark.parametrize(
+    "error", [OSError("timed out"), OutOfRetries("Repeated"), ValueError("bad status"), KeyError("x")]
+)
+def test_the_sockets_are_closed_after_any_failed_request(mocker, error):
+    session, close_sockets = mocker.Mock(), mocker.Mock()
+    session.get.side_effect = error
+    sessions = HostSessions(session, {}, network_errors=(OutOfRetries,), close_sockets=close_sockets)
+    with pytest.raises((OSError, ValueError, KeyError)):
+        sessions.get("https://api.example.com/x")
+    close_sockets.assert_called_once_with()
+
+
+def test_the_sockets_stay_open_after_a_request_that_worked(mocker):
+    close_sockets = mocker.Mock()
+    HostSessions(FakeSession("default"), {}, close_sockets=close_sockets).get("https://api.example.com/x")
+    close_sockets.assert_not_called()
