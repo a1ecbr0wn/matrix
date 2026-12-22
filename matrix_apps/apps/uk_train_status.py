@@ -20,11 +20,12 @@ def board_request(api_key, station, to_station=None, rows=BOARD_ROWS):
     """The URL and the headers to fetch the next `rows` departures from `station`.
 
     With `to_station`, only trains calling there are listed. The key goes in the x-apikey header, never in the URL;
-    without a key the headers are empty and the service answers 401.
+    without a key the headers are empty and the service answers 401. A key given as a number is sent as text, since the
+    library refuses any other type with an error that quotes the key, which would be logged.
     """
     params = {"filterCrs": to_station, "filterType": "to"} if to_station else {}
     params["numRows"] = rows
-    return build_url(f"{BOARD_URL}{station}", params), ({"x-apikey": api_key} if api_key else {})
+    return build_url(f"{BOARD_URL}{station}", params), ({"x-apikey": str(api_key)} if api_key else {})
 
 
 def _bucket_from_services(services):

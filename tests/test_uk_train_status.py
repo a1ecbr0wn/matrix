@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 from datetime import timezone as dt_timezone
 
-from matrix_apps.apps.uk_train_status import UkTrainStatusApp
+from matrix_apps.apps.uk_train_status import UkTrainStatusApp, board_request
 from matrix_apps.core.draw_commands import AppFrame, Icon, Text
 
 BOARD_URL = "https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS/api/20220120/GetDepartureBoard/%s"
@@ -70,6 +70,12 @@ def test_the_api_key_is_sent_in_the_x_apikey_header_not_the_url():
     app.update(NOW, session)
     assert session.headers == [{"x-apikey": "secret-key"}]
     assert "secret-key" not in session.calls[0]
+
+
+def test_a_key_given_as_a_number_is_sent_as_text():
+    # adafruit_requests refuses a header that is not text, and quotes its value in the error, which would be logged.
+    _url, headers = board_request(12345, "VIC")
+    assert headers == {"x-apikey": "12345"}
 
 
 def test_update_without_api_key_sends_no_header():
