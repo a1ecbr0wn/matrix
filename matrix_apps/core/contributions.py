@@ -1,6 +1,8 @@
 # The page is scanned as bytes, so a multi-byte character split between two chunks needs no decoding.
 MARKER = b"contribution-day-component-"
 LEVEL = b'data-level="'
+# Comes after every cell, so a page without it was cut off.
+TABLE_END = b"</table>"
 
 WEEKS = 53
 DAYS = 7
@@ -25,6 +27,7 @@ class ContributionParser:
         self._carry = b""
         self._rows = [["0"] * WEEKS for _ in range(DAYS)]
         self._cells = 0
+        self._complete = False
 
     def feed(self, chunk):
         """Take the next chunk of the page (bytes, or a str, which is encoded), storing every cell completed by it.
@@ -35,6 +38,8 @@ class ContributionParser:
         if isinstance(chunk, str):
             chunk = chunk.encode("utf-8")
         buf = self._carry + chunk
+        if buf.find(TABLE_END) >= 0:
+            self._complete = True
         pos = 0
         while True:
             start = buf.find(MARKER, pos)
@@ -88,8 +93,11 @@ class ContributionParser:
         """Return the 7 weekday rows (Sunday first) as strings of 53 layer digits, the oldest week first.
 
         Level n is the layer digit n + 1; a day with no cell is "0", which is not drawn. Raises ValueError
-        if no cell was found, which means the page was not a contribution table.
+        if no cell was found, which means the page was not a contribution table, or if the end of the table was not,
+        which means the connection closed before the whole page arrived.
         """
         if self._cells == 0:
             raise ValueError("no contribution cells in the page")
+        if not self._complete:
+            raise ValueError("the page was cut off")
         return ["".join(row) for row in self._rows]

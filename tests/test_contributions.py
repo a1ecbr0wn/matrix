@@ -98,6 +98,14 @@ def test_an_empty_response_is_an_error():
         ContributionParser().rows()
 
 
+def test_a_page_cut_off_before_the_end_of_the_table_is_an_error():
+    # The library ends an answer quietly when the connection closes early, so the page itself has to show it is whole.
+    page = _page(_all_cells([week_levels[:4] for week_levels in _levels()]), foot="</table>")
+    for length in range(page.index("data-level"), len(page)):
+        with pytest.raises(ValueError):
+            _parse(page[:length])
+
+
 def test_a_cell_with_an_unusable_id_or_level_is_ignored():
     cells = [
         _cell(0, 0, 2),
