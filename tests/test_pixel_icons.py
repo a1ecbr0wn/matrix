@@ -126,3 +126,21 @@ def test_the_clock_is_a_square_ring_with_two_hands():
     # The minute hand runs up from the centre, the hour hand to the right of it.
     assert [rows[r][5] for r in range(2, 6)] == [1, 1, 1, 1]
     assert rows[5][6:8] == [1, 1]
+
+
+def test_the_chart_icon_is_grey_axes_under_a_green_line_and_fits_the_icon_area():
+    assert icon_size("chart") == (15, 13)
+    assert icon_palette_colors("chart", TINT) == [None, "#a0a0a0", "#00ff4a"]
+    rows = icon_layer_rows("chart")
+    assert all(row[0] == 1 for row in rows)  # the vertical axis
+    assert rows[-1] == [1] * 15  # the horizontal axis
+    assert 2 in rows[1]  # the line reaches the top right
+
+
+def test_the_small_chart_icon_is_the_same_picture_in_less_room():
+    assert icon_size("chart_small") == (11, 9)
+    assert icon_palette_colors("chart_small", TINT) == icon_palette_colors("chart", TINT)
+    rows = icon_layer_rows("chart_small")
+    assert all(row[0] == 1 for row in rows)
+    assert rows[-1] == [1] * 11
+    assert 2 in rows[0]  # the line reaches the top right

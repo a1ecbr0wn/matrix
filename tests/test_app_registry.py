@@ -304,3 +304,62 @@ def test_a_name_in_the_entry_is_ignored_by_the_app():
     plain = build_app({"type": "world_clock", "tz": "America/New_York", "label": "NY"}, API_KEYS)
     assert type(named) is type(plain)
     assert (named.tz_name, named.label) == (plain.tz_name, plain.label)
+
+
+def test_build_stock_chart_defaults_to_the_price():
+    from matrix_apps.apps.stock_chart import StockChartApp
+
+    app = build_app({"type": "stock_chart", "symbol": "TSLA"}, API_KEYS)
+    assert isinstance(app, StockChartApp)
+    assert (app.label, app.show) == ("TSLA", "price")
+
+
+def test_build_stock_chart_takes_a_label_and_show():
+    app = build_app({"type": "stock_chart", "symbol": "^GSPC", "label": "SP500", "show": "change"}, API_KEYS)
+    assert (app.label, app.show) == ("SP500", "change")
+
+
+def test_build_stock_chart_requires_a_symbol():
+    with pytest.raises(KeyError):
+        build_app({"type": "stock_chart"}, API_KEYS)
+
+
+def test_build_stock_chart_rejects_a_bad_symbol_show_and_label():
+    for entry in (
+        {"symbol": "TS LA"},
+        {"symbol": "TSLA", "show": "both"},
+        {"symbol": "TSLA", "label": ""},
+    ):
+        with pytest.raises(ValueError):
+            build_app({"type": "stock_chart", **entry}, API_KEYS)
+
+
+def test_build_stock_list_defaults_to_strip_mode():
+    from matrix_apps.apps.stock_list import StockListApp
+
+    app = build_app({"type": "stock_list", "symbols": ["TSLA", "^GSPC"]}, API_KEYS)
+    assert isinstance(app, StockListApp)
+    assert app.mode == "strip"
+
+
+def test_build_stock_list_takes_the_mode_and_labelled_symbols():
+    entry = {"type": "stock_list", "symbols": [{"symbol": "^GSPC", "label": "SP500"}, "TSLA", "VOD.L"], "mode": "full"}
+    app = build_app(entry, API_KEYS)
+    assert app.mode == "full"
+
+
+def test_build_stock_list_requires_symbols():
+    with pytest.raises(KeyError):
+        build_app({"type": "stock_list"}, API_KEYS)
+
+
+def test_build_stock_list_rejects_a_bad_mode_symbol_and_count():
+    for entry in (
+        {"symbols": ["TSLA", "^GSPC"], "mode": "huge"},
+        {"symbols": ["TSLA", "A B"]},
+        {"symbols": ["TSLA"]},
+        {"symbols": ["A", "B", "C", "D"], "mode": "strip"},
+        {"symbols": ["A", "B", "C", "D", "E"], "mode": "full"},
+    ):
+        with pytest.raises(ValueError):
+            build_app({"type": "stock_list", **entry}, API_KEYS)

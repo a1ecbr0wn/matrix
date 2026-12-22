@@ -2,6 +2,8 @@ from ..apps.bus import BusApp
 from ..apps.countdown import CountdownApp
 from ..apps.football import FootballApp
 from ..apps.github_grid import GithubGridApp
+from ..apps.stock_chart import StockChartApp
+from ..apps.stock_list import StockListApp
 from ..apps.tube_station import TubeStationApp
 from ..apps.tube_status import TubeStatusApp
 from ..apps.uk_train_station import UkTrainStationApp
@@ -85,6 +87,22 @@ def _build_github_grid(instance_config, api_keys, local_tz):
     return GithubGridApp(instance_config["username"], instance_config.get("mode", "strip"))
 
 
+def _build_stock_chart(instance_config, api_keys, local_tz):
+    """Build a StockChartApp for the entry's symbol. The label is optional, and show defaults to "price".
+
+    Raises ValueError for an invalid symbol, label or show.
+    """
+    return StockChartApp(instance_config["symbol"], instance_config.get("label"), instance_config.get("show", "price"))
+
+
+def _build_stock_list(instance_config, api_keys, local_tz):
+    """Build a StockListApp for the entry's symbols. The mode is optional and defaults to "strip".
+
+    Raises ValueError for an invalid symbol, label or mode, or a number of symbols the mode does not show.
+    """
+    return StockListApp(instance_config["symbols"], instance_config.get("mode", "strip"))
+
+
 def _build_countdown(instance_config, api_keys, local_tz):
     """Build a CountdownApp for the entry's events, counting days on the local clock's date.
 
@@ -118,6 +136,8 @@ FACTORIES = {
     "tube_station": _build_tube_station,
     "football": _build_football,
     "github_grid": _build_github_grid,
+    "stock_chart": _build_stock_chart,
+    "stock_list": _build_stock_list,
     "countdown": _build_countdown,
     "wifi_qr": _build_wifi_qr,
 }

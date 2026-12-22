@@ -125,6 +125,8 @@ display options and the apps you want. Every key is described in
   needed)
 - TheSportsDB (football app): none | uses the free public key
 - GitHub (github_grid app): none | reads the public contributions page
+- Yahoo Finance (stock_chart and stock_list apps): none | reads Yahoo's public
+  chart endpoint, which is unofficial and can change without notice
 
 `config.json.example` has placeholder values for `control_api.token`,
 `api_keys.tfl` and `api_keys.national_rail`. The board sends them as they are,
