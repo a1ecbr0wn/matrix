@@ -244,11 +244,11 @@ and the previous close as a dotted line. It reads Yahoo's public chart endpoint,
 so needs no key.
 
 ```json
-{"type": "stock_chart", "symbol": "TSLA", "show": "price"}
+{"type": "stock_chart", "symbol": "NVDA", "show": "price"}
 ```
 
-`symbol` is anything Yahoo knows: a share with its exchange suffix (`TSLA`,
-`VOD.L`), an index (`^GSPC`, `^FTSE`), a currency pair (`GBPUSD=X`), a future
+`symbol` is anything Yahoo knows: a share with its exchange suffix (`NVDA`,
+`VOD.L`), an index (`^GSPC`, `^VIX`), a currency pair (`GBPUSD=X`), a future
 (`GC=F`) or a crypto pair (`BTC-USD`). It is letters, digits and `. ^ - =`, at
 most 20 characters. `label` (optional) is shown instead of the ticker, which is
 the symbol without a leading `^`. `show` is `"price"` (default) or `"change"`,
@@ -272,8 +272,8 @@ with a `symbol` and an optional `label` (default: the ticker). `mode` is
 the bottom half shows two symbols in the large font or three in the small one) or
 `"full"` (two to four symbols in the large font, using the whole panel and hiding
 the clock).
-So `strip` takes 2 or 3 symbols and `full` takes 2 to 4; any other count stops
-the board at startup. For more symbols, add another `stock_list` entry. A symbol
+So `strip` takes 2 or 3 symbols and `full` takes 2 to 4; any other count logs a
+warning and continues. For more symbols, add another `stock_list` entry. A symbol
 with no quote yet shows `--` and does not affect the others; after a failure its
 last quote stays. Each symbol refreshes every 2 minutes while its market is open
 and hourly while it is closed, one request per symbol.
