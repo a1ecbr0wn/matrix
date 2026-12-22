@@ -5,6 +5,8 @@ import sys
 
 import pytest
 
+from matrix_apps.core.http import throw_away
+
 
 class OutOfRetries(Exception):
     """As in adafruit_requests: a plain Exception, which no app catches."""
@@ -36,3 +38,8 @@ def test_a_failed_request_closes_the_sockets_of_the_sessions_pool(network):
         network.get_requests_session().get("https://api.example.com/x")
     pool = network.adafruit_requests.Session.call_args.args[0]
     network.adafruit_connection_manager.connection_manager_close_all.assert_called_once_with(pool)
+
+
+def test_the_librarys_loop_that_can_freeze_the_board_is_replaced(network):
+    network.get_requests_session()
+    assert network.adafruit_requests.Response._throw_away is throw_away
