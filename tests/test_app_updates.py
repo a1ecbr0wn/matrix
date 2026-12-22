@@ -4,7 +4,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from matrix_apps.core.app_updates import RETRY, AppUpdates
+from matrix_apps.core.app_faults import RETRY
+from matrix_apps.core.app_updates import AppUpdates
 
 NOW = datetime(2026, 12, 22, 12, 0, tzinfo=timezone.utc)
 SESSION = object()
