@@ -1,4 +1,5 @@
 from ..apps.bus import BusApp
+from ..apps.claude_usage import ClaudeUsageApp
 from ..apps.countdown import CountdownApp
 from ..apps.football import FootballApp
 from ..apps.github_grid import GithubGridApp
@@ -104,6 +105,11 @@ def _build_stock_list(instance_config, api_keys, local_tz):
     return StockListApp(instance_config["symbols"], instance_config.get("mode", "strip"))
 
 
+def _build_claude_usage(instance_config, api_keys, local_tz):
+    """Build a ClaudeUsageApp, which has no settings of its own."""
+    return ClaudeUsageApp()
+
+
 def _build_countdown(instance_config, api_keys, local_tz):
     """Build a CountdownApp for the entry's events, counting days on the local clock's date.
 
@@ -139,6 +145,7 @@ FACTORIES = {
     "github_grid": _build_github_grid,
     "stock_chart": _build_stock_chart,
     "stock_list": _build_stock_list,
+    "claude_usage": _build_claude_usage,
     "countdown": _build_countdown,
     "wifi_qr": _build_wifi_qr,
 }

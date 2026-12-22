@@ -3,6 +3,7 @@ import time
 
 from adafruit_httpserver import JSONResponse, Request, Response, Server
 
+from ..core.claude_bars import check_usage
 from ..core.config_secrets import mask_config, restore_hidden
 from ..core.config_store import ConfigWriteError, save_config
 from ..core.config_validation import MIN_TOKEN_CHARS, validate_config
@@ -221,6 +222,7 @@ def build_control_api(
     request_reload,
     request_reboot,
     request_update=lambda action: False,
+    show_claude_usage=lambda five_hour, seven_day: False,
     release=None,
     save=save_config,
     validate=validate_config,
@@ -237,13 +239,14 @@ def build_control_api(
     is logged (never the token) and None is returned. Otherwise the configured Server is returned, not started.
 
     The paths are /versions and, under /v1: GET /status, GET and PUT /config, POST /config/validate, POST /reload,
-    POST /reboot, POST /update/check, POST /update/apply and GET /log. Any other path or method answers 404 with the
-    versions served, after the token check. `config` is the running configuration; it is never changed, and
+    POST /reboot, POST /update/check, POST /update/apply, PUT /claude-usage and GET /log. Any other path or method
+    answers 404 with the versions served, after the token check. `config` is the running configuration; it is never changed, and
     GET /config returns it with its secrets masked.
     `status()` returns a dict with circuitpython, uptime_s, free_kb, current_app, config_state, config_error and update
     (the Updater's status), to which /status adds api_version and boot. `request_update(action)` is called with
     "check" or "apply" and returns whether the board took the request; it is acted on at the next pass of the main
-    loop. `release` is the release tag the board runs, such as "v0.4.0", or None. It is read once, as it only changes
+    loop. `show_claude_usage(five_hour, seven_day)` is called with two whole percentages, or None for a limit with no
+    value, and returns whether a claude_usage app took them. `release` is the release tag the board runs, such as "v0.4.0", or None. It is read once, as it only changes
     with a restart. When it is a release tag, every answer to a request that had the token carries it in the
     RELEASE_HEADER header; otherwise no answer has that header, so only a release tag is ever sent in one.
     `save(config, backup=True)` writes a configuration and raises ConfigWriteError when it cannot.
@@ -391,6 +394,23 @@ def build_control_api(
         """POST /v1/update/apply: ask the board to install the latest release now, whatever the time of day; 202, or
         409 when it cannot update."""
         return update_request(request, "apply")
+
+    @guarded("/v1/claude-usage", ["PUT"])
+    def put_claude_usage(request):
+        """PUT /v1/claude-usage: show how much of the Claude limits is used.
+
+        The body is {"five_hour": 23, "seven_day": 41}; each is a percentage of 0 or more, or null or absent when it
+        has no value, and the two replace the last ones sent. Answers 200 with {"shown": false} when no claude_usage
+        app is configured, 422 naming each bad value, in which case nothing changes, 400 for a body that is not JSON
+        and 413 for one over MAX_BODY_BYTES. Nothing is written to flash or, as it is sent every few minutes, logged.
+        """
+        body, answer = _read_json(request, headers)
+        if answer is not None:
+            return answer
+        usage, errors = check_usage(body)
+        if errors:
+            return _errors_answer(request, errors, headers)
+        return reply(request, {"shown": show_claude_usage(usage[0], usage[1])})
 
     @guarded("/v1/log", ["GET"])
     def get_log(request):

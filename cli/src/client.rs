@@ -134,9 +134,14 @@ pub struct UreqTransport {
 impl UreqTransport {
     /// A transport to the board at `base`, sending `token` as the bearer token. A trailing `/` on `base` is dropped.
     pub fn new(base: &str, token: &str) -> Self {
+        Self::with_timeout(base, token, Duration::from_secs(10))
+    }
+
+    /// Like `new`, but each request must finish within `timeout`, not the usual 10 seconds.
+    pub fn with_timeout(base: &str, token: &str, timeout: Duration) -> Self {
         let agent: ureq::Agent = ureq::Agent::config_builder()
             .http_status_as_error(false)
-            .timeout_global(Some(Duration::from_secs(10)))
+            .timeout_global(Some(timeout))
             .build()
             .into();
         UreqTransport {
@@ -470,6 +475,18 @@ impl<'a> Api<'a> {
         match reply.status {
             202 => Ok(()),
             409 => Err(Error::UpdateRefused(error_text(&reply.body))),
+            _ => Err(http_error(&reply)),
+        }
+    }
+
+    /// `PUT /claude-usage`: the percentages for the board's Claude usage app. Returns whether an app shows them.
+    pub fn claude_usage(&self, usage: &Value) -> Result<bool, Error> {
+        let reply = self.call("PUT", "/claude-usage", Some(usage))?;
+        match reply.status {
+            200 => Ok(decode::<Value>(&reply)?["shown"].as_bool().unwrap_or(false)),
+            404 => Err(Error::Incompatible(
+                "this board's software cannot show Claude usage; upgrade it".into(),
+            )),
             _ => Err(http_error(&reply)),
         }
     }

@@ -193,11 +193,26 @@ _CHART_SMALL_ROWS = [
     "11111111111",
 ]
 
+# The blocky Claude Code creature: two eyes, an arm at each side and four legs.
+_CLAUDE_ROWS = [
+    "00111111111111100",
+    "00111111111111100",
+    "00110111111101100",
+    "00110111111101100",
+    "11111111111111111",
+    "11111111111111111",
+    "00111111111111100",
+    "00111111111111100",
+    "00010100000101000",
+    "00010100000101000",
+]
+
 ICONS = {
     "bus": _BUS_ROWS,
     "calendar": _CALENDAR_ROWS,
     "chart": _CHART_ROWS,
     "chart_small": _CHART_SMALL_ROWS,
+    "claude": _CLAUDE_ROWS,
     "clock": _CLOCK_ROWS,
     "train": _TRAIN_ROWS,
     "tfl_roundel": _ROUNDEL_ROWS,

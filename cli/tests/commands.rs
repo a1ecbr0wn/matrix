@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use matrixctl::cli::{Deps, run};
 use matrixctl::cli_update::GithubInstaller;
+use matrixctl::client::{Transport, UreqTransport};
 use matrixctl::config_edit::{Editor, Sleeper};
 use matrixctl::discover::Board;
 
@@ -136,6 +137,7 @@ fn board(extra: impl Fn(&Req) -> Option<(u16, String)> + Send + 'static) -> Hand
             ("GET", "/v1/config") => fixture!("config_masked"),
             ("POST", "/v1/config/validate") => fixture!("validate_ok"),
             ("PUT", "/v1/config") => fixture!("put_ok"),
+            ("PUT", "/v1/claude-usage") => fixture!("claude_usage_ok"),
             ("POST", "/v1/reload") => return (202, fixture!("reload").into()),
             ("POST", "/v1/reboot") => return (202, fixture!("reboot").into()),
             ("POST", "/v1/update/check" | "/v1/update/apply") => {
@@ -171,12 +173,16 @@ fn deps(vars: &'static [(&'static str, &'static str)]) -> Deps {
                 .map(|(_, v)| v.to_string())
         }),
         settings_file: Ok(None),
-        run_command: Box::new(|_| Err("no commands in tests".into())),
+        run_command: Box::new(|_, _| Err("no commands in tests".into())),
         sleeper: Box::new(NoSleep),
         editor: Box::new(ScriptedEditor(String::new())),
         browse: Box::new(Vec::new),
         keep_going: Box::new(|| false),
         installer: Box::new(GithubInstaller::new(None, None)),
+        ask_claude: Box::new(|_| Err("no Claude Code in tests".into())),
+        job_system: None,
+        this_program: Err("no program in tests".into()),
+        run_program: Box::new(|_| Err("no programs in tests".into())),
     }
 }
 
@@ -909,4 +915,182 @@ fn a_token_with_a_newline_is_refused_before_any_request() {
         "{err}"
     );
     assert!(stub.requests().is_empty());
+}
+
+// --- claude-usage
+
+const USAGE: &str = r#"{"is_error":false,"num_turns":0,"result":"Current session: 55% used · 4h of 5h\nCurrent week (all models): 17% used · day 2 of 7"}"#;
+
+fn with_claude(answer: Result<&'static str, &'static str>) -> Deps {
+    Deps {
+        ask_claude: Box::new(move |program| {
+            assert_eq!(program, "claude");
+            answer.map(str::to_string).map_err(str::to_string)
+        }),
+        ..deps(TOKEN_ENV)
+    }
+}
+
+#[test]
+fn claude_usage_sends_the_percentages_and_prints_them() {
+    let stub = Stub::start(board(|_| None));
+    let (code, out, err) = go(&stub, &with_claude(Ok(USAGE)), &["claude-usage"]);
+    assert_eq!((code, out.as_str()), (0, "5h: 55%\n7d: 17%\n"), "{err}");
+    assert_eq!(stub.requests(), ["GET /versions", "PUT /v1/claude-usage"]);
+    assert_eq!(stub.body_of("PUT"), r#"{"five_hour":55,"seven_day":17}"#);
+}
+
+#[test]
+fn claude_usage_as_json_and_with_no_app_to_show_it() {
+    let stub = Stub::start(board(|req| {
+        (req.method == "PUT").then(|| (200, r#"{"shown":false}"#.into()))
+    }));
+    let (_, out, _) = go(&stub, &with_claude(Ok(USAGE)), &["--json", "claude-usage"]);
+    let value: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        value,
+        serde_json::json!({"five_hour": 55, "seven_day": 17, "shown": false})
+    );
+    let (code, out, _) = go(&stub, &with_claude(Ok(USAGE)), &["claude-usage"]);
+    assert!(code == 0 && out.contains("no claude_usage app"), "{out}");
+}
+
+#[test]
+fn nothing_is_sent_when_claude_code_gives_no_numbers() {
+    for (answer, want) in [
+        (
+            Err("it did not finish within 60 seconds"),
+            "did not finish within 60",
+        ),
+        (Ok("Not logged in"), "not JSON"),
+    ] {
+        let stub = Stub::start(board(|_| None));
+        let (code, out, err) = go(&stub, &with_claude(answer), &["claude-usage"]);
+        assert_eq!((code, out.as_str()), (1, ""));
+        assert!(err.contains(want), "{err}");
+        assert_eq!(stub.requests(), ["GET /versions"]);
+    }
+}
+
+#[test]
+fn only_claude_usage_limits_token_cmd() {
+    for (command, limited) in [("claude-usage", true), ("status", false)] {
+        let stub = Stub::start(board(|_| None));
+        let deps = Deps {
+            env: Box::new(|_| None),
+            settings_file: Ok(Some("token_cmd = \"x\"".into())),
+            run_command: Box::new(move |_, limit| {
+                assert_eq!(limit.is_some(), limited);
+                Ok("sekret-token-0123456789".into())
+            }),
+            ..with_claude(Ok(USAGE))
+        };
+        assert_eq!(go(&stub, &deps, &[command]).0, 0);
+    }
+}
+
+#[test]
+fn a_board_too_old_for_claude_usage_says_so() {
+    let stub = Stub::start(board(|req| {
+        (req.method == "PUT").then(|| (404, fixture!("not_found_404").into()))
+    }));
+    let (code, _, err) = go(&stub, &with_claude(Ok(USAGE)), &["claude-usage"]);
+    assert!(
+        code == 1 && err.contains("cannot show Claude usage"),
+        "{err}"
+    );
+}
+
+#[test]
+fn a_board_that_does_not_answer_is_given_up_on_at_the_limit() {
+    // Accepts connections and never answers them.
+    let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", silent.local_addr().unwrap());
+    let transport = UreqTransport::with_timeout(&url, "token", Duration::from_millis(300));
+    let started = std::time::Instant::now();
+    assert!(transport.send("GET", "/versions", None).is_err());
+    let took = started.elapsed();
+    assert!(
+        took > Duration::from_millis(200) && took < Duration::from_secs(5),
+        "{took:?}"
+    );
+}
+
+#[cfg(unix)]
+mod background_job {
+    use super::*;
+    use matrixctl::background_job::System;
+    use std::path::Path;
+
+    /// A home with a `claude` on its PATH, and dependencies that run the job commands as systemd would, all well.
+    fn install_in(home: &Path, settings: &str, args: &[&str]) -> (u8, String, String) {
+        let bin = home.join("my bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::write(bin.join("claude"), "").unwrap();
+        let home = home.to_str().unwrap().to_string();
+        let deps = Deps {
+            env: Box::new(move |name| match name {
+                "HOME" => Some(home.clone()),
+                "PATH" => Some(format!("/nowhere:{home}/my bin")),
+                "MATRIXCTL_TOKEN" => Some("only-in-the-shell-0123".into()),
+                _ => None,
+            }),
+            settings_file: Ok(Some(settings.to_string())),
+            job_system: Some(System::Systemd),
+            this_program: Ok("/opt/matrixctl".into()),
+            run_program: Box::new(|_| Ok(String::new())),
+            ..deps(&[])
+        };
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let mut all = vec!["matrixctl"];
+        all.extend_from_slice(args);
+        let code = run(all, &deps, &mut out, &mut err);
+        (
+            code,
+            String::from_utf8(out).unwrap(),
+            String::from_utf8(err).unwrap(),
+        )
+    }
+
+    #[test]
+    fn install_records_full_paths_and_the_url_but_no_token_and_remove_undoes_it() {
+        let home = tempfile::tempdir().unwrap();
+        let install = ["--url", "http://board:5000", "claude-usage", "install"];
+        let (code, out, err) = install_in(home.path(), "token = \"in-the-file-012345\"", &install);
+        assert!(code == 0 && out.starts_with("installed"), "{err}");
+        let unit = home
+            .path()
+            .join(".config/systemd/user/matrixctl-claude-usage.service");
+        let text = std::fs::read_to_string(&unit).unwrap();
+        let command = format!(
+            "ExecStart=:\"/opt/matrixctl\" \"--url\" \"http://board:5000\" \"claude-usage\" \"--claude\" \"{}/my bin/claude\"",
+            home.path().display()
+        );
+        assert!(text.contains(&command), "{text}");
+        assert!(!text.contains("012345") && !text.contains("only-in-the-shell"));
+
+        let remove = ["claude-usage", "remove"];
+        assert_eq!(install_in(home.path(), "", &remove).1, "removed\n");
+        assert!(!unit.exists());
+        let (code, out, _) = install_in(home.path(), "", &remove);
+        assert_eq!((code, out.as_str()), (0, "there was no background job\n"));
+    }
+
+    #[test]
+    fn install_needs_a_saved_token_and_a_claude_that_is_there() {
+        let home = tempfile::tempdir().unwrap();
+        let (code, _, err) = install_in(home.path(), "", &["claude-usage", "install"]);
+        assert!(code == 1 && err.contains("settings file"), "{err}");
+        let missing = ["claude-usage", "install", "--claude", "/no/such/claude"];
+        let (code, _, err) = install_in(home.path(), "token_cmd = \"x\"", &missing);
+        assert!(code == 1 && err.contains("--claude <path>"), "{err}");
+        assert!(!home.path().join(".config").exists());
+    }
+
+    #[test]
+    fn install_is_refused_where_there_is_nothing_to_run_it() {
+        let stub = Stub::start(board(|_| None));
+        let (code, _, err) = go(&stub, &deps(TOKEN_ENV), &["claude-usage", "install"]);
+        assert!(code == 1 && err.contains("macOS and Linux only"), "{err}");
+    }
 }

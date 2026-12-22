@@ -20,7 +20,7 @@ from ..core.config import app_entries
 from ..core.draw_commands import EMPTY_FRAME
 from ..core.state import AppCycler
 from .compositor import SimulatorCompositor
-from .test_data import FakeTestSession
+from .test_data import FakeTestSession, send_claude_usage
 
 DEFAULT_CONFIG_PATH = "config.json"
 
@@ -80,6 +80,8 @@ def main(config_path=DEFAULT_CONFIG_PATH):
                     cycler.jump_to(index)
 
         local_clock_app.update(now, session=session)
+        if session is not None:
+            send_claude_usage(app_list, now)
         for app in app_list:
             app.update(now, session=session)
 
