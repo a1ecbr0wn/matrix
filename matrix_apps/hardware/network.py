@@ -7,7 +7,7 @@ import rtc
 import socketpool
 import wifi
 
-from ..core.http import HostSessions
+from ..core.http import HostSessions, throw_away
 from .tls_roots import HOST_ROOTS
 
 
@@ -49,9 +49,10 @@ def get_requests_session():
     context replaces the built-in bundle there. All sessions share one socket pool.
 
     Network errors from the library (OutOfRetries and RuntimeError) are raised as OSError by the HostSessions,
-    so a caller catches OSError alone. When a get() fails every socket of the pool is closed, because the
-    library can leave one open that blocks its host.
+    so a caller of get() catches OSError alone; reading the answer can still raise others. When a get() fails
+    every socket of the pool is closed, because the library can leave one open that blocks its host.
     """
+    adafruit_requests.Response._throw_away = throw_away  # the library's own can freeze the board, see throw_away
     pool = socketpool.SocketPool(wifi.radio)
     default = adafruit_requests.Session(pool, adafruit_connection_manager.get_radio_ssl_context(wifi.radio))
     pinned = {}

@@ -31,6 +31,21 @@ def _host(url):
     return authority.rsplit("@", 1)[-1].split(":", 1)[0].lower()
 
 
+def throw_away(response, nbytes):
+    """Read and drop `nbytes` of an answer: a replacement for adafruit_requests.Response._throw_away.
+
+    The library's own version (4.1.18 and before) loops for ever when the server closes the connection between two
+    chunks, as a closed socket keeps giving 0 bytes, and that freezes the board. This one raises OSError.
+    """
+    nbytes -= response._read_from_buffer(nbytes=nbytes)
+    buffer = response._receive_buffer
+    while nbytes > 0:
+        read = response._recv_into(buffer, min(nbytes, len(buffer)))
+        if read == 0:
+            raise OSError("connection closed in the middle of the answer")
+        nbytes -= read
+
+
 class HostSessions:
     """Routes get() to an adafruit_requests.Session chosen by the URL's host, for hosts that need their own SSL context.
 

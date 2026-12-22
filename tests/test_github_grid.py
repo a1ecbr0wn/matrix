@@ -133,6 +133,18 @@ def test_the_grid_is_fetched_again_after_an_hour_and_not_before():
     assert len(session.calls) == 2
 
 
+def test_a_page_cut_off_partway_keeps_the_last_grid_and_is_retried_after_five_minutes():
+    changed = _page(lambda row, col: 4)
+    session = FakeSession(FakeResponse(_page()), FakeResponse(changed[: len(changed) // 2]), FakeResponse(changed))
+    app = GithubGridApp("octocat")
+    app.update(NOW, session)
+    before = app.render(NOW)
+    app.update(NOW + timedelta(hours=1), session)
+    assert app.render(NOW) == before
+    app.update(NOW + timedelta(hours=1, minutes=5), session)
+    assert app.render(NOW) != before
+
+
 def test_a_failed_fetch_is_retried_after_five_minutes_and_not_before():
     session = FakeSession(FakeResponse("", status_code=500), FakeResponse(_page()))
     app = GithubGridApp("octocat")

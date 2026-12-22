@@ -8,8 +8,10 @@ from datetime import timezone as dt_timezone
 
 import pytest
 
+from matrix_apps.apps.weather import WeatherApp
 from matrix_apps.core.draw_commands import AppFrame, Grid, Icon, Text
 from matrix_apps.core.schedule import check_night
+from matrix_apps.core.state import AppCycler
 
 NOW = datetime(2024, 1, 1, 9, 0, 0, tzinfo=dt_timezone.utc)
 CLOCK_TEXT = Text(x=2, y=0, text="CLOCK", color="#3c8cff", size="small")
@@ -100,12 +102,16 @@ class FakeApp:
 class FakeCycler:
     def __init__(self, app):
         self.app = app
+        self.set_aside_calls = []
 
     def current_app(self, now):
         return self.app
 
     def active_apps(self, now):
         return [self.app]
+
+    def set_aside(self, app, now, error):
+        self.set_aside_calls.append((app, now, error))
 
 
 @pytest.fixture
@@ -473,3 +479,57 @@ def test_blanking_the_panel_leaves_what_is_drawn_alone(renderer_module):
     renderer.blank_panel()
     assert list(_leaves(renderer.root_group)) == drawn
     assert renderer.display.refreshes == refreshes
+
+
+BAD_FRAMES = {
+    "no frame": None,
+    "bad size": AppFrame(icon=ICON, rows=[Text(x=0, y=16, text="ROW", color="#3cff5a", size="huge")]),
+    "bad colour": AppFrame(icon=ICON, rows=[ROW_TEXT, Text(x=0, y=24, text="ROW", color="green", size="small")]),
+    "bad icon": AppFrame(icon=Text(x=0, y=0, text="?", color="#ffffff", size="huge"), rows=[ROW_TEXT]),
+    "bad grid": AppFrame(icon=None, rows=[ROW_TEXT, Grid(x=0, y=0, rows=["x"], colors=[None])], fullscreen=True),
+}
+
+
+@pytest.mark.parametrize("frame", BAD_FRAMES.values(), ids=BAD_FRAMES.keys())
+def test_a_frame_that_cannot_be_drawn_shows_the_clock_alone_and_sets_the_app_aside(renderer_module, frame):
+    renderer = _renderer(renderer_module, frame)
+    renderer.render(NOW)
+    assert _texts(renderer) == ["CLOCK"]
+    assert _tiles(renderer) == []
+    assert renderer.display.refreshes == 1
+    ((app, now, _error),) = renderer.app_cycler.set_aside_calls
+    assert (app, now) == (renderer.app_cycler.app, NOW)
+
+
+def test_an_app_that_raises_while_drawing_is_set_aside_with_its_error(renderer_module, mocker):
+    renderer = _renderer(renderer_module, None)
+    error = AttributeError("'int' object has no attribute 'upper'")
+    mocker.patch.object(renderer.app_cycler.app, "render", side_effect=error)
+    renderer.render(NOW)
+    assert _texts(renderer) == ["CLOCK"]
+    assert renderer.app_cycler.set_aside_calls == [(renderer.app_cycler.app, NOW, error)]
+
+
+def test_a_grid_is_drawn_again_after_another_one_could_not_be_built(renderer_module):
+    renderer = _renderer(renderer_module, AppFrame(icon=None, rows=[GRID]))
+    renderer.render(NOW)
+    renderer.app_cycler.app.frame = BAD_FRAMES["bad grid"]
+    renderer.render(NOW)
+    renderer.app_cycler.app.frame = AppFrame(icon=None, rows=[GRID])
+    renderer.render(NOW)
+    assert len(_tiles(renderer)) == 1
+    assert len(renderer.app_cycler.set_aside_calls) == 1
+
+
+def test_weather_data_of_the_wrong_type_leaves_the_other_apps_showing(renderer_module, mocker):
+    log = mocker.patch("matrix_apps.core.log.log")
+    weather = WeatherApp("key", "London")
+    weather.config_name = "weather"
+    weather.temp_c, weather.condition = 9, 800
+    renderer = _renderer(renderer_module, None)
+    renderer.app_cycler = AppCycler([weather, FakeApp(AppFrame(icon=None, rows=[ROW_TEXT]))])
+    renderer.render(NOW)
+    renderer.render(NOW)
+    assert _texts(renderer) == ["CLOCK", "ROW"]
+    (message,) = log.call_args.args
+    assert message.startswith("draw weather: AttributeError")

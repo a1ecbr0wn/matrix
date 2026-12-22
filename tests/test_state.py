@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+from matrix_apps.core.app_faults import RETRY
 from matrix_apps.core.marquee import ScrollingRow
 from matrix_apps.core.state import AppCycler
 
@@ -260,3 +261,80 @@ def test_a_real_scrolling_row_holds_the_slot_until_it_has_been_to_the_end_back_a
 def test_a_row_longer_than_the_slot_extends_it():
     text = "X" * 40  # 160 px: 2 s of pauses + 3 legs of 4.8 s + 2 s of holds is 18.4 s
     assert 18.4 <= _seconds_on_screen(text) <= 19.5
+
+
+def test_an_app_set_aside_gives_its_place_to_the_next_app_until_the_retry_time(mocker):
+    mocker.patch("matrix_apps.core.log.log")
+    apps = [FakeApp("a"), FakeApp("b"), FakeApp("c")]
+    cycler = AppCycler(apps, default_interval=10)
+    cycler.tick(NOW, 10)
+    cycler.set_aside(apps[1], NOW, ValueError("bad"))
+    assert cycler.current_app(NOW).name == "c"
+    assert [app.name for app in cycler.active_apps(NOW + RETRY / 2)] == ["a", "c"]
+    assert [app.name for app in cycler.active_apps(NOW + RETRY)] == ["a", "b", "c"]
+
+
+def test_the_app_after_one_set_aside_gets_its_whole_slot(mocker):
+    mocker.patch("matrix_apps.core.log.log")
+    apps = [FakeApp("a"), FakeApp("b"), FakeApp("c")]
+    cycler = AppCycler(apps, default_interval=10)
+    cycler.tick(NOW, 9)
+    cycler.set_aside(apps[0], NOW, ValueError("bad"))
+    cycler.tick(NOW, 9)
+    assert cycler.current_app(NOW).name == "b"
+
+
+def test_there_is_no_current_app_while_the_only_one_is_set_aside(mocker):
+    mocker.patch("matrix_apps.core.log.log")
+    app = FakeApp("a")
+    cycler = AppCycler([app])
+    cycler.set_aside(app, NOW, ValueError("bad"))
+    assert cycler.current_app(NOW) is None
+    cycler.tick(NOW, 1)
+    assert cycler.current_app(NOW + RETRY) is app
+
+
+def test_an_app_whose_has_content_raises_is_set_aside_and_logged_once(mocker):
+    log = mocker.patch("matrix_apps.core.log.log")
+    broken = FakeApp("a")
+    broken.config_name = "football"
+    broken.has_content = mocker.Mock(side_effect=TypeError("bad kickoff"))
+    cycler = AppCycler([broken, FakeApp("b")])
+    for _ in range(3):
+        assert cycler.current_app(NOW).name == "b"
+    broken.has_content.assert_called_once_with(NOW)
+    log.assert_called_once_with("draw football: TypeError: bad kickoff")
+
+
+def test_an_app_that_returns_does_not_take_the_slot_of_the_one_showing(mocker):
+    mocker.patch("matrix_apps.core.log.log")
+    apps = [FakeApp("a"), FakeApp("b"), FakeApp("c")]
+    cycler = AppCycler(apps, default_interval=10)
+    cycler.tick(NOW, 10)
+    cycler.set_aside(apps[1], NOW, ValueError("bad"))
+    cycler.tick(NOW, 5)
+    cycler.tick(NOW + RETRY, 4)
+    assert cycler.current_app(NOW + RETRY).name == "c"
+    cycler.tick(NOW + RETRY, 1)
+    assert cycler.current_app(NOW + RETRY).name == "a"
+
+
+def test_an_app_that_drops_out_does_not_cut_short_the_one_showing(mocker):
+    apps = [FakeApp("a"), FakeApp("b"), FakeApp("c")]
+    cycler = AppCycler(apps, default_interval=10)
+    cycler.tick(NOW, 10)
+    cycler.tick(NOW, 5)
+    apps[0].has_content = mocker.Mock(return_value=False)
+    cycler.tick(NOW, 4)
+    assert cycler.current_app(NOW).name == "b"
+
+
+def test_the_app_after_one_that_ran_out_of_content_gets_its_whole_slot(mocker):
+    apps = [FakeApp("a"), FakeApp("b")]
+    cycler = AppCycler(apps, default_interval=10)
+    cycler.tick(NOW, 9)
+    apps[0].has_content = mocker.Mock(return_value=False)
+    cycler.tick(NOW, 0)
+    apps[0].has_content.return_value = True
+    cycler.tick(NOW, 9)
+    assert cycler.current_app(NOW).name == "b"

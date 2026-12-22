@@ -3,6 +3,7 @@ import time
 import displayio
 from adafruit_display_text.label import Label
 
+from ..core.app_faults import APP_ERRORS
 from ..core.color_order import panel_color, scale_color
 from ..core.draw_commands import EMPTY_FRAME, Grid, Icon, Text
 from ..core.layout import ICON_AREA_X
@@ -130,6 +131,9 @@ class Renderer:
         The app's icon is drawn as a TileGrid via _icon_tile, its Text rows as Labels via _build_group, and
         its Grid rows as TileGrids via _grid_tile. During the off window the root group is hidden and the panel is
         refreshed to go dark. During night mode only the clock is drawn, at the night brightness.
+
+        An app that raises, or whose frame cannot be drawn, is set aside by the cycler: this frame shows the clock
+        and the indicator dots alone, and the next one the next app.
         """
         self.root_group.hidden = is_display_off(
             now, self.off_start_hour, self.off_end_hour, self.local_clock_app.tz_name
@@ -151,24 +155,42 @@ class Renderer:
         self.brightness = self.day_brightness
 
         current = self.app_cycler.current_app(now)
-        frame = current.render(now) if current is not None else EMPTY_FRAME
+        frame, layers = EMPTY_FRAME, []
+        if current is not None:
+            try:
+                app_frame = current.render(now)
+                layers = self._frame_layers(app_frame)
+                frame = app_frame
+            except APP_ERRORS as error:
+                self.app_cycler.set_aside(current, now, error)
 
-        # A full screen frame takes over the panel, so the clock and the icon are left out.
+        # A full screen frame takes over the panel, so the clock is left out.
         if not frame.fullscreen:
             self.root_group.append(self._build_group(self.local_clock_app.render(now), offset_x=0))
-            if isinstance(frame.icon, Icon):
-                self.root_group.append(self._icon_tile(frame.icon, offset_x=ICON_AREA_X))
-            elif frame.icon is not None:
-                self.root_group.append(self._build_group([frame.icon], offset_x=ICON_AREA_X))
-        self.root_group.append(self._build_group(frame.rows, offset_x=0))
-        for command in frame.rows:
-            if isinstance(command, Grid):
-                self.root_group.append(self._grid_tile(command))
+        for layer in layers:
+            self.root_group.append(layer)
 
         self.root_group.append(self._indicator_dots(now))
 
         # The display is created with auto_refresh=False, so nothing reaches the panel until this call.
         self._refresh()
+
+    def _frame_layers(self, frame):
+        """The displayio objects that draw an AppFrame: its icon (left out of a full screen frame), Text rows and Grid.
+
+        All of them are built before any is put on the panel, so a frame that cannot be drawn leaves nothing behind.
+        """
+        layers = []
+        if not frame.fullscreen:
+            if isinstance(frame.icon, Icon):
+                layers.append(self._icon_tile(frame.icon, offset_x=ICON_AREA_X))
+            elif frame.icon is not None:
+                layers.append(self._build_group([frame.icon], offset_x=ICON_AREA_X))
+        layers.append(self._build_group(frame.rows, offset_x=0))
+        for command in frame.rows:
+            if isinstance(command, Grid):
+                layers.append(self._grid_tile(command))
+        return layers
 
     def _refresh(self):
         """Send the frame to the panel, adding the time it takes to refresh_seconds (read by the frame rate log)."""
@@ -207,7 +229,8 @@ class Renderer:
         """
         key = (tuple(command.rows), tuple(command.colors))
         if key != self._grid_key:
-            self._grid_tile_cache = None  # free the old tile before the new one is built
+            # Free the old tile before the new one is built, and forget its key in case building the new one fails.
+            self._grid_tile_cache = self._grid_key = None
             self._grid_tile_cache = self._make_tile(command.rows, command.colors)
             self._grid_key = key
         tile = self._grid_tile_cache
