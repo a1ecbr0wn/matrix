@@ -98,7 +98,8 @@ def _build_stock_chart(instance_config, api_keys, local_tz):
 def _build_stock_list(instance_config, api_keys, local_tz):
     """Build a StockListApp for the entry's symbols. The mode is optional and defaults to "strip".
 
-    Raises ValueError for an invalid symbol, label or mode, or a number of symbols the mode does not show.
+    Raises ValueError for a symbols value that is not a list, an invalid symbol, label or mode, or fewer symbols
+    than the mode needs.
     """
     return StockListApp(instance_config["symbols"], instance_config.get("mode", "strip"))
 

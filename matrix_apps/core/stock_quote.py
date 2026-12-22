@@ -5,7 +5,6 @@ path /v8/finance/chart/<symbol>, with the query interval=<i>&range=1d (see chart
 every field is checked and a missing one raises ValueError, never a KeyError or TypeError from deep inside an app.
 """
 
-import math
 from collections import namedtuple
 
 HOST = "query1.finance.yahoo.com"
@@ -15,8 +14,8 @@ FLAT = "flat"
 
 _SYMBOL_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.^-=")
 MAX_SYMBOL_LENGTH = 20
-# The largest value taken as a price or a time. Real prices and unix times are far below it; anything above it, and
-# anything that is not finite, is a changed or hostile answer, and would overflow the graph's arithmetic.
+# The largest size of a value taken as a price or a time. Real prices and unix times are far below it; anything
+# larger, or not finite, is a changed or hostile answer, and would overflow the graph's arithmetic.
 MAX_VALUE = 1e12
 # The largest change on the day, in percent, taken as credible: it keeps the text on the panel to ten characters.
 MAX_CHANGE_PERCENT = 100000
@@ -31,10 +30,14 @@ Quote = namedtuple("Quote", ["price", "previous_close", "currency", "decimals", 
 
 
 def _sensible(value):
-    """True for an int or float that is finite and below MAX_VALUE in size. A bool, text, null or nan is not."""
+    """True for an int or float whose absolute value is below MAX_VALUE.
+
+    A bool, text, null, nan or infinity is not.
+    """
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return False
-    return math.isfinite(value) and abs(value) < MAX_VALUE
+    # One comparison does it all: nan and the infinities fail it, and an integer too big for a float does not overflow.
+    return -MAX_VALUE < value < MAX_VALUE
 
 
 def _number(meta, key):
@@ -46,12 +49,12 @@ def _number(meta, key):
 
 
 def _period(holder):
-    """(start, end) from a dict with those keys, or None when it has no usable pair."""
+    """(start, end) from a dict with those keys, or None when either is missing or not a sensible number."""
     try:
         start, end = holder["start"], holder["end"]
     except (KeyError, TypeError):
         return None
-    if isinstance(start, (int, float)) and isinstance(end, (int, float)):
+    if _sensible(start) and _sensible(end):
         return (start, end)
     return None
 
@@ -143,12 +146,15 @@ def direction(quote, decimals):
 
 
 def check_symbol(symbol):
-    """Return `symbol` if it is a Yahoo symbol (ASCII letters, digits and . ^ - =, at most 20 long), else raise
-    ValueError. It covers shares with an exchange suffix, indices, currency pairs, futures and crypto pairs."""
+    """Return `symbol` if it is a Yahoo symbol, else raise ValueError.
+
+    A Yahoo symbol is one to 20 ASCII letters, digits and . ^ - =, with at least one letter or digit. It covers
+    shares with an exchange suffix, indices, currency pairs, futures and crypto pairs.
+    """
     if not isinstance(symbol, str) or not symbol or len(symbol) > MAX_SYMBOL_LENGTH:
         raise ValueError("Invalid stock symbol: %r" % (symbol,))
-    # At least one letter or digit, so ".." can never become part of the URL's path.
-    if any(char not in _SYMBOL_CHARS for char in symbol) or not any(char.isalnum() for char in symbol):
+    # At least one letter or digit, so ".." can never become part of the URL's path. CircuitPython has no str.isalnum.
+    if any(char not in _SYMBOL_CHARS for char in symbol) or all(char in ".^-=" for char in symbol):
         raise ValueError("Invalid stock symbol: %r" % (symbol,))
     return symbol
 

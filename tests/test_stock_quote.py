@@ -261,3 +261,31 @@ def test_a_change_too_big_to_be_credible_is_refused():
 def test_a_symbol_made_only_of_dots_or_marks_is_refused(symbol):
     with pytest.raises(ValueError):
         check_symbol(symbol)
+
+
+@pytest.mark.parametrize("value", [10**400, -(10**400)], ids=["huge", "huge-negative"])
+@pytest.mark.parametrize("key", ["regularMarketPrice", "chartPreviousClose"])
+def test_an_integer_too_big_for_a_float_is_refused_and_not_an_overflow(key, value):
+    data = _load("tsla_15m.json")
+    data["chart"]["result"][0]["meta"][key] = value
+    with pytest.raises(ValueError, match=key):
+        parse_chart(data)
+
+
+def test_a_time_or_close_too_big_for_a_float_is_left_out():
+    data = _series(_load("tsla_15m.json"), times=[1, 10**400, 3], closes=[100.0, 100.5, 10**400])
+    assert parse_chart(data).points == [(1, 100.0)]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [float("nan"), float("inf"), 1e308, 10**400, True, "9", None],
+    ids=["nan", "inf", "1e308", "huge", "bool", "text", "null"],
+)
+@pytest.mark.parametrize("key", ["start", "end"])
+def test_a_session_time_that_is_not_a_sensible_number_falls_back_to_the_other_period(key, bad):
+    data = _load("tsla_15m.json")
+    meta = data["chart"]["result"][0]["meta"]
+    current = meta["currentTradingPeriod"]["regular"]
+    meta["tradingPeriods"][0][0][key] = bad
+    assert parse_chart(data).session == (current["start"], current["end"])

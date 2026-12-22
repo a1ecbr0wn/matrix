@@ -350,3 +350,13 @@ def test_a_bad_symbol_among_the_ones_cut_is_not_reported():
 def test_a_bad_symbol_among_the_ones_kept_is_still_refused():
     with pytest.raises(ValueError):
         StockListApp(["A", "not a symbol", "C", "D"], "strip")
+
+
+def test_running_out_of_memory_while_drawing_is_the_no_data_message(mocker):
+    chart = StockChartApp("TSLA")
+    chart.update(NOW, FakeSession(_answers()))
+    listing = _filled(StockListApp(SYMBOLS, "strip"))
+    mocker.patch("matrix_apps.apps.stock_chart.chart_rows", side_effect=MemoryError)
+    mocker.patch("matrix_apps.apps.stock_list.list_texts", side_effect=MemoryError)
+    assert chart.render(NOW).rows[0].text == "NO STOCK DATA"
+    assert listing.render(NOW).rows[0].text == "NO STOCK DATA"

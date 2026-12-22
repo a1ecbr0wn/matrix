@@ -195,3 +195,11 @@ def test_the_waits_are_what_the_spec_says():
     assert CLOSED_REFRESH == timedelta(hours=1)
     assert RETRY == timedelta(minutes=5)
     assert UNKNOWN_RETRY == timedelta(hours=1)
+
+
+def test_a_runtime_error_from_the_socket_layer_is_a_failure_like_any_other():
+    feed = _feed()
+    feed.fetch(at(OPEN_START), FakeSession(RuntimeError("no data from socket")))
+    assert feed.quote is None
+    assert not feed.due(at(OPEN_START) + timedelta(minutes=4))
+    assert feed.due(at(OPEN_START) + timedelta(minutes=5))

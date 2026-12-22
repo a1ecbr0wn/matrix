@@ -38,13 +38,25 @@ class HostSessions:
     so a host the bundle cannot verify gets a session whose context trusts only its root, and every other host
     keeps the default session. Hosts are matched exactly against the lowercase host name, so a subdomain of a
     listed host uses the default session. The apps call session.get(url) as before; get is the only method provided.
+
+    The library reports some lost connections with exceptions of its own that are not an OSError. They are raised as
+    one here, so a caller handles a request that fails by catching OSError. Reading the answer can still raise others.
     """
 
-    def __init__(self, default, by_host):
-        """default is the session for every other host; by_host maps a lowercase host name to its session."""
+    def __init__(self, default, by_host, network_errors=()):
+        """default is the session for every other host; by_host maps a lowercase host name to its session;
+        network_errors is a tuple of the exception types to raise as an OSError.
+        """
         self._default = default
         self._by_host = by_host
+        self._network_errors = network_errors
 
     def get(self, url, **kwargs):
-        """Like adafruit_requests.Session.get: forwards url and any keyword arguments (such as headers)."""
-        return self._by_host.get(_host(url), self._default).get(url, **kwargs)
+        """Like adafruit_requests.Session.get: forwards url and any keyword arguments (such as headers).
+
+        Raises OSError for any of the network errors, with the original type and message as its text.
+        """
+        try:
+            return self._by_host.get(_host(url), self._default).get(url, **kwargs)
+        except self._network_errors as error:
+            raise OSError("%s: %s" % (type(error).__name__, error)) from error

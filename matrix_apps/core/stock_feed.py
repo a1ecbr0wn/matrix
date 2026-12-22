@@ -17,7 +17,7 @@ UNKNOWN_RETRY = timedelta(hours=1)
 
 _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 # Failures an answer or a connection can cause. Anything else is a bug and is not hidden.
-_FETCH_ERRORS = (OSError, ValueError, KeyError, IndexError, TypeError, MemoryError)
+_FETCH_ERRORS = (OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError, MemoryError)
 
 
 def _unix(now):

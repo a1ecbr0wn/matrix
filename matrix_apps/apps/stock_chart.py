@@ -17,7 +17,7 @@ CHART_HEIGHT = 15
 # 15 minute steps are about 27 points and under 4 KB for a US share's day: plenty for 64 columns.
 INTERVAL = "15m"
 # What building a frame from a quote could raise, whatever the quote held.
-_FRAME_ERRORS = (ValueError, TypeError, OverflowError, ZeroDivisionError, KeyError, IndexError)
+_FRAME_ERRORS = (ValueError, TypeError, OverflowError, ZeroDivisionError, KeyError, IndexError, MemoryError)
 
 
 class StockChartApp(App):
