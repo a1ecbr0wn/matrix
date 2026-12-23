@@ -33,15 +33,7 @@ example that you can run on your computer without a board.
 
 The panel is 64 pixels wide and 32 high:
 
-```text
-x=0            x=32          x=63
-+--------------+--------------+  y=0
-| clock        | icon         |
-+--------------+--------------+  y=16
-| first row of text           |
-| second row of text          |  y=24
-+-----------------------------+  y=31
-```
+![The panel: the clock at the top left, the icon at the top right and two rows of text below](img/panel-layout.svg)
 
 The clock is drawn for you. The rest belongs to the app on screen, which is a
 subclass of `App` in `matrix_apps/apps/base.py`:
