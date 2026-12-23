@@ -264,6 +264,8 @@ def main():
         if not renderer.root_group.hidden:
             local_clock_app.update(now, session)
             app_updates.run(now, session)
+        # Closes what the update check above and the apps left open: each is one socket fewer for the control API.
+        session.close_idle()
         busy["update"] += time.monotonic() - started
 
         elapsed = time.monotonic() - last_tick
