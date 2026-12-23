@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="440" viewBox="0 0 800 440" role="img" aria-labelledby="title" font-family="'Courier New', Courier, monospace" text-anchor="middle">
+  <title id="title">The panel: the clock at the top left, the icon at the top right and two rows of text below</title>
+  <rect width="800" height="440" rx="10" fill="#000a00"/>
+
+  <!-- 10 units a pixel: the panel's (0, 0) is at (40, 70) -->
+  <g stroke-width="2">
+    <rect x="43" y="73" width="314" height="154" rx="8" fill="#0e2438" stroke="#3d8fd6"/>
+    <rect x="363" y="73" width="314" height="154" rx="8" fill="#3a2806" stroke="#d8a01a"/>
+    <rect x="43" y="233" width="634" height="74" rx="8" fill="#003200" stroke="#00c800"/>
+    <rect x="43" y="313" width="634" height="74" rx="8" fill="#003200" stroke="#00c800"/>
+  </g>
+
+  <g font-size="24" font-weight="bold">
+    <text x="200" y="146" fill="#7db8ea">Clock</text>
+    <text x="520" y="146" fill="#f0c050">Icon</text>
+    <text x="360" y="266" fill="#63e658">First row of text</text>
+    <text x="360" y="346" fill="#63e658">Second row of text</text>
+  </g>
+  <g font-size="17">
+    <text x="200" y="174" fill="#7db8ea">drawn for you</text>
+    <text x="520" y="174" fill="#f0c050">which app it is</text>
+    <text x="360" y="291" fill="#63e658">usually small: the context</text>
+    <text x="360" y="371" fill="#63e658">usually large: the answer</text>
+  </g>
+
+  <g stroke="#5fa05f" stroke-width="2">
+    <path d="M45 54v12M365 54v12M675 54v12"/>
+    <path d="M684 75h12M684 235h12M684 315h12M684 385h12"/>
+  </g>
+  <g font-size="17" fill="#5fa05f">
+    <text x="45" y="44" text-anchor="start">x=0</text>
+    <text x="365" y="44">x=32</text>
+    <text x="675" y="44" text-anchor="end">x=63</text>
+    <g text-anchor="start">
+      <text x="704" y="80">y=0</text>
+      <text x="704" y="240">y=16</text>
+      <text x="704" y="320">y=24</text>
+      <text x="704" y="390">y=31</text>
+    </g>
+  </g>
+</svg>

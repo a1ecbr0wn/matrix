@@ -362,3 +362,8 @@ def test_build_stock_list_rejects_a_bad_mode_symbol_and_count():
     ):
         with pytest.raises(ValueError):
             build_app({"type": "stock_list", **entry}, API_KEYS)
+
+
+def test_a_date_app_with_an_unknown_timezone_is_refused():
+    with pytest.raises(ValueError, match="Mars/Base"):
+        build_app({"type": "date", "tz": "Mars/Base"}, API_KEYS, "Europe/London")

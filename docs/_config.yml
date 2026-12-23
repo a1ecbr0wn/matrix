@@ -1,0 +1,13 @@
+# Site
+title: matrix
+description: My Matrix, not the Matrix
+
+plugins:
+  - jekyll-seo-tag
+  - jekyll-github-metadata
+  - jekyll-include-cache
+  - jekyll-default-layout
+
+google_analytics: G-K1B7GJ3M5N
+
+footer_content: '<a href="https://a1ecbr0wn.com"><img alt="a1ecbr0wn" src="https://img.shields.io/badge/a1ecbr0wn-home-brightgreen"></a>'
