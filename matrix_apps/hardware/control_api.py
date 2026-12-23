@@ -242,8 +242,9 @@ def build_control_api(
     POST /reboot, POST /update/check, POST /update/apply, PUT /claude-usage and GET /log. Any other path or method
     answers 404 with the versions served, after the token check. `config` is the running configuration; it is never changed, and
     GET /config returns it with its secrets masked.
-    `status()` returns a dict with circuitpython, uptime_s, free_kb, current_app, config_state, config_error and update
-    (the Updater's status), to which /status adds api_version and boot. `request_update(action)` is called with
+    `status()` returns a dict with circuitpython, uptime_s, free_kb, connections (outgoing: open and peak),
+    current_app, config_state, config_error and update (the Updater's status), to which /status adds api_version and
+    boot. `request_update(action)` is called with
     "check" or "apply" and returns whether the board took the request; it is acted on at the next pass of the main
     loop. `show_claude_usage(five_hour, seven_day)` is called with two whole percentages, or None for a limit with no
     value, and returns whether a claude_usage app took them. `release` is the release tag the board runs, such as "v0.4.0", or None. It is read once, as it only changes

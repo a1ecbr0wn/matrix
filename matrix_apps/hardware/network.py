@@ -66,6 +66,7 @@ def get_requests_session():
         pinned,
         network_errors=(adafruit_requests.OutOfRetries, RuntimeError),
         close_sockets=lambda: adafruit_connection_manager.connection_manager_close_all(pool),
+        count_sockets=lambda: adafruit_connection_manager.get_connection_manager(pool).managed_socket_count,
     )
 
 

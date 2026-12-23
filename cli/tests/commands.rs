@@ -210,6 +210,7 @@ fn status_shows_the_fields_and_the_version_in_use() {
         "10.3.1",
         "42 s",
         "1690 kB",
+        "connections:    0 open, peak 4 (outgoing)",
         "london",
         "ok",
     ] {
@@ -219,12 +220,27 @@ fn status_shows_the_fields_and_the_version_in_use() {
 }
 
 #[test]
+fn status_leaves_out_the_connections_of_a_board_that_does_not_report_them() {
+    let stub = Stub::start(board(|req| {
+        let old = fixture!("status").replace(r#""connections": {"open": 0, "peak": 4}, "#, "");
+        (req.path == "/v1/status").then_some((200, old))
+    }));
+    let (code, out, _) = go(&stub, &deps(TOKEN_ENV), &["status"]);
+    assert_eq!(code, 0);
+    assert!(
+        out.contains("free memory:") && !out.contains("connections:"),
+        "{out}"
+    );
+}
+
+#[test]
 fn status_as_json() {
     let stub = Stub::start(board(|_| None));
     let (_, out, _) = go(&stub, &deps(TOKEN_ENV), &["--json", "status"]);
     let value: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert_eq!(value["config_state"], "ok");
     assert_eq!(value["api_version"], 1);
+    assert_eq!(value["connections"]["peak"], 4);
 }
 
 #[test]

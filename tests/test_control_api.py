@@ -129,6 +129,7 @@ class Harness:
                 "circuitpython": "10.3.1",
                 "uptime_s": 42,
                 "free_kb": 1690,
+                "connections": {"open": 0, "peak": 4},
                 "current_app": "london",
                 "update": {
                     "state": self.update_state,
@@ -293,6 +294,7 @@ def test_status_carries_the_version_the_state_of_the_board_and_the_boot_id(modul
         "circuitpython": "10.3.1",
         "uptime_s": 42,
         "free_kb": 1690,
+        "connections": {"open": 0, "peak": 4},
         "current_app": "london",
         "update": {
             "state": "idle",
