@@ -6,7 +6,8 @@ title: "Contribute | matrix"
 ## Contribute
 
 Pull requests and issues are welcome on
-[GitHub](https://github.com/a1ecbr0wn/matrix).
+[GitHub](https://github.com/a1ecbr0wn/matrix). To write an app, start with
+[Create an app](create-an-app).
 
 ### Repository layout
 

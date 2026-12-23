@@ -45,8 +45,9 @@ names, the settings every app accepts and how to get an API key are in the
 ### Apps
 
 The apps the display can show (clocks, weather, buses, Underground and National
-Rail trains, football, countdowns, a WiFi QR code and a GitHub contributions
-grid), and the options of each, are in the [apps documentation](apps).
+Rail trains, football, countdowns, the date, a WiFi QR code and a GitHub
+contributions grid), and the options of each, are in the
+[apps documentation](apps).
 
 ### Remote control
 

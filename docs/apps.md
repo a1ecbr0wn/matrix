@@ -12,6 +12,8 @@ The pictures are drawn by the simulator from the example under each one, with
 made-up data except for `github_grid`. The clock at the top left is the board's
 own, and stays up beside every app that does not use the whole panel.
 
+To write one of your own, see [Create an app](create-an-app).
+
 ### world_clock
 
 The time in another city: your label in small light grey over the time in large
@@ -26,6 +28,23 @@ green, with an analogue clock icon at the top right.
 `tz` is a [timezone name](configuration#configuration); `label` is the short text
 shown above the time.
 Needs no key and no network.
+
+### date
+
+Today's date, with a calendar icon: the month in small light grey over the day in
+large green, such as `WED 23` under `DECEMBER`.
+
+![The date app on the panel](img/apps/date.png)
+
+```json
+{"type": "date"}
+```
+
+`tz` is optional: the timezone whose date is shown, one of the [timezone
+names](configuration). The default is the local clock's. Needs no key and no
+network.
+
+[Create an app](create-an-app) uses this app as its example.
 
 ### weather
 

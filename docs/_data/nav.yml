@@ -14,6 +14,10 @@
   url: /apps
   icon: "fa-solid fa-table-cells-large"
 
+- title: Create an app
+  url: /create-an-app
+  icon: "fa-solid fa-code"
+
 - title: CLI
   url: /cli
   icon: "fa-solid fa-terminal"

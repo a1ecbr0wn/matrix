@@ -1,6 +1,7 @@
 from ..apps.bus import BusApp
 from ..apps.claude_usage import ClaudeUsageApp
 from ..apps.countdown import CountdownApp
+from ..apps.date import DateApp
 from ..apps.football import FootballApp
 from ..apps.github_grid import GithubGridApp
 from ..apps.stock_chart import StockChartApp
@@ -118,6 +119,14 @@ def _build_countdown(instance_config, api_keys, local_tz):
     return CountdownApp(instance_config.get("events"), local_tz)
 
 
+def _build_date(instance_config, api_keys, local_tz):
+    """Build a DateApp. The tz is optional and defaults to the local clock's.
+
+    Raises ValueError for an unknown timezone.
+    """
+    return DateApp(check_timezone(instance_config.get("tz", local_tz)))
+
+
 def _build_wifi_qr(instance_config, api_keys, local_tz):
     """Build a WifiQrApp for the entry's ssid. The password (needed for WPA), security (default "WPA") and hidden
     (default false) are optional in the entry.
@@ -147,6 +156,7 @@ FACTORIES = {
     "stock_list": _build_stock_list,
     "claude_usage": _build_claude_usage,
     "countdown": _build_countdown,
+    "date": _build_date,
     "wifi_qr": _build_wifi_qr,
 }
 

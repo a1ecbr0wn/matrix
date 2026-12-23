@@ -214,6 +214,7 @@ STOCK_CHARTS = {
     "/chart/TSLA?": [_stock_chart(393.33, lambda i: -0.012 + 0.0016 * i + 0.004 * ((i % 3) - 1))],
     "/chart/%5EGSPC?": [_stock_chart(7301.33, lambda i: 0.0008 * i - 0.0012 * (i % 4))],
     "/chart/%5EIXIC?": [_stock_chart(21480.5, lambda i: -0.0009 * i + 0.0007 * (i % 3))],
+    "/chart/%5EFTSE?": [_stock_chart(9870.4, lambda i: 0.0005 * i - 0.0008 * (i % 3), currency="GBP")],
     "/chart/%5EDJI?": [_stock_chart(48250.2, lambda i: 0.0003 * i)],
     "/chart/VOD.L?": [_stock_chart(125.6, lambda i: 0.002 * i - 0.003 * (i % 2), currency="GBp")],
     "/chart/GBPUSD%3DX?": [_stock_chart(1.2774, lambda i: -0.0004 * i, decimals=4)],

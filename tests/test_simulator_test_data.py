@@ -1,5 +1,7 @@
+import json
 from datetime import datetime, timedelta
 from datetime import timezone as dt_timezone
+from pathlib import Path
 
 import pytest
 
@@ -7,8 +9,11 @@ from matrix_apps.apps.tube_station import TubeStationApp
 from matrix_apps.apps.uk_train_station import UkTrainStationApp
 from matrix_apps.apps.uk_train_status import UkTrainStatusApp
 from matrix_apps.apps.weather import WeatherApp
+from matrix_apps.core.app_registry import build_app
 from matrix_apps.simulator.test_data import _TODAY as STARTED
 from matrix_apps.simulator.test_data import WEATHER_CONDITIONS, FakeTestSession
+
+EXAMPLE_CONFIG = json.loads((Path(__file__).parent.parent / "config.json.example").read_text())
 
 
 def test_get_returns_fixture_matching_url_substring():
@@ -99,3 +104,11 @@ def test_github_grid_app_renders_the_canned_contributions_page():
     assert isinstance(grid, Grid)
     assert len(grid.rows) == 14
     assert {digit for row in grid.rows for digit in row} == set("012345")
+
+
+@pytest.mark.parametrize("entry", EXAMPLE_CONFIG["app"], ids=lambda entry: entry["name"])
+def test_every_app_in_the_example_configuration_has_canned_data(entry):
+    app = build_app(entry, EXAMPLE_CONFIG["api_keys"], EXAMPLE_CONFIG["local_clock"]["tz"])
+    session = FakeTestSession()
+    for _ in entry.get("symbols", [None]):  # stock_list fetches one symbol a pass
+        app.update(STARTED, session)  # raises LookupError for a URL with no fixture
