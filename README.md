@@ -9,7 +9,7 @@ email for many months it was clear that existing customers had been abandoned.
 So I decided to rebuild it myself.
 
 After a bit of debugging I realised that the screen was fine but the board was
-unresponsive.  The board is just a 64x32 HUB-75 and so I replaced the board with
+unresponsive.  The screen is just a 64x32 HUB-75 and so I replaced the board with
 an [Adafruit Matrix Portal S3](https://www.adafruit.com/product/5778).  I chose
 the S3 over the M4 model as it has more memory for apps.  It runs CircuitPython
 so creating a Tidbyt style display is easy.
