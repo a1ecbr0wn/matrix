@@ -18,6 +18,8 @@ The code here is what I have running on my matrix, it is open source, so I am
 happy for you to clone it and reuse for your needs, or send me a PR with other
 apps that you want to share.
 
+![The matrix display in its wooden frame, showing the clock and the GitHub contributions app](docs/img/matrix.webp)
+
 **To put it on a board, see [install.md](docs/install.md)** (firmware, libraries,
 copying the code, reading the console with `screen`).
 
