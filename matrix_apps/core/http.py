@@ -52,7 +52,7 @@ class HostSessions:
     On the board a root certificate loaded into an SSL context replaces the built-in bundle for that context,
     so a host the bundle cannot verify gets a session whose context trusts only its root, and every other host
     keeps the default session. Hosts are matched exactly against the lowercase host name, so a subdomain of a
-    listed host uses the default session. The apps call session.get(url) as before; get is the only method provided.
+    listed host uses the default session. The apps call session.get(url) as before.
 
     The library reports some lost connections with exceptions of its own that are not an OSError. They are raised as
     one here, so a caller handles a request that fails by catching OSError. Reading the answer can still raise others.
@@ -61,17 +61,22 @@ class HostSessions:
     refuses every later request to that host. So when get() fails every socket is closed, and the next request to
     each host connects again. A caller must therefore close each response before the next get(): one left open
     across a failure would block its session.
+
+    After a request that worked the library keeps the socket open for the next one to that host, even when the server
+    has closed its end. The board has 8 sockets in all, and with none free it refuses every request to the control API,
+    so the main loop calls close_idle() after each round of updates.
     """
 
     def __init__(self, default, by_host, network_errors=(), close_sockets=lambda: None):
         """default is the session for every other host; by_host maps a lowercase host name to its session;
-        network_errors is a tuple of the exception types to raise as an OSError; close_sockets is called after any
-        failed request, and closes every socket the sessions hold.
+        network_errors is a tuple of the exception types to raise as an OSError; close_sockets closes every socket the
+        sessions hold, and is called after any failed request and by close_idle().
         """
         self._default = default
         self._by_host = by_host
         self._network_errors = network_errors
         self._close_sockets = close_sockets
+        self._used = False
 
     def get(self, url, **kwargs):
         """Like adafruit_requests.Session.get: forwards url and any keyword arguments (such as headers).
@@ -79,6 +84,7 @@ class HostSessions:
         Raises OSError for any of the network errors, with the original type and message as its text.
         A failure of any kind also closes every socket the sessions hold.
         """
+        self._used = True
         try:
             response = None
             try:
@@ -89,3 +95,12 @@ class HostSessions:
             return response
         except self._network_errors as error:
             raise OSError("%s: %s" % (type(error).__name__, error)) from error
+
+    def close_idle(self):
+        """Close every socket the sessions hold, if there has been a request since the last call.
+
+        Call it only when every response has been closed.
+        """
+        if self._used:
+            self._used = False
+            self._close_sockets()

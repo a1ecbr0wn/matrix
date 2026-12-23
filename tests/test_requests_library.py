@@ -1,9 +1,10 @@
 """Tests of the change made to adafruit_requests, run against the real library with a socket that answers from memory."""
 
+import adafruit_connection_manager
 import adafruit_requests
 import pytest
 
-from matrix_apps.core.http import throw_away
+from matrix_apps.core.http import HostSessions, throw_away
 
 HEADERS = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
 
@@ -88,3 +89,77 @@ def test_bytes_already_read_with_the_headers_count_towards_those_thrown_away():
     response.socket.data = b"--next"
     throw_away(response, 5)
     assert response.socket.data == b"next"
+
+
+class CountingPool(FakePool):
+    """Makes a new socket for each connection and keeps the ones that are open."""
+
+    def __init__(self, answer, step=1000):
+        self.answer = answer
+        self.step = step
+        self.open = []
+        self.made = 0
+
+    def socket(self, *_args):
+        socket = FakeSocket(self.answer, self.step)
+        socket.close = lambda: self.open.remove(socket)
+        self.open.append(socket)
+        self.made += 1
+        return socket
+
+
+def _sessions(pool):
+    return HostSessions(
+        adafruit_requests.Session(pool),
+        {"pinned.example.com": adafruit_requests.Session(pool)},
+        network_errors=(adafruit_requests.OutOfRetries, RuntimeError),
+        close_sockets=lambda: adafruit_connection_manager.connection_manager_close_all(pool),
+    )
+
+
+HOSTS = ("a.example.com", "b.example.com", "pinned.example.com")
+
+
+def test_the_library_keeps_a_socket_for_each_host_until_close_idle():
+    pool = CountingPool(HEADERS + b"5\r\nhello\r\n0\r\n\r\n")
+    sessions = _sessions(pool)
+    for made in (3, 6):  # the second round has to connect again
+        for host in HOSTS:
+            response = sessions.get(f"http://{host}/x")
+            assert response.content == b"hello"
+            response.close()
+        assert len(pool.open) == 3
+        sessions.close_idle()
+        assert pool.open == []
+        assert pool.made == made
+
+
+def test_requests_to_one_host_in_a_round_share_a_socket():
+    answer = HEADERS + b"5\r\nhello\r\n0\r\n\r\n"
+    pool = CountingPool(answer * 2, step=1)  # a byte at a time, so the first answer's reader takes none of the second
+    sessions = _sessions(pool)
+    for _ in range(2):
+        response = sessions.get("http://a.example.com/x")
+        assert response.content == b"hello"
+        response.close()
+    assert pool.made == 1
+
+
+def test_close_idle_closes_the_socket_of_an_answer_that_could_not_be_read():
+    pool = CountingPool(HEADERS + b"5\r\nhello")
+    sessions = _sessions(pool)
+    response = sessions.get("http://a.example.com/x")
+    with pytest.raises(OSError, match="closed"):
+        _ = response.content
+    response.close()
+    sessions.close_idle()
+    assert pool.open == []
+
+
+def test_no_socket_is_left_open_after_a_failed_request():
+    pool = CountingPool(b"")
+    sessions = _sessions(pool)
+    with pytest.raises(OSError, match="OutOfRetries"):
+        sessions.get("http://a.example.com/x")
+    sessions.close_idle()
+    assert pool.open == []

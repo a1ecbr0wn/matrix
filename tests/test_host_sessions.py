@@ -144,3 +144,18 @@ def test_the_sockets_stay_open_after_a_request_that_worked(mocker):
     close_sockets = mocker.Mock()
     HostSessions(FakeSession("default"), {}, close_sockets=close_sockets).get("https://api.example.com/x")
     close_sockets.assert_not_called()
+
+
+def test_close_idle_closes_the_sockets_once_after_a_round_of_requests(mocker):
+    close_sockets = mocker.Mock()
+    sessions = HostSessions(FakeSession("default"), {TFL: FakeSession("tfl")}, close_sockets=close_sockets)
+    sessions.close_idle()
+    close_sockets.assert_not_called()  # nothing has been requested, as on most passes of the main loop
+    sessions.get("https://api.example.com/x")
+    sessions.get("https://api.tfl.gov.uk/x")
+    sessions.close_idle()
+    sessions.close_idle()
+    close_sockets.assert_called_once_with()
+    sessions.get("https://api.example.com/x")
+    sessions.close_idle()
+    assert close_sockets.call_count == 2

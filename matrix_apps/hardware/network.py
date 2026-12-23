@@ -50,7 +50,8 @@ def get_requests_session():
 
     Network errors from the library (OutOfRetries and RuntimeError) are raised as OSError by the HostSessions,
     so a caller of get() catches OSError alone; reading the answer can still raise others. When a get() fails
-    every socket of the pool is closed, because the library can leave one open that blocks its host.
+    every socket of the pool is closed, because the library can leave one open that blocks its host. close_idle()
+    closes them too, to leave the board's few sockets free for the control API.
     """
     adafruit_requests.Response._throw_away = throw_away  # the library's own can freeze the board, see throw_away
     pool = socketpool.SocketPool(wifi.radio)
