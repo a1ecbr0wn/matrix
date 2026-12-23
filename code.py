@@ -191,14 +191,16 @@ def main():
         reload_requested["now"] = True
 
     def status():
-        """Return the board state for GET /v1/status: the CircuitPython version, uptime_s, free_kb, current_app,
-        config_state and config_error. current_app is the config_name of the app on screen, or None when no
-        configured app is shown."""
+        """Return the board state for GET /v1/status: the CircuitPython version, uptime_s, free_kb, connections,
+        current_app, config_state, config_error and update. connections counts the outgoing ones: open now, and the
+        peak since the start. current_app is the config_name of the app on screen, or None when no configured app is
+        shown."""
         shown = cycler.current_app(now_utc())
         return {
             "circuitpython": ".".join(str(part) for part in sys.implementation.version[:3]),
             "uptime_s": int(time.monotonic()),
             "free_kb": gc.mem_free() // 1024,
+            "connections": session.connections(),
             "current_app": getattr(shown, "config_name", None),
             "config_state": config_state,
             "config_error": config_error,
@@ -290,7 +292,8 @@ def main():
             gc.collect()
             log(
                 f"memory: {free_running // 1024} KB free ({gc.mem_free() // 1024} KB after collecting),"
-                f" {gc.mem_alloc() // 1024} KB in use"
+                f" {gc.mem_alloc() // 1024} KB in use; outgoing connections: {session.connections()['open']} open,"
+                f" peak {session.take_recent_peak()}"
             )
             frames = 0
             frames_since = last_tick

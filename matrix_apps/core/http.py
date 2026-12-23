@@ -67,16 +67,20 @@ class HostSessions:
     so the main loop calls close_idle() after each round of updates.
     """
 
-    def __init__(self, default, by_host, network_errors=(), close_sockets=lambda: None):
+    def __init__(self, default, by_host, network_errors=(), close_sockets=lambda: None, count_sockets=lambda: 0):
         """default is the session for every other host; by_host maps a lowercase host name to its session;
         network_errors is a tuple of the exception types to raise as an OSError; close_sockets closes every socket the
-        sessions hold, and is called after any failed request and by close_idle().
+        sessions hold, and is called after any failed request and by close_idle(); count_sockets returns how many they
+        hold.
         """
         self._default = default
         self._by_host = by_host
         self._network_errors = network_errors
         self._close_sockets = close_sockets
+        self._count_sockets = count_sockets
         self._used = False
+        self._peak = 0
+        self._recent_peak = 0
 
     def get(self, url, **kwargs):
         """Like adafruit_requests.Session.get: forwards url and any keyword arguments (such as headers).
@@ -90,6 +94,7 @@ class HostSessions:
             try:
                 response = self._by_host.get(_host(url), self._default).get(url, **kwargs)
             finally:
+                self._note_sockets()
                 if response is None:
                     self._close_sockets()
             return response
@@ -104,3 +109,19 @@ class HostSessions:
         if self._used:
             self._used = False
             self._close_sockets()
+
+    def _note_sockets(self):
+        """Raise the peaks to the number of sockets held now, when that is higher."""
+        held = self._count_sockets()
+        self._peak = max(self._peak, held)
+        self._recent_peak = max(self._recent_peak, held)
+
+    def connections(self):
+        """{"open", "peak"}: the outgoing sockets held now, and the most held after any request since the start."""
+        return {"open": self._count_sockets(), "peak": self._peak}
+
+    def take_recent_peak(self):
+        """The most sockets held after any request since the last call of this method, which starts the count again."""
+        peak = self._recent_peak
+        self._recent_peak = 0
+        return peak

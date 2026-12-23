@@ -114,6 +114,7 @@ def _sessions(pool):
         {"pinned.example.com": adafruit_requests.Session(pool)},
         network_errors=(adafruit_requests.OutOfRetries, RuntimeError),
         close_sockets=lambda: adafruit_connection_manager.connection_manager_close_all(pool),
+        count_sockets=lambda: adafruit_connection_manager.get_connection_manager(pool).managed_socket_count,
     )
 
 
@@ -163,3 +164,32 @@ def test_no_socket_is_left_open_after_a_failed_request():
         sessions.get("http://a.example.com/x")
     sessions.close_idle()
     assert pool.open == []
+
+
+def test_the_open_and_peak_connections_are_counted():
+    pool = CountingPool(HEADERS + b"5\r\nhello\r\n0\r\n\r\n")
+    sessions = _sessions(pool)
+    assert sessions.connections() == {"open": 0, "peak": 0}
+    for host in HOSTS:
+        sessions.get(f"http://{host}/x").close()
+    assert sessions.connections() == {"open": 3, "peak": 3}
+    sessions.close_idle()
+    assert sessions.connections() == {"open": 0, "peak": 3}
+    assert sessions.take_recent_peak() == 3
+    assert sessions.take_recent_peak() == 0  # counted afresh for each log line
+    sessions.get("http://a.example.com/x").close()
+    assert sessions.take_recent_peak() == 1
+    assert sessions.connections() == {"open": 1, "peak": 3}
+
+
+def test_the_connections_open_before_a_failed_request_closes_them_are_counted():
+    pool = CountingPool(HEADERS + b"5\r\nhello\r\n0\r\n\r\n")
+    sessions = _sessions(pool)
+    for host in HOSTS[:2]:
+        sessions.get(f"http://{host}/x").close()
+    sessions.take_recent_peak()
+    pool.answer = b""
+    with pytest.raises(OSError, match="OutOfRetries"):
+        sessions.get("http://pinned.example.com/x")
+    assert sessions.take_recent_peak() == 2
+    assert sessions.connections() == {"open": 0, "peak": 2}

@@ -17,6 +17,7 @@ def network(mocker):
     names = ("adafruit_connection_manager", "adafruit_ntp", "adafruit_requests", "rtc", "socketpool", "wifi")
     modules = {name: mocker.MagicMock() for name in names}
     modules["adafruit_requests"].OutOfRetries = OutOfRetries
+    modules["adafruit_connection_manager"].get_connection_manager.return_value.managed_socket_count = 2
     mocker.patch.dict(sys.modules, modules)
     sys.modules.pop("matrix_apps.hardware.network", None)
     yield importlib.import_module("matrix_apps.hardware.network")
@@ -43,3 +44,9 @@ def test_a_failed_request_closes_the_sockets_of_the_sessions_pool(network):
 def test_the_librarys_loop_that_can_freeze_the_board_is_replaced(network):
     network.get_requests_session()
     assert network.adafruit_requests.Response._throw_away is throw_away
+
+
+def test_the_connections_reported_are_those_the_library_holds_for_the_sessions_pool(network):
+    assert network.get_requests_session().connections() == {"open": 2, "peak": 0}
+    pool = network.adafruit_requests.Session.call_args.args[0]
+    network.adafruit_connection_manager.get_connection_manager.assert_called_with(pool)

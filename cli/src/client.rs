@@ -240,11 +240,20 @@ pub struct Status {
     pub circuitpython: Option<String>,
     pub uptime_s: Option<u64>,
     pub free_kb: Option<u64>,
+    pub connections: Option<Connections>,
     pub current_app: Option<String>,
     pub config_state: Option<String>,
     pub config_error: Option<String>,
     pub update: Option<UpdateStatus>,
     pub boot: Option<String>,
+}
+
+/// The board's outgoing connections: how many are open now, and the most there were at once since it started.
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct Connections {
+    pub open: Option<u64>,
+    pub peak: Option<u64>,
 }
 
 /// What the board says about updating itself, inside its status: `state` is `idle`, `disabled`, `usb` or
