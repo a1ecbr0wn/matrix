@@ -329,12 +329,23 @@ and red from 90%.
 
 ![The claude_usage app on the panel](img/apps/claude_usage.png)
 
+**This app needs a computer as well as the board.** The board can't fetch the
+numbers itself: `matrixctl`, running on a computer with
+[Claude Code](https://claude.com/claude-code) signed in to a Claude subscription,
+sends them to the board's [control API](remote-control). To send them every five
+minutes, on macOS or Linux, run this once on that computer:
+
+```sh
+matrixctl claude-usage install
+```
+
+See [Claude usage](cli#claude-usage) for the details.
+
 ```json
 {"type": "claude_usage"}
 ```
 
-It has no settings, and the board fetches nothing: [`matrixctl
-claude-usage`](cli#claude-usage) reads the numbers from Claude Code and sends
-them. Until the first ones arrive, and after a restart until the next ones, the
-app shows `NO CLAUDE DATA`. A limit with no number, or whose number is more than
-30 minutes old, shows `--`.
+It has no settings. Until the first numbers arrive, and after a restart until the
+next ones, the app shows `NO CLAUDE DATA`. A limit with no number, or whose
+number is more than 30 minutes old, shows `--`, which is also what you see if the
+computer is off or asleep for that long.
