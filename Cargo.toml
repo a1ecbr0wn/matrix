@@ -1,0 +1,10 @@
+[workspace]
+members = ["cli", "core"]
+resolver = "3"
+
+[workspace.package]
+# The release tag's version, set by the tag workflow, which replaces every line that starts with `version =`.
+version = "0.5.10"
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/a1ecbr0wn/matrix"

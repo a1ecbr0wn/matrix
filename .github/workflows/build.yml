@@ -6,14 +6,18 @@ on:
     branches:
       - "**"
     paths:
+      - "Cargo.toml"
       - "cli/**"
+      - "core/**"
       - "tests/fixtures/**"
       - ".github/workflows/build.yml"
   pull_request:
     branches:
       - "**"
     paths:
+      - "Cargo.toml"
       - "cli/**"
+      - "core/**"
       - "tests/fixtures/**"
       - ".github/workflows/build.yml"
   schedule:
@@ -25,10 +29,6 @@ permissions:
 
 env:
   RUSTFLAGS: "--deny warnings"
-
-defaults:
-  run:
-    working-directory: cli
 
 jobs:
   format:
@@ -44,7 +44,7 @@ jobs:
           components: rustfmt
 
       - name: Format Check
-        run: cargo fmt --check
+        run: cargo fmt --all --check
 
   clippy:
     name: Rust Clippy Check
@@ -60,7 +60,7 @@ jobs:
 
       # Every warning fails the job, and the build jobs wait for it.
       - name: Run rust-clippy
-        run: cargo clippy --all-targets --all-features -- -D warnings
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
   build-linux:
     name: CI Build - Linux
@@ -87,13 +87,12 @@ jobs:
         run: cargo install cross
 
       - name: Build
-        run: cross build --target=${{ matrix.TARGET }}
+        run: cross build --workspace --target=${{ matrix.TARGET }}
 
-      # The tests read the fixtures in ../tests/fixtures, which cross's container cannot see, so only the native
-      # target is tested.
+      # Only the native target is tested.
       - name: Test
         if: matrix.TARGET == 'x86_64-unknown-linux-gnu'
-        run: cargo test
+        run: cargo test --workspace
 
   build-macos:
     name: CI Build - MacOS
@@ -117,10 +116,10 @@ jobs:
           target: ${{ matrix.TARGET }}
 
       - name: Build
-        run: cargo build --target=${{ matrix.TARGET }}
+        run: cargo build --workspace --target=${{ matrix.TARGET }}
 
       - name: Test
-        run: cargo test --target=${{ matrix.TARGET }}
+        run: cargo test --workspace --target=${{ matrix.TARGET }}
 
   build-windows:
     name: CI Build - Windows
@@ -143,7 +142,7 @@ jobs:
           target: ${{ matrix.TARGET }}
 
       - name: Build
-        run: cargo build --target=${{ matrix.TARGET }}
+        run: cargo build --workspace --target=${{ matrix.TARGET }}
 
       - name: Test
-        run: cargo test --target=${{ matrix.TARGET }}
+        run: cargo test --workspace --target=${{ matrix.TARGET }}

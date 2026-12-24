@@ -1,0 +1,7 @@
+[package]
+name = "matrix-core"
+version.workspace = true
+edition.workspace = true
+description = "Talk to a Matrix display over its control API"
+license.workspace = true
+repository.workspace = true

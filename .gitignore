@@ -18,13 +18,10 @@ __pycache__/
 # OS cruft
 .DS_Store
 
-# matrixctl
-cli/target
-
-# Rust (matrixctl in cli/)
+# Rust
 Cargo.lock
 CHANGELOG.md
-/target
+target/
 
 # IDE
 .vscode/

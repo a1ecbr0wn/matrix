@@ -22,6 +22,9 @@ Pull requests and issues are welcome on
   - `simulator/` draws the display on a computer, for development.
 - `cli/` is `matrixctl`, the Rust command-line tool that controls the board
   (`src/` and `tests/`).
+- `core/` is `matrix-core`, the Rust library for the code that `matrixctl` will
+  share with the mobile apps.
+- `Cargo.toml` is the Cargo workspace that holds both.
 - `tests/` holds the Python tests, run on a computer with `pytest`, and
   `tests/fixtures/` the sample API responses they use.
 - `scripts/` holds the release manifest builder and the console log reader.
@@ -34,9 +37,10 @@ Pull requests and issues are welcome on
 
 ### Building
 
-`matrixctl` is built from `cli/` with `cargo build --release`, or installed with
-`cargo install --path cli`. The tests of the Python code are run with `pytest`
-from the repository root, after `pip install -r requirements-dev.txt`.
+Run these from the repository root. `cargo build --release` builds `matrixctl`
+into `target/release/`, and `cargo install --path cli` installs it.
+`cargo test --workspace` runs the Rust tests. The tests of the Python code are
+run with `pytest`, after `pip install -r requirements-dev.txt`.
 
 ### Commit messages
 
@@ -51,8 +55,9 @@ them when a release is made without naming one.
 Releases are made from the repository's **Actions** tab by running **Tag a
 release**. Leave the version blank to have it worked out from the commits since
 the last tag, or give one such as `v0.6.0`. The workflow sets the version in
-`cli/Cargo.toml`, then commits and tags with a GPG signature, and starts the
-release workflow.
+the root `Cargo.toml`, which every crate in the workspace takes its version
+from, then commits and tags with a GPG signature, and starts the release
+workflow.
 
 The release workflow checks the Python code (lint, format and tests) and the
 Rust formatting, then builds and tests `matrixctl` for Linux (x86_64 and
