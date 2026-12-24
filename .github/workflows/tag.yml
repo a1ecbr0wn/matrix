@@ -56,9 +56,9 @@ jobs:
           git config commit.gpgsign true
           git config user.signingkey ${{ secrets.SIGNINGKEYHASH }}
 
-      - name: Replace the version number in the Cargo.toml files
+      - name: Replace the version number in the workspace Cargo.toml
         run: |
-          sed -i 's/^version = .*/${{ env.cargo_version }}/g' cli/Cargo.toml
+          sed -i 's/^version = .*/${{ env.cargo_version }}/g' Cargo.toml
 
       - name: Add, push, tag, push
         run: |

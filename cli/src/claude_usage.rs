@@ -8,9 +8,10 @@ use std::process::{Command, ExitStatus, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+use matrix_core::client::{Api, sanitize};
 use serde_json::{Number, Value, json};
 
-use crate::client::{Api, Error, sanitize};
+use crate::error::Error;
 use crate::output::json_line;
 
 /// How long Claude Code may take to answer; it normally takes about 12 seconds.

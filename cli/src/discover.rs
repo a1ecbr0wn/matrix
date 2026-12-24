@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use mdns_sd::{ServiceDaemon, ServiceEvent};
 use serde::Serialize;
 
-use crate::client::Error;
+use crate::error::Error;
 
 /// The service every matrix display advertises.
 pub const SERVICE: &str = "_matrix-display._tcp.local.";

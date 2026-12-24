@@ -1,0 +1,18 @@
+[package]
+name = "matrix-core"
+version.workspace = true
+edition.workspace = true
+description = "Talk to a Matrix display over its control API"
+license.workspace = true
+repository.workspace = true
+
+[features]
+# `https://` board addresses. A board serves plain HTTP, so only a caller that may reach one through a proxy needs it.
+tls = ["ureq/rustls"]
+# A scripted board and a clock that does not wait, for the tests of the crates that use this one.
+testing = []
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+ureq = { version = "3.6", default-features = false, features = ["gzip"] }

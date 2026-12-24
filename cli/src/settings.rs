@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 
-use crate::client::Error;
+use crate::error::Error;
 
 /// The settings from the settings file, where the board is and how to get its token. `Debug` never shows the token.
 #[derive(Default, Deserialize, PartialEq)]

@@ -5,10 +5,11 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use matrix_core::client::{Transport, UreqTransport};
+use matrix_core::save::Sleeper;
 use matrixctl::cli::{Deps, run};
 use matrixctl::cli_update::GithubInstaller;
-use matrixctl::client::{Transport, UreqTransport};
-use matrixctl::config_edit::{Editor, Sleeper};
+use matrixctl::config_edit::Editor;
 use matrixctl::discover::Board;
 
 macro_rules! fixture {
@@ -160,7 +161,7 @@ impl Sleeper for NoSleep {
 
 struct ScriptedEditor(String);
 impl Editor for ScriptedEditor {
-    fn edit(&self, _: &str) -> Result<String, matrixctl::client::Error> {
+    fn edit(&self, _: &str) -> Result<String, matrixctl::error::Error> {
         Ok(self.0.clone())
     }
 }

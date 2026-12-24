@@ -2,12 +2,13 @@
 
 use std::io::{self, Write};
 
+use matrix_core::apps::Entry;
+use matrix_core::client::{LogPage, Status};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::app_cmds::Entry;
-use crate::client::{Error, LogPage, Status};
 use crate::discover::Board;
+use crate::error::Error;
 
 /// `value` as JSON data, with a failure reported rather than hidden as null.
 fn to_value<T: Serialize + ?Sized>(value: &T) -> io::Result<Value> {
@@ -152,7 +153,7 @@ pub fn applied(out: &mut dyn Write, config_state: &str, json: bool) -> io::Resul
 pub fn error(err: &mut dyn Write, error: &Error, json: bool) -> io::Result<()> {
     if json {
         let value = match error {
-            Error::Invalid(errors) => json!({"errors": errors}),
+            Error::Board(matrix_core::Error::Invalid(errors)) => json!({"errors": errors}),
             other => json!({"error": other.to_string()}),
         };
         json_line(err, &value)

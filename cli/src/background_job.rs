@@ -4,8 +4,9 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use crate::client::Error;
-use crate::config_edit::Sleeper;
+use matrix_core::save::Sleeper;
+
+use crate::error::Error;
 
 /// The job's name to launchd and systemd, and the stem of its files.
 const NAME: &str = "matrixctl-claude-usage";

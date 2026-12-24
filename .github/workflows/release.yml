@@ -10,10 +10,6 @@ on:
 permissions:
   contents: read
 
-defaults:
-  run:
-    working-directory: cli
-
 jobs:
   # Check the Python code: lint, format and tests
   python:
@@ -34,7 +30,7 @@ jobs:
           components: rustfmt
 
       - name: Format Check
-        run: cargo fmt --check
+        run: cargo fmt --all --check
 
   # Build the Linux release artifacts
   release-tag-build-linux:
@@ -61,14 +57,13 @@ jobs:
       - name: Cross setup
         run: cargo install cross
 
-      # The tests read the fixtures in ../tests/fixtures, which cross's container cannot see, so only the native
-      # target is tested.
+      # Only the native target is tested.
       - name: Test
         if: matrix.TARGET == 'x86_64-unknown-linux-gnu'
-        run: cargo test
+        run: cargo test --workspace
 
       - name: Build
-        run: cross build --release --target=${{ matrix.TARGET }}
+        run: cross build --release --package matrixctl --target=${{ matrix.TARGET }}
 
       - name: Package Release
         run: tar cvzf matrixctl-${{ matrix.TARGET }}.tar.gz --directory=target/${{ matrix.TARGET }}/release matrixctl
@@ -83,7 +78,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: matrixctl-${{ matrix.TARGET }}-${{ github.ref_name }}
-          path: cli/matrixctl-${{ matrix.TARGET }}.*
+          path: matrixctl-${{ matrix.TARGET }}.*
           retention-days: 1
 
   # Build the MacOS release artifacts
@@ -109,10 +104,10 @@ jobs:
           target: ${{ matrix.TARGET }}
 
       - name: Test
-        run: cargo test --target=${{ matrix.TARGET }}
+        run: cargo test --workspace --target=${{ matrix.TARGET }}
 
       - name: Build
-        run: cargo build --release --target=${{ matrix.TARGET }}
+        run: cargo build --release --package matrixctl --target=${{ matrix.TARGET }}
 
       - name: Package Release
         run: tar cvzf matrixctl-${{ matrix.TARGET }}.tar.gz --directory=target/${{ matrix.TARGET }}/release matrixctl
@@ -127,7 +122,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: matrixctl-${{ matrix.TARGET }}-${{ github.ref_name }}
-          path: cli/matrixctl-${{ matrix.TARGET }}.*
+          path: matrixctl-${{ matrix.TARGET }}.*
           retention-days: 1
 
   # Build the Windows release artifacts
@@ -152,10 +147,10 @@ jobs:
           target: ${{ matrix.TARGET }}
 
       - name: Test
-        run: cargo test --target=${{ matrix.TARGET }}
+        run: cargo test --workspace --target=${{ matrix.TARGET }}
 
       - name: Build
-        run: cargo build --release --target=${{ matrix.TARGET }}
+        run: cargo build --release --package matrixctl --target=${{ matrix.TARGET }}
 
       - name: Package Release
         shell: pwsh
@@ -177,7 +172,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: matrixctl-${{ matrix.TARGET }}-${{ github.ref_name }}
-          path: cli/matrixctl-${{ matrix.TARGET }}.*
+          path: matrixctl-${{ matrix.TARGET }}.*
           retention-days: 1
 
   # Package the artifacts as a release package
@@ -213,8 +208,6 @@ jobs:
           GITHUB_REPO: ${{ github.repository }}
 
       - name: Build the manifest of the board code
-        # The script and the board code are at the repository root, not in cli/.
-        working-directory: .
         env:
           TAG: ${{ github.ref_name }}
         run: python3 scripts/build_manifest.py "$TAG" --output manifest.json
@@ -239,9 +232,6 @@ jobs:
     runs-on: ${{ matrix.OS }}
     needs:
       - release-tag-package
-    defaults:
-      run:
-        working-directory: .
     strategy:
       matrix:
         OS: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
