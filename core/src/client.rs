@@ -1,11 +1,12 @@
 //! The control API client: a `Transport` that moves bytes, and `Api` that speaks the versioned endpoints.
 
-use std::cell::RefCell;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::cancel::lock;
 use crate::error::{ApiError, Error};
 use crate::release::RELEASE_HEADER;
 use crate::versions::{SUPPORTED, negotiate};
@@ -17,12 +18,12 @@ pub struct Reply {
     pub body: String,
 }
 
-/// Moves one request to the board. `path` includes the version prefix.
-pub trait Transport {
+/// Moves one request to the board, from any thread. `path` includes the version prefix, but for `/versions`.
+pub trait Transport: Send + Sync {
     /// Send `method` to `path` with the JSON text `body`, if any, and return the answer whatever its status.
     fn send(&self, method: &str, path: &str, body: Option<&str>) -> Result<Reply, Error>;
 
-    /// Like `send`, but the whole request must finish within `timeout`.
+    /// Like `send`, but the whole request must finish within `timeout`. Unless a transport writes its own, there is no limit.
     fn send_within(
         &self,
         method: &str,
@@ -39,7 +40,7 @@ pub struct UreqTransport {
     agent: ureq::Agent,
     base: String,
     token: String,
-    release: RefCell<Option<String>>,
+    release: Mutex<Option<String>>,
 }
 
 impl UreqTransport {
@@ -59,14 +60,14 @@ impl UreqTransport {
             agent,
             base: base.trim_end_matches('/').to_string(),
             token: token.to_string(),
-            release: RefCell::new(None),
+            release: Mutex::new(None),
         }
     }
 
     /// The release the board named in its latest answer that named one, or `None` if no answer has named one. An answer
     /// without the `X-Matrix-Release` header leaves the earlier value in place.
     pub fn release(&self) -> Option<String> {
-        self.release.borrow().clone()
+        lock(&self.release).clone()
     }
 }
 
@@ -117,7 +118,7 @@ impl UreqTransport {
             .get(RELEASE_HEADER)
             .and_then(|value| value.to_str().ok())
         {
-            *self.release.borrow_mut() = Some(tag.to_string());
+            *lock(&self.release) = Some(tag.to_string());
         }
         let body = response
             .body_mut()
@@ -284,15 +285,16 @@ fn check_token(reply: Reply) -> Result<Reply, Error> {
     }
 }
 
-/// A connection to one board's API, at the version both sides speak.
-pub struct Api<'a> {
-    transport: &'a dyn Transport,
+/// A connection to one board's API, at the version both sides speak. Threads can share one.
+pub struct Api {
+    transport: Arc<dyn Transport>,
     pub version: u32,
 }
 
-impl<'a> Api<'a> {
-    /// Ask the board which versions it serves and use the highest one both sides speak.
-    pub fn connect(transport: &'a dyn Transport) -> Result<Self, Error> {
+impl Api {
+    /// Ask the board at the other end of `transport` which versions it serves and use the highest one both sides speak.
+    /// `Unversioned` means its software is from before the versions, and `Incompatible` that there is none in common.
+    pub fn connect(transport: Arc<dyn Transport>) -> Result<Self, Error> {
         let reply = check_token(transport.send("GET", "/versions", None)?)?;
         if reply.status == 404 {
             return Err(Error::Unversioned);
@@ -437,13 +439,27 @@ mod tests {
     use crate::testing::{Fake, reply};
     use serde_json::json;
 
+    /// Compiles only for a type that threads can share.
+    fn shared<T: Send + Sync>() {}
+
+    #[test]
+    fn what_a_caller_holds_can_be_shared_between_threads() {
+        shared::<Api>();
+        shared::<UreqTransport>();
+        shared::<Error>();
+        shared::<crate::error::SaveError>();
+        shared::<crate::cancel::CancelToken>();
+        shared::<crate::log::LogFollower>();
+        shared::<crate::save::ThreadSleeper>();
+    }
+
     #[test]
     fn connect_uses_the_highest_common_version_and_ignores_unknown_fields() {
         let fake = Fake::new(vec![reply(
             200,
             r#"{"versions":[1,2],"latest":2,"extra":true}"#,
         )]);
-        assert_eq!(Api::connect(&fake).unwrap().version, 1);
+        assert_eq!(Api::connect(fake.clone()).unwrap().version, 1);
         assert_eq!(fake.requests(), ["GET /versions"]);
     }
 
@@ -451,7 +467,7 @@ mod tests {
     fn connect_stops_when_nothing_is_in_common() {
         let fake = Fake::new(vec![reply(200, r#"{"versions":[2],"latest":2}"#)]);
         assert_eq!(
-            Api::connect(&fake).err(),
+            Api::connect(fake.clone()).err(),
             Some(Error::Incompatible {
                 board: vec![2],
                 client: vec![1],
@@ -463,7 +479,7 @@ mod tests {
     #[test]
     fn a_404_on_versions_means_no_versioned_api() {
         let fake = Fake::new(vec![reply(404, "")]);
-        assert_eq!(Api::connect(&fake).err(), Some(Error::Unversioned));
+        assert_eq!(Api::connect(fake.clone()).err(), Some(Error::Unversioned));
     }
 
     #[test]
@@ -481,7 +497,10 @@ mod tests {
     #[test]
     fn a_401_is_unauthorized() {
         let fake = Fake::new(vec![reply(401, "")]);
-        assert!(matches!(Api::connect(&fake), Err(Error::Unauthorized)));
+        assert!(matches!(
+            Api::connect(fake.clone()),
+            Err(Error::Unauthorized)
+        ));
     }
 
     #[test]
@@ -490,7 +509,7 @@ mod tests {
             reply(200, r#"{"versions":[1]}"#),
             reply(200, r#"{"uptime_s":3,"config_state":"ok","new_thing":[1]}"#),
         ]);
-        let api = Api::connect(&fake).unwrap();
+        let api = Api::connect(fake.clone()).unwrap();
         assert_eq!(api.status().unwrap().uptime_s, Some(3));
         assert_eq!(fake.requests()[1], "GET /v1/status");
     }
@@ -501,7 +520,7 @@ mod tests {
             reply(200, r#"{"versions":[1]}"#),
             reply(202, r#"{"rebooting":true}"#),
         ]);
-        Api::connect(&fake).unwrap().reboot().unwrap();
+        Api::connect(fake.clone()).unwrap().reboot().unwrap();
         assert_eq!(fake.requests(), ["GET /versions", "POST /v1/reboot"]);
     }
 
@@ -512,7 +531,7 @@ mod tests {
             reply(202, r#"{"requested":"check"}"#),
             reply(202, r#"{"requested":"apply"}"#),
         ]);
-        let api = Api::connect(&fake).unwrap();
+        let api = Api::connect(fake.clone()).unwrap();
         api.update(UpdateAction::Check).unwrap();
         api.update(UpdateAction::Apply).unwrap();
         assert_eq!(
@@ -532,7 +551,7 @@ mod tests {
             reply(409, r#"{"error":"updating is switched off"}"#),
             reply(500, r#"{"error":"the request failed"}"#),
         ]);
-        let api = Api::connect(&fake).unwrap();
+        let api = Api::connect(fake.clone()).unwrap();
         assert!(
             matches!(api.update(UpdateAction::Apply), Err(Error::UpdateRefused(m)) if m == "updating is switched off")
         );
@@ -552,7 +571,7 @@ mod tests {
             ),
             reply(200, r#"{"uptime_s":3}"#),
         ]);
-        let api = Api::connect(&fake).unwrap();
+        let api = Api::connect(fake.clone()).unwrap();
         assert_eq!(
             api.status().unwrap().update,
             Some(UpdateStatus {
@@ -577,7 +596,7 @@ mod tests {
             reply(422, r#"{"errors":[{"path":"b","message":"worse"}]}"#),
             reply(200, r#"{"applied":true}"#),
         ]);
-        let api = Api::connect(&fake).unwrap();
+        let api = Api::connect(fake.clone()).unwrap();
         let cfg = json!({});
         assert_eq!(
             api.validate(&cfg).unwrap(),
@@ -595,7 +614,7 @@ mod tests {
     #[test]
     fn a_board_from_before_claude_usage_says_so_with_a_404() {
         let fake = Fake::new(vec![reply(200, r#"{"versions":[1]}"#), reply(404, "")]);
-        let api = Api::connect(&fake).unwrap();
+        let api = Api::connect(fake.clone()).unwrap();
         assert_eq!(api.claude_usage(&json!({})), Err(Error::NoClaudeUsage));
     }
 

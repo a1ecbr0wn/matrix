@@ -3,9 +3,11 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command as Process;
+use std::sync::Arc;
 use std::time::Duration;
 
 use clap::{Parser, Subcommand};
+use matrix_core::SaveError;
 use matrix_core::client::{Api, Transport, UpdateAction, UreqTransport, sanitize};
 use matrix_core::save::{self, Applied, Sleeper, ThreadSleeper};
 use matrix_core::{apps, path};
@@ -471,12 +473,12 @@ fn execute(
         )
         .map_err(io_error)?;
     }
-    let transport = if sends_usage {
+    let transport = Arc::new(if sends_usage {
         UreqTransport::with_timeout(&url, &token, claude_usage::BOARD_TIMEOUT)
     } else {
         UreqTransport::new(&url, &token)
-    };
-    let result = command(cli, deps, &transport, out);
+    });
+    let result = command(cli, deps, transport.clone(), out);
     *board_release = transport.release();
     result
 }
@@ -485,13 +487,13 @@ fn execute(
 pub fn command(
     cli: &Cli,
     deps: &Deps,
-    transport: &dyn Transport,
+    transport: Arc<dyn Transport>,
     out: &mut dyn Write,
 ) -> Result<(), Error> {
     let json = cli.json;
     let api = Api::connect(transport)?;
     let sleeper = &*deps.sleeper;
-    let applied = |out: &mut dyn Write, result: Result<Applied, matrix_core::Error>| {
+    let applied = |out: &mut dyn Write, result: Result<Applied, SaveError>| {
         let applied = result?;
         output::applied(out, &applied.config_state, json).map_err(io_error)
     };

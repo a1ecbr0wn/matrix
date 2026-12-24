@@ -76,7 +76,7 @@ mod tests {
             reply(200, CONFIG),
             reply(200, CONFIG),
         ]);
-        let api = Api::connect(&fake).unwrap();
+        let api = Api::connect(fake.clone()).unwrap();
         let sleeper = CountingSleeper::default();
         assert_eq!(edit(&api, &sleeper, &FakeEditor(text)).unwrap(), None);
         let spaced = "  {\"display\":   {\"brightness\": 0.5}}\n\n".to_string();

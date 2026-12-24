@@ -1,9 +1,10 @@
 //! A scripted `Transport` and a clock that does not wait, for unit tests.
 
-use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use crate::cancel::lock;
 use crate::client::{Reply, Transport};
 use crate::error::Error;
 use crate::save::Sleeper;
@@ -18,56 +19,72 @@ pub fn reply(status: u16, body: &str) -> Result<Reply, Error> {
 
 /// Answers each request with the next scripted reply and records `METHOD path`.
 pub struct Fake {
-    replies: RefCell<VecDeque<Result<Reply, Error>>>,
-    log: RefCell<Vec<String>>,
+    replies: Mutex<VecDeque<Result<Reply, Error>>>,
+    log: Mutex<Vec<String>>,
 }
 
 impl Fake {
-    /// A fake that gives `replies` in order, one per request.
-    pub fn new(replies: Vec<Result<Reply, Error>>) -> Self {
-        Fake {
-            replies: RefCell::new(replies.into()),
-            log: RefCell::new(Vec::new()),
-        }
+    /// A fake that gives `replies` in order, one per request, ready to share with an `Api`. After the last it gives a
+    /// `Network` error.
+    pub fn new(replies: Vec<Result<Reply, Error>>) -> Arc<Self> {
+        Arc::new(Fake {
+            replies: Mutex::new(replies.into()),
+            log: Mutex::new(Vec::new()),
+        })
     }
 
     /// Every request so far as `METHOD path`, in order.
     pub fn requests(&self) -> Vec<String> {
-        self.log.borrow().clone()
+        lock(&self.log).clone()
     }
 }
 
 impl Transport for Fake {
     fn send(&self, method: &str, path: &str, _body: Option<&str>) -> Result<Reply, Error> {
-        self.log.borrow_mut().push(format!("{method} {path}"));
-        self.replies
-            .borrow_mut()
+        lock(&self.log).push(format!("{method} {path}"));
+        lock(&self.replies)
             .pop_front()
             .unwrap_or_else(|| Err(Error::Network("no more scripted replies".into())))
     }
 }
 
-/// A clock that only moves when it sleeps, by the time it is asked for, and that counts the sleeps.
+/// A clock that moves only when it sleeps, by the time asked for, and counts the sleeps. It can be cancelled after a
+/// number of them.
 #[derive(Default)]
 pub struct CountingSleeper {
-    sleeps: Cell<u32>,
-    elapsed: Cell<Duration>,
+    /// How many times it slept, and for how long in all.
+    slept: Mutex<(u32, Duration)>,
+    cancel_after: Option<u32>,
 }
 
 impl CountingSleeper {
+    /// A clock that is cancelled once it has slept `sleeps` times: from the start when that is 0.
+    pub fn cancelled_after(sleeps: u32) -> Self {
+        CountingSleeper {
+            cancel_after: Some(sleeps),
+            ..Self::default()
+        }
+    }
+
     /// How many times it was asked to sleep.
     pub fn sleeps(&self) -> u32 {
-        self.sleeps.get()
+        lock(&self.slept).0
     }
 }
 
 impl Sleeper for CountingSleeper {
     fn sleep(&self, duration: Duration) {
-        self.sleeps.set(self.sleeps.get() + 1);
-        self.elapsed.set(self.elapsed.get() + duration);
+        let mut slept = lock(&self.slept);
+        slept.0 += 1;
+        slept.1 += duration;
     }
 
     fn now(&self) -> Duration {
-        self.elapsed.get()
+        lock(&self.slept).1
+    }
+
+    fn cancelled(&self) -> bool {
+        self.cancel_after
+            .is_some_and(|limit| self.sleeps() >= limit)
     }
 }

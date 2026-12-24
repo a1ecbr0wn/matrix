@@ -96,7 +96,7 @@ mod tests {
         let mut all = vec![reply(200, r#"{"versions":[1]}"#)];
         all.extend(replies.iter().map(|b| reply(200, b)));
         let fake = Fake::new(all);
-        let api = Api::connect(&fake).unwrap();
+        let api = Api::connect(fake.clone()).unwrap();
         let left = Cell::new(polls);
         let keep = || {
             let n = left.get();
@@ -162,7 +162,7 @@ mod tests {
         all.push(Err(matrix_core::Error::Network("refused".into())));
         all.push(reply(200, &page("b", 2, 0, &[(1, "again")])));
         let fake = Fake::new(all);
-        let api = Api::connect(&fake).unwrap();
+        let api = Api::connect(fake.clone()).unwrap();
         let left = Cell::new(6);
         let keep = || {
             left.set(left.get() - 1);

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use crate::client::{Api, UpdateAction, UpdateStatus};
 use crate::error::Error;
-use crate::save::Sleeper;
+use crate::save::{Sleeper, refuse_cancelled};
 
 /// How long to wait between looks at the board's status while it works.
 pub const POLL_INTERVAL: Duration = Duration::from_secs(1);
@@ -42,14 +42,18 @@ pub fn release(update: &Option<UpdateStatus>) -> Option<&String> {
 ///
 /// `sleeper` paces the polling and times the `DEADLINE`. The board acts at its next step, so this reads the status
 /// until its last-checked time changes, or its boot id changes (it restarts after an install, and is unreachable for a
-/// while, which is not an error). A request that the board refuses, or any other failure while waiting, is an error.
+/// while, which is not an error). A request that the board refuses, or any other failure while waiting, is an error, and
+/// so is cancelling: the board still does what it was asked if `Cancelled` says that was sent.
 pub fn request(api: &Api, sleeper: &dyn Sleeper, action: UpdateAction) -> Result<Outcome, Error> {
+    refuse_cancelled(sleeper, false)?;
     let before = api.status()?;
+    refuse_cancelled(sleeper, false)?;
     api.update(action)?;
     let started = sleeper.now();
     let mut last_error = None;
     while sleeper.now().saturating_sub(started) < DEADLINE {
         sleeper.sleep(POLL_INTERVAL);
+        refuse_cancelled(sleeper, true)?;
         let now = match api.status() {
             Ok(now) => now,
             // The board is restarting, or busy downloading; look again.
@@ -112,7 +116,7 @@ mod tests {
         ];
         all.extend(replies);
         let fake = Fake::new(all);
-        let api = Api::connect(&fake).unwrap();
+        let api = Api::connect(fake.clone()).unwrap();
         let sleeper = CountingSleeper::default();
         let outcome = request(&api, &sleeper, UpdateAction::Apply);
         (outcome, sleeper.now())
@@ -172,6 +176,27 @@ mod tests {
             apply(down.collect()),
             (Ok(Outcome::NoAnswer(Some(gone))), DEADLINE)
         );
+    }
+
+    #[test]
+    fn a_cancelled_request_says_whether_the_board_was_asked() {
+        for (sleeps, sent, last) in [
+            (0, false, "GET /versions"),
+            (1, true, "POST /v1/update/apply"),
+        ] {
+            let fake = Fake::new(vec![
+                reply(200, r#"{"versions":[1]}"#),
+                status("a", &update("v0.1.3", None)),
+                reply(202, "{}"),
+            ]);
+            let api = Api::connect(fake.clone()).unwrap();
+            let sleeper = CountingSleeper::cancelled_after(sleeps);
+            assert_eq!(
+                request(&api, &sleeper, UpdateAction::Apply),
+                Err(Error::Cancelled { sent })
+            );
+            assert_eq!(fake.requests().last().map(String::as_str), Some(last));
+        }
     }
 
     #[test]

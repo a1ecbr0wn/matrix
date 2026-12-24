@@ -88,7 +88,7 @@ mod tests {
             reply(200, &body(&boot_line)),
             reply(200, &body(&boot_line)),
         ]);
-        let api = Api::connect(&fake).unwrap();
+        let api = Api::connect(fake.clone()).unwrap();
         let (mut follower, start) = LogFollower::start(&api, 2).unwrap();
         assert_eq!(start, first);
         assert_eq!(follower.poll(&api), Ok(LogEvent::Lines(late)));
@@ -116,7 +116,7 @@ mod tests {
             reply(200, &body(&page("a", 0, 0, "one"))),
             reply(401, ""),
         ]);
-        let api = Api::connect(&fake).unwrap();
+        let api = Api::connect(fake.clone()).unwrap();
         assert_eq!(
             LogFollower::start(&api, 2),
             Err(Error::Network("refused".into()))

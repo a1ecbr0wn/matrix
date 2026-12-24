@@ -20,6 +20,14 @@ impl From<matrix_core::Error> for Error {
     }
 }
 
+impl From<matrix_core::SaveError> for Error {
+    /// `failure` as the failure of a command. Only the error is kept, so whether the board may have the
+    /// configuration is said only where the error's own message says it.
+    fn from(failure: matrix_core::SaveError) -> Self {
+        Error::Board(failure.error)
+    }
+}
+
 impl fmt::Display for Error {
     /// Write the message: the library's own, unless this tool has a command to name or its own way to say it.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

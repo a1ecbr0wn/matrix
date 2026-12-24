@@ -1,4 +1,4 @@
-//! Operations on the `app` list of a configuration, addressed by entry name.
+//! Operations on the `app` list of a configuration, addressed by entry name or by position.
 
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -58,6 +58,26 @@ fn find(items: &[Value], name: &str) -> Result<usize, Error> {
 fn refuse_duplicate(items: &[Value], name: &str) -> Result<(), Error> {
     if items.iter().any(|e| name_of(e) == Some(name)) {
         return Err(AppError::Duplicate(name.to_string()).into());
+    }
+    Ok(())
+}
+
+/// An error when `items` has no entry at `position`.
+fn check_position(items: &[Value], position: usize) -> Result<(), Error> {
+    let count = items.len();
+    if position < count {
+        Ok(())
+    } else {
+        Err(AppError::NoPosition { position, count }.into())
+    }
+}
+
+/// An error when one of `items` other than the one at `position` is called `name`.
+fn refuse_duplicate_beside(items: &[Value], position: usize, name: &str) -> Result<(), Error> {
+    for (index, other) in items.iter().enumerate() {
+        if index != position && name_of(other) == Some(name) {
+            return Err(AppError::Duplicate(name.to_string()).into());
+        }
     }
     Ok(())
 }
@@ -132,14 +152,44 @@ pub fn set_name(config: &mut Value, position: usize, name: &str) -> Result<(), E
     if !items.get(position).is_some_and(|e| e.is_object()) {
         return Err(AppError::NoPosition { position, count }.into());
     }
-    for (index, other) in items.iter().enumerate() {
-        if index != position && name_of(other) == Some(name) {
-            return Err(AppError::Duplicate(name.to_string()).into());
-        }
-    }
+    refuse_duplicate_beside(items, position, name)?;
     if let Some(map) = items[position].as_object_mut() {
         map.insert("name".into(), name.into());
     }
+    Ok(())
+}
+
+/// Put `entry` in place of the one at `position` (from 0). An error when there is no app at `position`, `entry` is not an
+/// object, or another app has its name. An `entry` with no name leaves the app unnamed. The
+/// board judges its other fields.
+pub fn replace_at(config: &mut Value, position: usize, entry: Value) -> Result<(), Error> {
+    let items = entries_mut(config)?;
+    check_position(items, position)?;
+    if !entry.is_object() {
+        return Err(AppError::EntryNotAnObject.into());
+    }
+    if let Some(name) = name_of(&entry) {
+        refuse_duplicate_beside(items, position, name)?;
+    }
+    items[position] = entry;
+    Ok(())
+}
+
+/// Remove the entry at `position` (from 0); an error when there is none.
+pub fn remove_at(config: &mut Value, position: usize) -> Result<(), Error> {
+    let items = entries_mut(config)?;
+    check_position(items, position)?;
+    items.remove(position);
+    Ok(())
+}
+
+/// Move the entry at `from` so that it ends up at position `to` (both from 0). An error when there is no app at either.
+pub fn move_to(config: &mut Value, from: usize, to: usize) -> Result<(), Error> {
+    let items = entries_mut(config)?;
+    check_position(items, from)?;
+    check_position(items, to)?;
+    let moved = items.remove(from);
+    items.insert(to, moved);
     Ok(())
 }
 
@@ -243,6 +293,63 @@ mod tests {
         );
     }
 
+    /// The error for `position` in a list of three.
+    fn no_position(position: usize) -> Result<(), Error> {
+        Err(AppError::NoPosition { position, count: 3 }.into())
+    }
+
+    #[test]
+    fn replaces_an_entry_by_position() {
+        let mut c = config();
+        let bus = json!({"type": "bus_stop"});
+        replace_at(&mut c, 0, bus.clone()).unwrap();
+        assert_eq!(c["app"][0], bus);
+        // It may keep its own name, but not take another's.
+        let renamed = json!({"type": "clock", "name": "c"});
+        replace_at(&mut c, 2, renamed.clone()).unwrap();
+        let before = c.clone();
+        assert_eq!(
+            replace_at(&mut c, 1, renamed),
+            Err(AppError::Duplicate("c".into()).into())
+        );
+        assert_eq!(
+            replace_at(&mut c, 1, json!("clock")),
+            Err(AppError::EntryNotAnObject.into())
+        );
+        assert_eq!(replace_at(&mut c, 3, bus), no_position(3));
+        assert_eq!(c, before);
+    }
+
+    #[test]
+    fn removes_an_entry_by_position() {
+        let mut c = config();
+        remove_at(&mut c, 1).unwrap();
+        assert_eq!(names(&c), [Some("a"), Some("c")]);
+        assert_eq!(remove_at(&mut config(), 3), no_position(3));
+    }
+
+    #[test]
+    fn moves_an_entry_to_a_position() {
+        let moved = |from, to| {
+            let mut c = config();
+            move_to(&mut c, from, to).unwrap();
+            c["app"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|e| e["type"].as_str().unwrap().to_string())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(moved(1, 0), ["weather", "clock", "tube_station"]);
+        assert_eq!(moved(0, 2), ["weather", "tube_station", "clock"]);
+        assert_eq!(moved(2, 0), ["tube_station", "clock", "weather"]);
+        assert_eq!(moved(1, 1), ["clock", "weather", "tube_station"]);
+        let mut c = config();
+        assert_eq!(move_to(&mut c, 3, 0), no_position(3));
+        assert_eq!(move_to(&mut c, 0, 3), no_position(3));
+        assert_eq!(c, config());
+    }
+
     #[test]
     fn refuses_duplicate_names() {
         let mut c = config();
@@ -263,5 +370,8 @@ mod tests {
         assert!(looks_like(remove(&mut c, "x").unwrap_err()));
         assert!(looks_like(move_after(&mut c, "x", "y").unwrap_err()));
         assert!(looks_like(set_name(&mut c, 0, "x").unwrap_err()));
+        assert!(looks_like(replace_at(&mut c, 0, json!({})).unwrap_err()));
+        assert!(looks_like(remove_at(&mut c, 0).unwrap_err()));
+        assert!(looks_like(move_to(&mut c, 0, 0).unwrap_err()));
     }
 }

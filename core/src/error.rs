@@ -32,6 +32,11 @@ pub enum Error {
     Unauthorized,
     /// Any other unexpected answer.
     Http { status: u16, message: String },
+    /// The call was cancelled. `sent` says whether the board had already been sent the request that changes something,
+    /// which cancelling does not take back.
+    Cancelled { sent: bool },
+    /// The configuration on the board is no longer the one that was loaded, so nothing was sent.
+    Changed,
     /// The configuration was rejected (422).
     Invalid(Vec<ApiError>),
     /// The board cannot save now (409). The string is the board's own reason, such as a read-only flash.
@@ -59,12 +64,42 @@ pub enum Error {
     Timeout(Option<Box<Error>>),
     /// Saved, but the board gave no boot id before the save, so a reload cannot be told from no reload.
     Unconfirmed,
+    /// The board took a reload or reboot, but gave no boot id before it, so its return cannot be told from no restart.
+    RestartUnconfirmed,
     /// Saved, but the board then refused the token.
     SavedTokenRejected,
     /// A path is not well formed, or leads to nothing in the configuration.
     Path(PathError),
     /// The `app` list cannot be read, or cannot be changed as asked.
     Apps(AppError),
+}
+
+/// Whether a configuration that was to be saved is on the board.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Saved {
+    /// It is not: it was never sent, or the board refused it.
+    No,
+    /// It is, though something went wrong after that.
+    Yes,
+    /// It may be: the board's answer was lost, or was a failure of its own. A restart seen after that proves nothing.
+    Unknown,
+}
+
+/// A failed save: what went wrong, and whether the board has the configuration all the same.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SaveError {
+    pub error: Error,
+    pub saved: Saved,
+}
+
+impl SaveError {
+    /// `error`, from before the configuration was sent.
+    pub(crate) fn not_saved(error: Error) -> Self {
+        SaveError {
+            error,
+            saved: Saved::No,
+        }
+    }
 }
 
 /// What is wrong with a path. `at` is the path walked so far, empty at the top level.
@@ -105,6 +140,8 @@ pub enum AppError {
     NotFound(String),
     /// Another app has this name already.
     Duplicate(String),
+    /// A new version of an app is not a JSON object.
+    EntryNotAnObject,
     /// `type` or `name` was given among the other fields of a new app.
     ReservedField(String),
     /// An app was to be moved after itself.
@@ -145,6 +182,15 @@ impl fmt::Display for Error {
             Error::Network(e) => write!(f, "cannot reach the board: {e}"),
             Error::Unauthorized => write!(f, "the board refused the token"),
             Error::Http { status, message } => write!(f, "the board answered {status}: {message}"),
+            Error::Cancelled { sent: false } => write!(f, "cancelled before anything was sent"),
+            Error::Cancelled { sent: true } => write!(
+                f,
+                "cancelled while waiting for the board, which had already been sent the request"
+            ),
+            Error::Changed => write!(
+                f,
+                "the configuration on the board has changed since it was loaded, nothing was saved"
+            ),
             Error::Invalid(errors) => {
                 let lines: Vec<String> = errors
                     .iter()
@@ -197,6 +243,10 @@ impl fmt::Display for Error {
                 f,
                 "the configuration was saved, but the reload could not be confirmed: the board did not report a boot id before the save"
             ),
+            Error::RestartUnconfirmed => write!(
+                f,
+                "the board took the request, but its restart could not be confirmed: it did not report a boot id before"
+            ),
             Error::SavedTokenRejected => write!(
                 f,
                 "the configuration was saved, but the board no longer accepts this token (did you change control_api.token?)"
@@ -210,6 +260,13 @@ impl fmt::Display for Error {
 /// How a message names the list at `at`: its path, or the top level when that is empty.
 fn place(at: &str) -> &str {
     if at.is_empty() { "the top level" } else { at }
+}
+
+impl fmt::Display for SaveError {
+    /// Write what went wrong, in the words of the error itself.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.error)
+    }
 }
 
 impl fmt::Display for PathError {
@@ -258,6 +315,7 @@ impl fmt::Display for AppError {
             AppError::NotAnObject => write!(f, "the configuration is not an object"),
             AppError::NotFound(name) => write!(f, "no app is named `{name}`"),
             AppError::Duplicate(name) => write!(f, "an app is already named `{name}`"),
+            AppError::EntryNotAnObject => write!(f, "an app must be an object"),
             AppError::ReservedField(key) => {
                 write!(f, "`{key}` is set on its own, not among the other fields")
             }
@@ -271,6 +329,7 @@ impl fmt::Display for AppError {
 }
 
 impl std::error::Error for Error {}
+impl std::error::Error for SaveError {}
 impl std::error::Error for PathError {}
 impl std::error::Error for AppError {}
 
@@ -327,7 +386,11 @@ mod tests {
             },
             Error::NoClaudeUsage,
             Error::BadResponse,
+            Error::Cancelled { sent: false },
+            Error::Cancelled { sent: true },
+            Error::Changed,
             Error::Unconfirmed,
+            Error::RestartUnconfirmed,
             Error::SavedTokenRejected,
             PathError::Unnamed { at: at() }.into(),
             PathError::Position {

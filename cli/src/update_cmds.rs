@@ -155,7 +155,7 @@ mod tests {
         let mut all = start();
         all.extend(replies);
         let fake = Fake::new(all);
-        let api = Api::connect(&fake).unwrap();
+        let api = Api::connect(fake.clone()).unwrap();
         let mut out = Vec::new();
         run(&api, &CountingSleeper::default(), action, json, &mut out)
             .map(|()| String::from_utf8(out).unwrap())
@@ -174,7 +174,7 @@ mod tests {
                 &status("a", r#""2026-12-07T03:00:00""#, r#""v0.2.0 available""#),
             ),
         ]);
-        let api = Api::connect(&fake).unwrap();
+        let api = Api::connect(fake.clone()).unwrap();
         let sleeper = CountingSleeper::default();
         let mut out = Vec::new();
         run(&api, &sleeper, UpdateAction::Check, false, &mut out).unwrap();
@@ -275,7 +275,7 @@ mod tests {
             reply(202, "{}"),
             reply(200, &status("a", r#""now""#, r#""up to date at v0.1.3""#)),
         ]);
-        let api = Api::connect(&fake).unwrap();
+        let api = Api::connect(fake.clone()).unwrap();
         let mut out = Vec::new();
         run(
             &api,
@@ -320,7 +320,7 @@ mod tests {
             reply(200, &status("a", "null", "null")),
             reply(409, r#"{"error":"updating is switched off"}"#),
         ]);
-        let api = Api::connect(&fake).unwrap();
+        let api = Api::connect(fake.clone()).unwrap();
         let sleeper = CountingSleeper::default();
         let error = run(&api, &sleeper, UpdateAction::Check, false, &mut Vec::new())
             .unwrap_err()
@@ -335,7 +335,7 @@ mod tests {
         replies.push(reply(202, "{}"));
         replies.extend((0..DEADLINE.as_secs()).map(|_| reply(200, &status("a", "null", "null"))));
         let fake = Fake::new(replies);
-        let api = Api::connect(&fake).unwrap();
+        let api = Api::connect(fake.clone()).unwrap();
         let sleeper = CountingSleeper::default();
         let error = run(&api, &sleeper, UpdateAction::Check, false, &mut Vec::new())
             .unwrap_err()
@@ -351,7 +351,7 @@ mod tests {
         replies
             .extend((0..DEADLINE.as_secs()).map(|_| Err(Core::Network("no route to host".into()))));
         let fake = Fake::new(replies);
-        let api = Api::connect(&fake).unwrap();
+        let api = Api::connect(fake.clone()).unwrap();
         let error = run(
             &api,
             &CountingSleeper::default(),
@@ -399,7 +399,7 @@ mod tests {
             reply(200, VERSIONS),
             reply(200, &status("a", "null", "null")),
         ]);
-        let api = Api::connect(&fake).unwrap();
+        let api = Api::connect(fake.clone()).unwrap();
         let mut out = Vec::new();
         version(&api, false, &mut out).unwrap();
         assert_eq!(
@@ -414,7 +414,7 @@ mod tests {
     #[test]
     fn version_says_unknown_for_a_board_that_does_not_report_one() {
         let fake = Fake::new(vec![reply(200, VERSIONS), reply(200, r#"{"uptime_s":1}"#)]);
-        let api = Api::connect(&fake).unwrap();
+        let api = Api::connect(fake.clone()).unwrap();
         let mut out = Vec::new();
         version(&api, true, &mut out).unwrap();
         let value: serde_json::Value = serde_json::from_slice(&out).unwrap();
