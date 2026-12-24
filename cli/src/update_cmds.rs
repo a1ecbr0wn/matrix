@@ -1,33 +1,18 @@
 //! `matrixctl update check|apply` and `matrixctl version`.
 
 use std::io::{self, Write};
-use std::time::Duration;
 
+use matrix_core::client::{Api, UpdateAction, UpdateStatus};
+use matrix_core::save::Sleeper;
+use matrix_core::update::{Outcome, release, request};
 use serde_json::json;
 
-use crate::client::{Api, Error, UpdateAction, UpdateStatus};
-use crate::config_edit::Sleeper;
+use crate::error::Error;
 use crate::output::{json_line, printable};
-
-/// How long to wait between looks at the board's status while it works.
-pub const POLL_INTERVAL: Duration = Duration::from_secs(1);
-/// How long to wait for the board to say what came of a request: two minutes, since an install downloads each
-/// changed file. Measured by the sleeper's clock, so a slow or unreachable board cannot stretch it.
-pub const DEADLINE: Duration = Duration::from_secs(120);
 
 /// The write error that ends a command, as the tool reports it.
 fn io_error(e: io::Error) -> Error {
     Error::User(format!("cannot write output: {e}"))
-}
-
-/// The time the board last looked for an update, as it reports it, or `None` if it has not.
-fn checked(update: &Option<UpdateStatus>) -> Option<&String> {
-    update.as_ref().and_then(|u| u.checked.as_ref())
-}
-
-/// The release the board says it runs, if it says.
-fn release(update: &Option<UpdateStatus>) -> Option<&String> {
-    update.as_ref().and_then(|u| u.version.as_ref())
 }
 
 /// The release the board says it runs, cleaned for printing, or `unknown`.
@@ -35,13 +20,12 @@ fn running(update: &Option<UpdateStatus>) -> String {
     release(update).map_or_else(|| "unknown".to_string(), |v| printable(v))
 }
 
-/// Ask the board to check for, or install, an update, and wait for it to say what came of it.
+/// Ask the board to check for, or install, an update, wait for it to say what came of it, and print that.
 ///
-/// `api` talks to the board, `sleeper` paces the polling and times the `DEADLINE`, `action` says what to ask,
-/// `json` chooses JSON output over text, and `out` receives the report. The board acts at its next step, so this
-/// reads the status until its last-checked time changes, or its boot id changes (it restarts after an install, and is
-/// unreachable for a while, which is not an error). A failed or rejected update, a restart that changed nothing, and
-/// a board that says nothing within the deadline are errors.
+/// `api` talks to the board, `sleeper` paces the wait, `action` says what to ask, `json` chooses JSON output over text,
+/// and `out` receives the report. After an `apply` a restart is the install, and is a success only if the board now runs
+/// a different release than before; a check never restarts the board, so any restart during one is an error. A failed or
+/// rejected update, and a board that says nothing in time, are errors too.
 pub fn run(
     api: &Api,
     sleeper: &dyn Sleeper,
@@ -49,34 +33,27 @@ pub fn run(
     json: bool,
     out: &mut dyn Write,
 ) -> Result<(), Error> {
-    let before = api.status()?;
-    api.update(action)?;
-    let started = sleeper.now();
-    let mut last_error: Option<String> = None;
-    while sleeper.now().saturating_sub(started) < DEADLINE {
-        sleeper.sleep(POLL_INTERVAL);
-        let now = match api.status() {
-            Ok(now) => now,
-            // The board is restarting, or busy downloading; look again.
-            Err(e @ (Error::Network(_) | Error::Timeout(_))) => {
-                last_error = Some(e.to_string());
-                continue;
-            }
-            Err(other) => return Err(other),
-        };
-        last_error = None;
-        // A board that gave no boot id before cannot be told to have restarted.
-        if before.boot.is_some() && now.boot != before.boot {
-            return report_restart(action, &before.update, &now.update, json, out);
+    match request(api, sleeper, action)? {
+        Outcome::Finished(update) => report_outcome(&update, json, out),
+        Outcome::Updated { .. } | Outcome::NotUpdated(_) if action == UpdateAction::Check => {
+            Err(Error::User(
+                "the board restarted while it was checking; ask again once it is back".into(),
+            ))
         }
-        if checked(&now.update) != checked(&before.update) {
-            return report_outcome(&now.update, json, out);
+        Outcome::Updated { previous, update } => {
+            report_restart(previous.as_deref(), &update, json, out)
         }
+        Outcome::NotUpdated(update) => Err(Error::User(format!(
+            "the board restarted but is still running {}; the update was not applied, see `matrixctl log show`",
+            running(&update)
+        ))),
+        Outcome::NoAnswer(Some(why)) => {
+            Err(Error::User(format!("the board stopped answering: {why}")))
+        }
+        Outcome::NoAnswer(None) => Err(Error::User(
+            "the board did not say what came of the request within two minutes; see `matrixctl log show`".into(),
+        )),
     }
-    Err(Error::User(match last_error {
-        Some(why) => format!("the board stopped answering: {why}"),
-        None => "the board did not say what came of the request within two minutes; see `matrixctl log show`".into(),
-    }))
 }
 
 /// Print what a finished attempt came to: the result, the release the board runs and the latest it has seen.
@@ -105,39 +82,25 @@ fn report_outcome(
     writeln!(out, "latest:   {latest}").map_err(io_error)
 }
 
-/// Report that the board restarted while a request was being served. After an `apply` that is the install, and is a
-/// success only if the board now runs a different release than before; any other restart is an error, since it
-/// was not what was asked for.
+/// Report that the board restarted into the release in `update`, from the release `previous`, if it named one.
 fn report_restart(
-    action: UpdateAction,
-    before: &Option<UpdateStatus>,
-    now: &Option<UpdateStatus>,
+    previous: Option<&str>,
+    update: &Option<UpdateStatus>,
     json: bool,
     out: &mut dyn Write,
 ) -> Result<(), Error> {
-    if action == UpdateAction::Check {
-        return Err(Error::User(
-            "the board restarted while it was checking; ask again once it is back".into(),
-        ));
-    }
-    if release(now).is_none() || release(now) == release(before) {
-        return Err(Error::User(format!(
-            "the board restarted but is still running {}; the update was not applied, see `matrixctl log show`",
-            running(now)
-        )));
-    }
     if json {
         return json_line(
             out,
-            &json!({ "restarted": true, "previous": release(before), "update": now }),
+            &json!({ "restarted": true, "previous": previous, "update": update }),
         )
         .map_err(io_error);
     }
     writeln!(
         out,
         "the board restarted; running {} (was {})",
-        running(now),
-        running(before)
+        running(update),
+        previous.map_or_else(|| "unknown".to_string(), printable)
     )
     .map_err(io_error)
 }
@@ -156,26 +119,10 @@ pub fn version(api: &Api, json: bool, out: &mut dyn Write) -> Result<(), Error> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{Fake, reply};
-    use std::cell::Cell;
-
-    /// A sleeper that does not sleep: its clock moves on by each sleep it is asked for, and it counts the sleeps.
-    struct CountingSleeper {
-        sleeps: Cell<u32>,
-        elapsed: Cell<Duration>,
-    }
-
-    impl Sleeper for CountingSleeper {
-        /// Move the clock on by `duration` and count the sleep.
-        fn sleep(&self, duration: Duration) {
-            self.sleeps.set(self.sleeps.get() + 1);
-            self.elapsed.set(self.elapsed.get() + duration);
-        }
-        /// The time passed on the sleeper's clock.
-        fn now(&self) -> Duration {
-            self.elapsed.get()
-        }
-    }
+    use matrix_core::Error as Core;
+    use matrix_core::client::Reply;
+    use matrix_core::testing::{CountingSleeper, Fake, reply};
+    use matrix_core::update::DEADLINE;
 
     const VERSIONS: &str = r#"{"versions":[1]}"#;
 
@@ -192,25 +139,17 @@ mod tests {
     }
 
     /// The first two replies of every run: the versions, and the status before the request.
-    fn start() -> Vec<Result<crate::client::Reply, Error>> {
+    fn start() -> Vec<Result<Reply, Core>> {
         vec![
             reply(200, VERSIONS),
             reply(200, &status("a", "null", "null")),
         ]
     }
 
-    /// A sleeper at time zero.
-    fn sleeper() -> CountingSleeper {
-        CountingSleeper {
-            sleeps: Cell::new(0),
-            elapsed: Cell::new(Duration::ZERO),
-        }
-    }
-
     /// Run `action` against a board that gives `replies` after the start, and return the error text or the output.
     fn outcome(
         action: UpdateAction,
-        replies: Vec<Result<crate::client::Reply, Error>>,
+        replies: Vec<Result<Reply, Core>>,
         json: bool,
     ) -> Result<String, String> {
         let mut all = start();
@@ -218,7 +157,7 @@ mod tests {
         let fake = Fake::new(all);
         let api = Api::connect(&fake).unwrap();
         let mut out = Vec::new();
-        run(&api, &sleeper(), action, json, &mut out)
+        run(&api, &CountingSleeper::default(), action, json, &mut out)
             .map(|()| String::from_utf8(out).unwrap())
             .map_err(|e| e.to_string())
     }
@@ -236,14 +175,14 @@ mod tests {
             ),
         ]);
         let api = Api::connect(&fake).unwrap();
-        let sleeper = sleeper();
+        let sleeper = CountingSleeper::default();
         let mut out = Vec::new();
         run(&api, &sleeper, UpdateAction::Check, false, &mut out).unwrap();
         assert_eq!(
             String::from_utf8(out).unwrap(),
             "update:   v0.2.0 available\nrunning:  v0.1.3\nlatest:   v0.2.0\n"
         );
-        assert_eq!(sleeper.sleeps.get(), 2);
+        assert_eq!(sleeper.sleeps(), 2);
         assert_eq!(
             fake.requests(),
             [
@@ -275,8 +214,8 @@ mod tests {
             UpdateAction::Apply,
             vec![
                 reply(202, "{}"),
-                Err(Error::Network("connection refused".into())),
-                Err(Error::Timeout(None)),
+                Err(Core::Network("connection refused".into())),
+                Err(Core::Timeout(None)),
                 reply(200, &restarted("b", "v0.2.0")),
             ],
             false,
@@ -338,7 +277,14 @@ mod tests {
         ]);
         let api = Api::connect(&fake).unwrap();
         let mut out = Vec::new();
-        run(&api, &sleeper(), UpdateAction::Check, false, &mut out).unwrap();
+        run(
+            &api,
+            &CountingSleeper::default(),
+            UpdateAction::Check,
+            false,
+            &mut out,
+        )
+        .unwrap();
         assert!(String::from_utf8(out).unwrap().contains("up to date"));
     }
 
@@ -375,12 +321,12 @@ mod tests {
             reply(409, r#"{"error":"updating is switched off"}"#),
         ]);
         let api = Api::connect(&fake).unwrap();
-        let sleeper = sleeper();
+        let sleeper = CountingSleeper::default();
         let error = run(&api, &sleeper, UpdateAction::Check, false, &mut Vec::new())
             .unwrap_err()
             .to_string();
         assert_eq!(error, "the board will not update: updating is switched off");
-        assert_eq!(sleeper.sleeps.get(), 0);
+        assert_eq!(sleeper.sleeps(), 0);
     }
 
     #[test]
@@ -390,7 +336,7 @@ mod tests {
         replies.extend((0..DEADLINE.as_secs()).map(|_| reply(200, &status("a", "null", "null"))));
         let fake = Fake::new(replies);
         let api = Api::connect(&fake).unwrap();
-        let sleeper = sleeper();
+        let sleeper = CountingSleeper::default();
         let error = run(&api, &sleeper, UpdateAction::Check, false, &mut Vec::new())
             .unwrap_err()
             .to_string();
@@ -402,14 +348,13 @@ mod tests {
     fn a_board_that_stops_answering_is_reported_as_such_with_the_last_error() {
         let mut replies = start();
         replies.push(reply(202, "{}"));
-        replies.extend(
-            (0..DEADLINE.as_secs()).map(|_| Err(Error::Network("no route to host".into()))),
-        );
+        replies
+            .extend((0..DEADLINE.as_secs()).map(|_| Err(Core::Network("no route to host".into()))));
         let fake = Fake::new(replies);
         let api = Api::connect(&fake).unwrap();
         let error = run(
             &api,
-            &sleeper(),
+            &CountingSleeper::default(),
             UpdateAction::Apply,
             false,
             &mut Vec::new(),

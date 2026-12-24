@@ -3,10 +3,14 @@
 use std::io::Write;
 use std::time::Duration;
 
-use crate::client::{Api, Error, LogPage};
-use crate::config_edit::Sleeper;
+use matrix_core::client::{Api, LogPage};
+use matrix_core::log::{LogEvent, LogFollower};
+use matrix_core::save::Sleeper;
+
+use crate::error::Error;
 use crate::output::{event, log_lines};
 
+/// The write error that ends a command, as the tool reports it.
 fn write_error(e: std::io::Error) -> Error {
     Error::User(format!("cannot write output: {e}"))
 }
@@ -17,6 +21,7 @@ pub fn show(api: &Api, n: u64, json: bool, out: &mut dyn Write) -> Result<(), Er
     log_lines(out, &page, json).map_err(write_error)
 }
 
+/// Print `page`, with a marker first when lines were missed before it.
 fn emit(out: &mut dyn Write, page: &LogPage, json: bool) -> Result<(), Error> {
     if page.dropped > 0 {
         event(
@@ -44,28 +49,20 @@ pub fn follow(
     keep_going: &dyn Fn() -> bool,
     out: &mut dyn Write,
 ) -> Result<(), Error> {
-    let first = api.log(None, Some(n))?;
+    let (mut follower, first) = LogFollower::start(api, n)?;
     emit(out, &first, json)?;
-    let mut boot = first.boot;
-    let mut next = first.next;
     while keep_going() {
         sleeper.sleep(Duration::from_secs(1));
         if !keep_going() {
             break;
         }
-        let page = match api.log(Some(next), None) {
-            Ok(page) => page,
-            Err(Error::Network(_)) => continue,
-            Err(e) => return Err(e),
-        };
-        if page.boot != boot {
-            event(out, "-- board restarted --", json, "restarted", 0).map_err(write_error)?;
-            boot = page.boot;
-            next = 0;
-            continue;
+        match follower.poll(api)? {
+            LogEvent::Lines(page) => emit(out, &page, json)?,
+            LogEvent::Restarted => {
+                event(out, "-- board restarted --", json, "restarted", 0).map_err(write_error)?;
+            }
+            LogEvent::NoAnswer(_) => {}
         }
-        emit(out, &page, json)?;
-        next = page.next;
     }
     Ok(())
 }
@@ -73,7 +70,7 @@ pub fn follow(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{Fake, reply};
+    use matrix_core::testing::{Fake, reply};
     use std::cell::Cell;
 
     struct NoSleep;
@@ -162,7 +159,7 @@ mod tests {
             reply(200, r#"{"versions":[1]}"#),
             reply(200, &page("b", 1, 0, &[(0, "a")])),
         ];
-        all.push(Err(Error::Network("refused".into())));
+        all.push(Err(matrix_core::Error::Network("refused".into())));
         all.push(reply(200, &page("b", 2, 0, &[(1, "again")])));
         let fake = Fake::new(all);
         let api = Api::connect(&fake).unwrap();

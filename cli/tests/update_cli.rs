@@ -12,9 +12,10 @@ use std::sync::{Arc, Mutex};
 
 use flate2::Compression;
 use flate2::write::GzEncoder;
+use matrix_core::save::Sleeper;
 use matrixctl::cli::{Deps, run};
 use matrixctl::cli_update::GithubInstaller;
-use matrixctl::config_edit::{Editor, Sleeper};
+use matrixctl::config_edit::Editor;
 use sha2::{Digest, Sha256};
 
 /// What the stub serves for one release.
@@ -228,7 +229,7 @@ impl Sleeper for NoSleep {
 
 struct NoEditor;
 impl Editor for NoEditor {
-    fn edit(&self, _: &str) -> Result<String, matrixctl::client::Error> {
+    fn edit(&self, _: &str) -> Result<String, matrixctl::error::Error> {
         Ok(String::new())
     }
 }

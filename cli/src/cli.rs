@@ -6,16 +6,18 @@ use std::process::Command as Process;
 use std::time::Duration;
 
 use clap::{Parser, Subcommand};
+use matrix_core::client::{Api, Transport, UpdateAction, UreqTransport, sanitize};
+use matrix_core::save::{self, Applied, Sleeper, ThreadSleeper};
+use matrix_core::{apps, path};
 use serde_json::Value;
 
 use crate::background_job::{self, Job, Jobs, RunFn, System};
 use crate::cli_update::{self, GithubInstaller, Installer};
-use crate::client::{Api, Error, Transport, UpdateAction, UreqTransport, sanitize};
-use crate::config_edit::{self, Editor, EnvEditor, Sleeper, ThreadSleeper};
+use crate::config_edit::{self, Editor, EnvEditor};
 use crate::discover::{self, Board};
-use crate::{
-    app_cmds, claude_usage, log_follow, output, path, release_notice, settings, update_cmds,
-};
+use crate::error::Error;
+use crate::path::parse_value;
+use crate::{claude_usage, log_follow, output, release_notice, settings, update_cmds};
 
 #[derive(Parser)]
 #[command(name = "matrixctl", version, about = "Administer a Matrix display")]
@@ -489,7 +491,7 @@ pub fn command(
     let json = cli.json;
     let api = Api::connect(transport)?;
     let sleeper = &*deps.sleeper;
-    let applied = |out: &mut dyn Write, result: Result<config_edit::Applied, Error>| {
+    let applied = |out: &mut dyn Write, result: Result<Applied, matrix_core::Error>| {
         let applied = result?;
         output::applied(out, &applied.config_state, json).map_err(io_error)
     };
@@ -539,10 +541,10 @@ pub fn command(
                 string,
             } => {
                 let segments = path::parse(p)?;
-                let new = path::parse_value(value, *string);
+                let new = parse_value(value, *string);
                 applied(
                     out,
-                    config_edit::apply(&api, sleeper, |c| path::set(c, &segments, new)),
+                    save::apply(&api, sleeper, |c| path::set(c, &segments, new)),
                 )
             }
             ConfigCmd::Edit => match config_edit::edit(&api, sleeper, &*deps.editor)? {
@@ -558,12 +560,12 @@ pub fn command(
                 }
             }
             ConfigCmd::Push { file } => {
-                applied(out, config_edit::submit(&api, sleeper, &read_json(file)?))
+                applied(out, save::submit(&api, sleeper, &read_json(file)?))
             }
             ConfigCmd::Validate { file } => {
                 let errors = api.validate(&read_json(file)?)?;
                 if !errors.is_empty() {
-                    return Err(Error::Invalid(errors));
+                    return Err(matrix_core::Error::Invalid(errors).into());
                 }
                 if json {
                     output::json_line(out, &serde_json::json!({"valid": true})).map_err(io_error)
@@ -574,7 +576,7 @@ pub fn command(
         },
         Command::App(cmd) => match cmd {
             AppCmd::List => {
-                output::entries(out, &app_cmds::list(&api.config()?)?, json).map_err(io_error)
+                output::entries(out, &apps::list(&api.config()?)?, json).map_err(io_error)
             }
             AppCmd::Add {
                 kind,
@@ -588,20 +590,19 @@ pub fn command(
                     .collect::<Result<Vec<_>, _>>()?;
                 applied(
                     out,
-                    config_edit::apply(&api, sleeper, |c| app_cmds::add(c, kind, name, fields)),
+                    save::apply(&api, sleeper, |c| apps::add(c, kind, name, fields)),
                 )
             }
-            AppCmd::Remove { name } => applied(
-                out,
-                config_edit::apply(&api, sleeper, |c| app_cmds::remove(c, name)),
-            ),
+            AppCmd::Remove { name } => {
+                applied(out, save::apply(&api, sleeper, |c| apps::remove(c, name)))
+            }
             AppCmd::Move { name, after } => applied(
                 out,
-                config_edit::apply(&api, sleeper, |c| app_cmds::move_after(c, name, after)),
+                save::apply(&api, sleeper, |c| apps::move_after(c, name, after)),
             ),
             AppCmd::Name { position, name } => applied(
                 out,
-                config_edit::apply(&api, sleeper, |c| app_cmds::set_name(c, *position, name)),
+                save::apply(&api, sleeper, |c| apps::set_name(c, *position, name)),
             ),
         },
         Command::Log(cmd) => match cmd {
@@ -616,7 +617,7 @@ pub fn command(
 fn key_value(pair: &str, as_string: bool) -> Result<(String, Value), Error> {
     match pair.split_once('=') {
         Some((key, value)) if !key.is_empty() => {
-            Ok((key.to_string(), path::parse_value(value, as_string)))
+            Ok((key.to_string(), parse_value(value, as_string)))
         }
         _ => Err(Error::User(format!("`{pair}` is not key=value"))),
     }

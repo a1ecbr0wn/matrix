@@ -3,11 +3,11 @@
 use std::io::Write;
 use std::path::PathBuf;
 
+use matrix_core::release;
 use serde_json::json;
 
-use crate::client::Error;
+use crate::error::Error;
 use crate::output::{json_line, printable};
-use crate::release_notice;
 
 /// The GitHub account that owns the releases.
 const REPO_OWNER: &str = "a1ecbr0wn";
@@ -70,9 +70,9 @@ impl Installer for GithubInstaller {
         releases
             .into_vec()
             .iter()
-            .filter_map(|release| release_notice::parse(release.version()))
+            .filter_map(|release| release::parse(release.version()))
             .max()
-            .map(release_notice::tag)
+            .map(release::tag)
             .ok_or_else(|| Error::User("no release of matrixctl was found".into()))
     }
 
@@ -165,11 +165,11 @@ pub fn run(
     json: bool,
     out: &mut dyn Write,
 ) -> Result<(), Error> {
-    let running = release_notice::parse(current)
+    let running = release::parse(current)
         .ok_or_else(|| Error::User("this build of matrixctl has no release number".into()))?;
     let (wanted, named) = match requested {
         Some(text) => {
-            let release = release_notice::parse(text).ok_or_else(|| {
+            let release = release::parse(text).ok_or_else(|| {
                 Error::User(format!(
                     "{} is not a release such as v0.5.0",
                     printable(text)
@@ -179,7 +179,7 @@ pub fn run(
         }
         None => {
             let latest = installer.latest()?;
-            let release = release_notice::parse(&latest).ok_or_else(|| {
+            let release = release::parse(&latest).ok_or_else(|| {
                 Error::User(format!(
                     "the latest release, {}, is not a release number",
                     printable(&latest)
@@ -191,18 +191,18 @@ pub fn run(
     let outcome = if wanted == running || (!named && wanted < running) {
         Outcome::UpToDate
     } else {
-        installer.install(&release_notice::tag(wanted))?;
+        installer.install(&release::tag(wanted))?;
         if wanted > running {
             Outcome::Updated
         } else {
             Outcome::Downgraded
         }
     };
-    let from = release_notice::tag(running);
+    let from = release::tag(running);
     let to = if outcome == Outcome::UpToDate {
         from.clone()
     } else {
-        release_notice::tag(wanted)
+        release::tag(wanted)
     };
     if json {
         let result = json!({ "cli": { "from": from, "to": to, "result": outcome.word() } });

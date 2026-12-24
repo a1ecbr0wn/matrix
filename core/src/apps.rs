@@ -3,13 +3,9 @@
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::client::Error;
+use crate::error::{AppError, Error};
 
-fn user(message: String) -> Error {
-    Error::User(message)
-}
-
-/// One entry as `app list` shows it.
+/// One entry of the list: where it is, from 0, its name if it has one, and its type.
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Entry {
     pub position: usize,
@@ -21,13 +17,12 @@ pub struct Entry {
 /// An error when the configuration still calls the list `cycle`.
 fn check_list(config: &Value) -> Result<(), Error> {
     if config.get("app").is_none() && config.get("cycle").is_some() {
-        return Err(user(
-            "the configuration still calls the list `cycle`; rename it to `app` with `matrixctl config edit`".into(),
-        ));
+        return Err(AppError::StillCycle.into());
     }
     Ok(())
 }
 
+/// The entries of the `app` list; none when there is no list.
 fn entries(config: &Value) -> Result<&[Value], Error> {
     check_list(config)?;
     match config.get("app").and_then(Value::as_array) {
@@ -36,29 +31,33 @@ fn entries(config: &Value) -> Result<&[Value], Error> {
     }
 }
 
+/// The `app` list, to change; an error when there is none.
 fn entries_mut(config: &mut Value) -> Result<&mut Vec<Value>, Error> {
     check_list(config)?;
     config
         .as_object_mut()
         .and_then(|map| map.get_mut("app"))
         .and_then(Value::as_array_mut)
-        .ok_or_else(|| user("the configuration has no `app` list".into()))
+        .ok_or(AppError::NoList.into())
 }
 
+/// The name of `entry`, if it has one.
 fn name_of(entry: &Value) -> Option<&str> {
     entry.get("name").and_then(Value::as_str)
 }
 
+/// The position of the entry called `name`.
 fn find(items: &[Value], name: &str) -> Result<usize, Error> {
     items
         .iter()
         .position(|e| name_of(e) == Some(name))
-        .ok_or_else(|| user(format!("no app is named `{name}`")))
+        .ok_or_else(|| AppError::NotFound(name.to_string()).into())
 }
 
+/// An error when one of `items` is called `name`.
 fn refuse_duplicate(items: &[Value], name: &str) -> Result<(), Error> {
     if items.iter().any(|e| name_of(e) == Some(name)) {
-        return Err(user(format!("an app is already named `{name}`")));
+        return Err(AppError::Duplicate(name.to_string()).into());
     }
     Ok(())
 }
@@ -79,7 +78,8 @@ pub fn list(config: &Value) -> Result<Vec<Entry>, Error> {
         .collect())
 }
 
-/// Append an entry of `kind` called `name` with the extra `fields`.
+/// Append an entry of `kind` called `name` with the extra `fields`, which may not include `type` or `name`, making
+/// the list if there is none. An error when another entry has the name.
 pub fn add(
     config: &mut Value,
     kind: &str,
@@ -88,21 +88,17 @@ pub fn add(
 ) -> Result<(), Error> {
     check_list(config)?;
     if let Some((key, _)) = fields.iter().find(|(k, _)| k == "type" || k == "name") {
-        return Err(user(format!(
-            "`{key}` is set by the command, not by a key=value pair"
-        )));
+        return Err(AppError::ReservedField(key.clone()).into());
     }
     refuse_duplicate(entries(config)?, name)?;
     let mut entry = Map::new();
     entry.insert("type".into(), kind.into());
     entry.insert("name".into(), name.into());
     entry.extend(fields);
-    let map = config
-        .as_object_mut()
-        .ok_or_else(|| user("the configuration is not an object".into()))?;
+    let map = config.as_object_mut().ok_or(AppError::NotAnObject)?;
     let list = map.entry("app").or_insert_with(|| Value::Array(Vec::new()));
     list.as_array_mut()
-        .ok_or_else(|| user("`app` is not a list".into()))?
+        .ok_or(AppError::NotAList)?
         .push(Value::Object(entry));
     Ok(())
 }
@@ -118,7 +114,7 @@ pub fn remove(config: &mut Value, name: &str) -> Result<(), Error> {
 /// Move the entry `name` to just after the entry `after`.
 pub fn move_after(config: &mut Value, name: &str, after: &str) -> Result<(), Error> {
     if name == after {
-        return Err(user("an app cannot be moved after itself".into()));
+        return Err(AppError::AfterItself.into());
     }
     let items = entries_mut(config)?;
     find(items, after)?;
@@ -128,19 +124,17 @@ pub fn move_after(config: &mut Value, name: &str, after: &str) -> Result<(), Err
     Ok(())
 }
 
-/// Give the entry at `position` (as `app list` shows it) the name `name`. An error when there is no app at `position`
+/// Give the entry at `position` (from 0, as `list` gives it) the name `name`. An error when there is no app at `position`
 /// or another app already has `name`.
 pub fn set_name(config: &mut Value, position: usize, name: &str) -> Result<(), Error> {
     let items = entries_mut(config)?;
     let count = items.len();
     if !items.get(position).is_some_and(|e| e.is_object()) {
-        return Err(user(format!(
-            "there is no app at position {position} ({count} entries)"
-        )));
+        return Err(AppError::NoPosition { position, count }.into());
     }
     for (index, other) in items.iter().enumerate() {
         if index != position && name_of(other) == Some(name) {
-            return Err(user(format!("an app is already named `{name}`")));
+            return Err(AppError::Duplicate(name.to_string()).into());
         }
     }
     if let Some(map) = items[position].as_object_mut() {
@@ -205,7 +199,10 @@ mod tests {
         let mut empty = json!({});
         add(&mut empty, "clock", "x", vec![]).unwrap();
         assert_eq!(empty["app"].as_array().unwrap().len(), 1);
-        assert!(add(&mut c, "clock", "e", vec![("name".into(), json!("z"))]).is_err());
+        assert_eq!(
+            add(&mut c, "clock", "e", vec![("name".into(), json!("z"))]),
+            Err(AppError::ReservedField("name".into()).into())
+        );
     }
 
     #[test]
@@ -213,7 +210,10 @@ mod tests {
         let mut c = config();
         remove(&mut c, "a").unwrap();
         assert_eq!(names(&c), [None, Some("c")]);
-        assert!(remove(&mut c, "nobody").is_err());
+        assert_eq!(
+            remove(&mut c, "nobody"),
+            Err(AppError::NotFound("nobody".into()).into())
+        );
     }
 
     #[test]
@@ -233,14 +233,23 @@ mod tests {
         let mut c = config();
         set_name(&mut c, 1, "w").unwrap();
         assert_eq!(c["app"][1]["name"], json!("w"));
-        assert!(set_name(&mut c, 9, "x").is_err());
+        assert_eq!(
+            set_name(&mut c, 9, "x"),
+            Err(AppError::NoPosition {
+                position: 9,
+                count: 3
+            }
+            .into())
+        );
     }
 
     #[test]
     fn refuses_duplicate_names() {
         let mut c = config();
-        let message = add(&mut c, "clock", "a", vec![]).unwrap_err().to_string();
-        assert!(message.contains("already named"), "{message}");
+        assert_eq!(
+            add(&mut c, "clock", "a", vec![]),
+            Err(AppError::Duplicate("a".into()).into())
+        );
         assert!(set_name(&mut c, 1, "c").is_err());
         assert!(set_name(&mut c, 0, "a").is_ok());
     }
@@ -248,7 +257,7 @@ mod tests {
     #[test]
     fn a_cycle_list_is_an_error_for_every_app_command() {
         let mut c = json!({"cycle": [{"type": "clock"}]});
-        let looks_like = |e: Error| e.to_string().contains("rename it to `app`");
+        let looks_like = |e: Error| e == Error::Apps(AppError::StillCycle);
         assert!(looks_like(list(&c).unwrap_err()));
         assert!(looks_like(add(&mut c, "clock", "x", vec![]).unwrap_err()));
         assert!(looks_like(remove(&mut c, "x").unwrap_err()));
