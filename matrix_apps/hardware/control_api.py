@@ -23,10 +23,13 @@ SOCKET_TIMEOUT_S = 0.5
 # A failure of the same kind is logged at most this often, with a count of those skipped, so that a flood of bad
 # requests cannot push every other line out of the 100-line log.
 FAILURE_LOG_INTERVAL_S = 10
+# The interpreter's own messages for running out of stack, which are logged beside the error's type. No other message
+# is, as it could quote the request or the configuration.
+_STACK_MESSAGES = ("pystack exhausted", "maximum recursion depth exceeded")
 _BEARER = "Bearer "
 # The header that tells a client which release the board runs, so that an older client can say a newer one exists.
 RELEASE_HEADER = "X-Matrix-Release"
-# (prefix, error type) -> [time last logged, number skipped since]; at most a handful of entries.
+# (prefix, logged name) -> [time last logged, number skipped since]; at most a handful of entries.
 _failures = {}
 # Why an update request is refused, by the Updater's state; the state "idle" or an unknown one gets _UPDATE_REFUSED.
 _UPDATE_REFUSALS = {
@@ -168,8 +171,8 @@ def poll_safely(server, log_line=log, clock=time.monotonic):
     The library lets many errors from a malformed or dropped request escape poll(): a header line it cannot parse, a
     Content-Length that is not a number, a client that disconnects mid-answer, no memory for a body. Any of those
     would end code.py and freeze the panel, and a request that anyone on the network can send needs no token. They
-    are caught and only the error's type is logged, because a ValueError's arguments hold the raw request, which
-    includes the Authorization header. A failure of the same type as the last is logged at most once every
+    are caught and only the error's type is logged (see _log_failure), because a ValueError's arguments hold the raw
+    request, which includes the Authorization header. A failure of the same type as the last is logged at most once every
     FAILURE_LOG_INTERVAL_S seconds, with a count of those skipped. Other exceptions are bugs and are left to stop
     the program.
     """
@@ -182,11 +185,15 @@ def poll_safely(server, log_line=log, clock=time.monotonic):
 def _log_failure(prefix, error, log_line, now):
     """Log "<prefix> (<error type>)", or count it as skipped when that same line was logged recently.
 
-    Each (prefix, error type) is limited separately, so alternating types, or a flood of bad requests at poll(),
+    A message in _STACK_MESSAGES follows the type, as in "(RuntimeError: pystack exhausted)"; no other one is logged.
+    Each (prefix, logged name) is limited separately, so alternating types, or a flood of bad requests at poll(),
     cannot defeat the limit or hide a failure in a handler. A line is skipped while less than FAILURE_LOG_INTERVAL_S
     seconds have passed since that pair was last logged; the next one logged then reads ", N more" with the count.
     """
     name = type(error).__name__
+    # Only a RuntimeError is turned into text: a ValueError can hold a whole request, too large to copy safely here.
+    if isinstance(error, RuntimeError) and str(error) in _STACK_MESSAGES:
+        name = f"{name}: {error}"
     seen = _failures.get((prefix, name))
     if seen is not None and now - seen[0] < FAILURE_LOG_INTERVAL_S:
         seen[1] += 1
@@ -218,6 +225,7 @@ def build_control_api(
     token,
     socket_pool,
     *,
+    config_state,
     status,
     request_reload,
     request_reboot,
@@ -241,7 +249,8 @@ def build_control_api(
     The paths are /versions and, under /v1: GET /status, GET and PUT /config, POST /config/validate, POST /reload,
     POST /reboot, POST /update/check, POST /update/apply, PUT /claude-usage and GET /log. Any other path or method
     answers 404 with the versions served, after the token check. `config` is the running configuration; it is never changed, and
-    GET /config returns it with its secrets masked.
+    GET /config returns it with its secrets masked. `config_state` is "ok", or "fallback" when the board could not load
+    config.json; it does not change while the board runs.
     `status()` returns a dict with circuitpython, uptime_s, free_kb, connections (outgoing: open and peak),
     current_app, config_state, config_error and update (the Updater's status), to which /status adds api_version and
     boot. `request_update(action)` is called with
@@ -259,7 +268,7 @@ def build_control_api(
     on.
 
     A handler that raises OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError or MemoryError is
-    answered 500 {"error": "the request failed"}, and its type is logged through the same rate limit as poll_safely.
+    answered 500 {"error": "the request failed"}, and its type is logged by _log_failure, as in poll_safely.
     Any other exception from a handler is not caught here.
     """
     if not _usable(token):
@@ -340,6 +349,9 @@ def build_control_api(
         kept for the next start. A body that is not JSON gets 400, and one over MAX_BODY_BYTES gets 413. Otherwise the
         answer is 200 {"applied": true, "reloading": true}, and the reload is requested once the new file is saved.
         When the board runs a fallback, the file it failed to load does not replace the backup.
+
+        status() is not called here: it works out the app on screen, and from inside this handler that can run the
+        board out of stack.
         """
         candidate, errors, answer = _check_candidate(request, config, validate, log_line, headers)
         if answer is not None:
@@ -349,7 +361,7 @@ def build_control_api(
             log_line(f"control: config rejected, {len(errors)} error{plural}")
             return _errors_answer(request, errors, headers)
         try:
-            save(candidate, backup=status().get("config_state") == "ok")
+            save(candidate, backup=config_state == "ok")
         except ConfigWriteError as error:
             log_line(f"control: config not saved, {error}")
             return fail(request, (409, "Conflict"), str(error))

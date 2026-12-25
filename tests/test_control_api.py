@@ -146,6 +146,7 @@ class Harness:
             self.config,
             token,
             object(),
+            config_state=config_state,
             status=status,
             request_reload=request_reload,
             request_reboot=request_reboot,
@@ -461,6 +462,28 @@ def test_when_the_board_runs_a_fallback_the_broken_file_does_not_replace_the_bac
     assert harness.saved[0][1] is False
 
 
+def test_a_save_does_not_work_out_the_status_which_can_run_the_board_out_of_stack(module, mocker):
+    status = mocker.Mock(side_effect=RuntimeError("pystack exhausted"))
+    save = mocker.Mock()
+    request_reload = mocker.Mock()
+    server = module.build_control_api(
+        _running(),
+        TOKEN,
+        object(),
+        config_state="ok",
+        status=status,
+        request_reload=request_reload,
+        request_reboot=mocker.Mock(),
+        save=save,
+        log_line=mocker.Mock(),
+    )
+    response = server.routes[("/v1/config", "PUT")](FakeRequest(token=TOKEN, body=_masked_change()))
+    assert response.status[0] == 200
+    save.assert_called_once_with(mocker.ANY, backup=True)
+    request_reload.assert_called_once_with()
+    status.assert_not_called()
+
+
 def test_validate_checks_without_writing_or_reloading(harness):
     ok = harness.call("POST", "/v1/config/validate", body=_masked_change())
     assert ok.status[0] == 200 and ok.json() == {"valid": True}
@@ -613,6 +636,7 @@ def test_the_default_buffer_is_the_one_log_writes_to(module):
         _running(),
         TOKEN,
         object(),
+        config_state="ok",
         status=dict,
         request_reload=lambda: None,
         request_reboot=lambda: None,
@@ -777,6 +801,23 @@ def test_an_exception_inside_a_handler_is_a_500_with_a_fixed_message_and_only_it
     assert harness.reloads == 0
 
 
+@pytest.mark.parametrize("message", ["pystack exhausted", "maximum recursion depth exceeded"])
+def test_running_out_of_stack_inside_a_handler_is_logged_with_its_message(module, message):
+    harness = Harness(module, save_error=RuntimeError(message))
+    assert harness.call("PUT", "/v1/config", body=_masked_change()).status[0] == 500
+    assert harness.logged == [f"control: handler failed on /v1/config (RuntimeError: {message})"]
+
+
+def test_an_error_that_can_hold_the_request_is_never_turned_into_text(module):
+    class RequestError(ValueError):
+        def __str__(self):
+            raise MemoryError
+
+    lines = []
+    module.poll_safely(_server_raising(RequestError()), log_line=lines.append, clock=lambda: 100.0)
+    assert lines == ["control: request failed (RequestError)"]
+
+
 def test_a_failure_logged_over_and_over_is_logged_once_per_interval_with_a_count_of_the_rest(module):
     lines, now = [], [100.0]
 
@@ -876,7 +917,8 @@ def test_the_reload_is_requested_before_the_outcome_is_logged_so_a_failing_log_c
         harness.config,
         TOKEN,
         object(),
-        status=lambda: {"config_state": "ok"},
+        config_state="ok",
+        status=dict,
         request_reload=lambda: setattr(harness, "reloads", harness.reloads + 1),
         request_reboot=lambda: None,
         save=lambda config, backup=True: None,
@@ -936,6 +978,7 @@ def test_a_failed_handler_still_carries_the_release(module):
         _running(),
         TOKEN,
         object(),
+        config_state="ok",
         status=broken,
         request_reload=lambda: None,
         request_reboot=lambda: None,
