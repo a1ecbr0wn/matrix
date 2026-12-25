@@ -221,6 +221,7 @@ def main():
         config,
         control_api_config.get("token"),
         get_socket_pool(),
+        config_state=config_state,
         status=status,
         request_reload=request_reload,
         request_reboot=request_reboot,
