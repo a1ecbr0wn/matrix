@@ -1,0 +1,7 @@
+[bindings.swift]
+module_name = "MatrixCore"
+ffi_module_name = "MatrixCoreFFI"
+
+[bindings.kotlin]
+package_name = "com.a1ecbr0wn.matrix.core"
+cdylib_name = "matrix_mobile"

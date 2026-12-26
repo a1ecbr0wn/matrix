@@ -5,9 +5,9 @@ use std::time::{Duration, Instant};
 
 use crate::save::Sleeper;
 
-/// The value in `mutex`, locked. A thread that panicked while holding the lock does not make it unusable: the values
-/// kept under one here are replaced whole, so they are never half changed.
-pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+/// The value in `mutex`, locked. A thread that panicked while holding the lock does not make it unusable. Use it only for
+/// values that no panic can leave half changed.
+pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     match mutex.lock() {
         Ok(guard) => guard,
         Err(poisoned) => PoisonError::into_inner(poisoned),
