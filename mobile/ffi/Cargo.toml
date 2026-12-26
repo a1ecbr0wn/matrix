@@ -1,0 +1,27 @@
+[package]
+name = "matrix-mobile"
+version.workspace = true
+edition.workspace = true
+description = "matrix-core for Swift and Kotlin"
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["lib", "staticlib", "cdylib"]
+
+[features]
+# The program that writes the Swift and Kotlin code. It is not part of the library.
+bindgen = ["uniffi/cli"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi_bindgen.rs"
+required-features = ["bindgen"]
+
+[dependencies]
+matrix-core = { path = "../../core" }
+serde_json = "1.0"
+uniffi = "0.33"
+
+[dev-dependencies]
+matrix-core = { path = "../../core", features = ["testing"] }

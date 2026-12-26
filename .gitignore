@@ -32,3 +32,9 @@ target/
 # Checksums
 *.sha
 *.md5
+
+# The mobile library's generated code and built libraries
+mobile/ios/MatrixCore/MatrixCoreFFI.xcframework/
+mobile/ios/MatrixCore/Sources/
+.build/
+.swiftpm/
